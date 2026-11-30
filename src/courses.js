@@ -3,7 +3,7 @@
 var HOLES = 9;
 var COURSES = [
   {
-    id: 'road', name: 'Roadside Putt-Putt', slug: 'EXT. ROADSIDE PUTT-PUTT - NIGHT', indoor: false, d: [0, 0.6], plainFirst: true, need: null,
+    id: 'road', name: 'Roadside Putt-Putt', slug: 'EXT. ROADSIDE PUTT-PUTT - NIGHT', indoor: false, ease: 2, d: [0, 0.5], counts: [1, 1, 1, 2, 2, 2, 2, 2, 3], plainFirst: true, need: null,
     blurb: 'Windmill sweepers, sand and a pond or two. The dinosaur watches.',
     open: 'The course closed at midnight. I let myself in.',
     lines: ['The rain kept time. I kept score.', 'Somewhere a lamp buzzed like it knew something.', 'Every hole in this town has an angle.', 'The fairway was wet and the odds were worse.',
@@ -11,7 +11,7 @@ var COURSES = [
     stages: ['The lamps down the fairway buzzed awake. The OPEN sign went red.', 'The string lights came up slow, like a bad memory.', 'The dinosaur opened one eye. I pretended not to notice.', 'The rails lit up end to end. The whole lot was awake now.']
   },
   {
-    id: 'bowl', name: 'The Bowling Alley', slug: 'INT. BOWLING ALLEY - NIGHT', indoor: true, d: [0.2, 0.85], need: 'road',
+    id: 'bowl', name: 'The Bowling Alley', slug: 'INT. BOWLING ALLEY - NIGHT', indoor: true, d: [0.2, 0.75], counts: [1, 1, 2, 2, 2, 2, 2, 3, 3], need: 'road',
     blurb: 'Oiled lanes run long. Gutters swallow. Pins pay.',
     open: 'The alley smelled like floor wax and old luck.',
     lines: ['The lanes were oiled. So was everybody who ever worked here.', 'Ten pins stood in the dark like a jury.', 'The gutter was patient. It could afford to be.', 'A ball rolls true on oil. Too true.',
@@ -19,7 +19,7 @@ var COURSES = [
     stages: ['The lights over the lanes came on, one pool at a time.', 'The BOWL sign hummed back to life.', 'Behind the wall, the pinsetter started to move.', 'The lane edges lit up. Somebody had left the party on.']
   },
   {
-    id: 'arcade', name: 'The Arcade', slug: 'INT. ARCADE - NIGHT', indoor: true, d: [0.35, 1], need: 'bowl',
+    id: 'arcade', name: 'The Arcade', slug: 'INT. ARCADE - NIGHT', indoor: true, d: [0.35, 0.95], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'bowl',
     blurb: 'Flippers on a timer. Bumpers in packs. Drains that keep what they catch.',
     open: 'Forty machines, all of them asleep. I didn\'t bring quarters.',
     lines: ['The flippers moved on their own clock. I learned to wait.', 'Every machine in here was rigged. That was the charm.', 'The bumpers hit back. Most things do.', 'The carpet had a pattern nobody could prove.',
@@ -31,7 +31,7 @@ var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; })
 
 /* what the generator is asked for on hole h (0-based) of a course */
 function holeCfg(c, h, deck) {
-  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: h >= 4, plain: !!c.plainFirst && h === 0, deck: deck };
+  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1 };
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 

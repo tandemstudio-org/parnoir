@@ -2,7 +2,7 @@
 /* ===== game: run state, input, HUD, and the staged flow between holes (result stamp -> film cut -> prize pick) ===== */
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var STEP = 1 / 240, SPARE0 = 4, SPARE_MAX = 6, SAVE_KEY = 'parnoir.save';
+  var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
   var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, openAll: false };
   var cv, slugT = 0, toastT = 0;
@@ -83,14 +83,13 @@
     for (i = 0; i < w.pins.length; i++) h.rackTotal[w.pins[i].rack] = (h.rackTotal[w.pins[i].rack] || 0) + 1;
     h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
     h.balls = [restBall(h.pos)];
-    GFX.buildHole(w, p, r.mods); GFX.setMode('play'); GFX.introShot(w); SND.setPower(p); SND.setRain(c.indoor ? 0.12 : 1);
+    GFX.buildHole(w, p, r.mods); GFX.setMode('play'); GFX.introShot(w); SND.setTrack(c.id, r.seed); SND.setPower(p); SND.setRain(c.indoor ? 0 : 1);
     $('b-map').textContent = 'MAP';
     G.screen = 'play'; show(null); hud(); track();
     slug(c.slug + '  ·  HOLE ' + (r.hole + 1) + '  ·  PAR ' + w.par);
     if (r.spot) { toast(r.spot, true); r.spot = null; r.wake = null; }
     else if (r.wake) { toast(r.wake); r.wake = null; }
     else if (r.hole === 0) toast(c.open);
-    else if (r.hole === 6) toast('The last three. The house tightens par.');
     else if (r.hole === HOLES - 1) toast('The big one. Everything this place has, in one hole.');
     else toast(c.lines[(r.seed + r.hole * 7) % c.lines.length]);
     $('hint').hidden = !(r.hole === 0 && !S.reached.road);
@@ -178,7 +177,7 @@
     h.phase = 'done'; h.balls = [];
     if (!picked) {
       gain += 2; lines.push(['SUNK IT', '+2']);
-      if (diff < 0) { gain += -diff * 2; spareD += 1; S.stats.under++; lines.push(['UNDER PAR', '+' + (-diff * 2)]); }
+      if (diff < 0) { gain += -diff; spareD += 1; S.stats.under++; lines.push(['UNDER PAR', '+' + (-diff)]); }
       if (h.strokes === 1) { gain += 3; r.aces++; S.flags.ace = true; lines.push(['HOLE-IN-ONE', '+3']); if (m.jackpot) { gain += 6 * m.jackpot; spareD += m.jackpot; lines.push(['JACKPOT', '+' + 6 * m.jackpot]); } SND.play('ace'); }
       if (h.world.big) { gain += 4; lines.push(['THE BIG ONE', '+4']); }
     }
@@ -248,7 +247,7 @@
   /* ---------- end of a run, title, course select, bag and prize book ---------- */
   function endRun(won) {
     var r = G.run, c = COURSE_BY_ID[r.course], nxt = COURSES[COURSES.indexOf(c) + 1]; G.screen = won ? 'win' : 'over';
-    if (won) { GFX.setMode('win'); SND.play('win'); SND.setPower(0.25); SND.setRain(0); }
+    if (won) { GFX.setMode('win'); SND.play('win'); SND.setPower(1); SND.setRain(0); }
     else { GFX.setMode('title'); GFX.setPower(0, r.mods); SND.setPower(0); SND.play('over'); }
     $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
     $('end-title').textContent = won ? 'CASE CLOSED' : 'LIGHTS OUT';
@@ -263,7 +262,7 @@
   function backdrop() {
     var w = genCourse(holeCfg(COURSES[0], 6), 20261130);
     G.run = null; G.h = { world: w, t: 0, balls: [], phase: 'demo' };
-    GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setPower(0); SND.setRain(1);
+    GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setTrack('road', 7); SND.setPower(0.25); SND.setRain(1);
   }
   function title() { G.screen = 'title'; if (!G.h || G.h.phase !== 'demo') backdrop(); show('ov-title'); }
   function courses() {
@@ -310,8 +309,8 @@
   function aimPreview() {
     var d = G.drag, h = G.h, m = G.run.mods, path = [], pts = [], i;
     if (!d || !d.live) { GFX.setAim(null); $('pwr').className = ''; return; }
-    simShot(h.world, m, h.pos.x, h.pos.z, d.ang, d.pw, h.t, path, m.laser);
-    var lx = h.pos.x, lz = h.pos.z, acc = 0, total = 0, maxLen = m.laser ? 80 : 3.4;
+    simShot(h.world, m, h.pos.x, h.pos.z, d.ang, d.pw, h.t, path, 1 + m.laser);
+    var lx = h.pos.x, lz = h.pos.z, acc = 0, total = 0, maxLen = m.laser ? 80 : 7;
     for (i = 0; i < path.length; i += 2) {
       var seg = Math.hypot(path[i] - lx, path[i + 1] - lz); acc += seg; total += seg; lx = path[i]; lz = path[i + 1];
       if (acc >= 0.2) { acc = 0; pts.push(lx, lz); }

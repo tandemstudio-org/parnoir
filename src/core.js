@@ -61,8 +61,8 @@ function pickPieces(cfg, seed, attempt) {
   if (cfg.pieces) return cfg.pieces.slice();
   if (cfg.plain) return ['tee', 'open', 'cupOpen'];
   var theme = cfg.theme || 'road', rng = mulberry32((seed ^ 0x2c1b) | 0), order = dealOrder(theme, cfg.deck === undefined ? seed : cfg.deck);
-  var n = HL.PIECES[cfg.hole] || 2, start = attempt * 3, i, out = [cfg.hole > 1 && rng() < 0.5 ? 'teeSide' : 'tee'], d = clamp(cfg.d, 0, 1), cup = 'cupOpen', best = 1e9;
-  for (i = 0; i < cfg.hole; i++) start += HL.PIECES[i];
+  var counts = cfg.counts || HL.PIECES, n = counts[cfg.hole] || 2, start = attempt * 3, i, out = [cfg.hole > 1 && rng() < 0.5 ? 'teeSide' : 'tee'], d = clamp(cfg.d, 0, 1), cup = 'cupOpen', best = 1e9;
+  for (i = 0; i < cfg.hole; i++) start += counts[i];
   for (i = 0; i < n; i++) out.push(order[(start + i) % order.length]);
   HL.DECKS[theme].cups.forEach(function (c) { var sc = Math.abs(HL.CHUNKS[c].d - d * 0.8) + rng() * 0.25; if (sc < best) { best = sc; cup = c; } });
   out.push(cup); return out;
@@ -124,7 +124,7 @@ function tryGen(cfg, seed, attempt) {
   var bot = botPlay(world);
   if (bot > 7) return null;
   world.bot = bot;
-  world.par = clamp(bot + (cfg.tight ? 0 : 1), 2, 7);
+  world.par = clamp(bot + (cfg.tight ? 0 : 1) + (!cfg.tight && stack.length >= (cfg.ease >= 2 ? 4 : 5) ? 1 : 0), 2, 8);   // the bot is a careful player with perfect sight; people get a stroke more, and one more on long holes
   return world;
 }
 

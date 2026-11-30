@@ -57,11 +57,11 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
-  road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'pond', 'split', 'bumpers', 'island', 'sideslope', 'gap', 'twins'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
+  road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'pond', 'split', 'bumpers', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
 };
-/* how many middle pieces each of the nine holes gets */
+/* how many middle pieces each of the nine holes gets, unless the course sets its own `counts` */
 var PIECES = [1, 1, 2, 2, 2, 2, 3, 3, 4];
 
 if (typeof module !== 'undefined') module.exports = { CHUNKS: CHUNKS, DECKS: DECKS, PIECES: PIECES };

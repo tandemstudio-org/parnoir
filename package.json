@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.js",
     "test": "node test/gen.js pieces && node test/gen.js",
-    "qa": "node build.js && python3 test/qa.py look"
+    "qa": "node build.js && python3 test/qa.py look",
+    "sound": "node build.js && python3 test/audio.py"
   },
   "devDependencies": { "three": "0.128.0" }
 }

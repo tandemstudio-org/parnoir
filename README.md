@@ -27,6 +27,7 @@ npm test             # check every set piece, then every hole of every course
 python3 test/qa.py look              # screenshots of every screen and place into shots/
 python3 test/qa.py run road          # a bot plays a full run (road, bowl or arcade)
 python3 test/qa.py piece road tee hill pipe cupMound   # build and screenshot one exact stack
+python3 test/audio.py                # record each place's track at three wake levels and measure it
 node test/gen.js show bowl 7         # draw one hole as text
 ```
 

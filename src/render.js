@@ -35,13 +35,13 @@ var GFX = (function () {
   /* ---------- palette: black, bone white, one red, amber for light and tickets ---------- */
   var COL = {
     bone: [0.93, 0.9, 0.84], white: [1.08, 1.04, 0.96], red: [1.0, 0.1, 0.14], amber: [1.2, 0.78, 0.26], dark: [0.1, 0.1, 0.11], pole: [0.22, 0.22, 0.24],
-    mid: [0.5, 0.5, 0.48], shadow: [0.006, 0.006, 0.01], splash: [0.8, 0.82, 0.88]
+    mid: [0.5, 0.5, 0.48], shadow: [0.006, 0.006, 0.01], splash: [0.42, 0.43, 0.47]
   };
   /* per-place surface colours. turf has two tones; "sand" is whatever slows the ball here; "water" is whatever swallows it */
   var PAL = {
-    road: { ground: [0.15, 0.15, 0.17], turf: [[0.5, 0.51, 0.48], [0.44, 0.45, 0.42]], sand: [0.8, 0.77, 0.69], water: [0.02, 0.025, 0.04], slick: [0.3, 0.31, 0.34], rail: COL.bone, block: [0.6, 0.6, 0.58] },
-    bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.012, 0.012, 0.016], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
-    arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.012, 0.012, 0.016], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
+    road: { ground: [0.15, 0.15, 0.17], turf: [[0.5, 0.51, 0.48], [0.44, 0.45, 0.42]], sand: [0.8, 0.77, 0.69], water: [0.1, 0.19, 0.3], slick: [0.3, 0.31, 0.34], rail: COL.bone, block: [0.6, 0.6, 0.58] },
+    bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.06, 0.06, 0.075], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
+    arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
 
   /* ---------- geometry builder: every face gets its own flat normal ---------- */
@@ -77,7 +77,7 @@ var GFX = (function () {
   };
   /* hard cast shadow of a box from the key light, flattened onto the floor */
   GB.prototype.shadow = function (x0, z0, x1, z1, h0, h1, y) {
-    var ax = 1.09 * h0, az = -0.818 * h0, bx = 1.09 * h1, bz = -0.818 * h1;
+    var ax = 0.62 * h0, az = -0.46 * h0, bx = 0.62 * h1, bz = -0.46 * h1;
     var P = [[x0 + ax, y, z1 + az], [x1 + ax, y, z1 + az], [x1 + bx, y, z1 + bz], [x1 + bx, y, z0 + bz], [x0 + bx, y, z0 + bz], [x0 + ax, y, z0 + az]];
     for (var t = 1; t < 5; t++) this.tri(P[0], P[t], P[t + 1], COL.shadow, 1);
   };
@@ -155,7 +155,7 @@ var GFX = (function () {
     pPos = new Float32Array(PN * 3).fill(-999); pCol = new Float32Array(PN * 3);
     for (i = 0; i < PN; i++) { pVel.push([0, 0, 0]); pLife.push(0); }
     pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
-    var pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 3 * PR, sizeAttenuation: false, vertexColors: true })); pts.frustumCulled = false; scene.add(pts);
+    var pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 2 * PR, sizeAttenuation: false, vertexColors: true })); pts.frustumCulled = false; scene.add(pts);
     aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(AIMN * 3).fill(-999), 3));
     aimPts = new THREE.Points(aimGeo, new THREE.PointsMaterial({ size: 4 * PR, sizeAttenuation: false, color: 0xffffff })); aimPts.frustumCulled = false; scene.add(aimPts);
     var rp = new Float32Array(RN * 6); for (i = 0; i < RN; i++) rainSeed.push([Math.random() * 22 - 11, Math.random() * 12, Math.random() * 22 - 13]);
@@ -205,10 +205,14 @@ var GFX = (function () {
         if (!D && !R && ins(i + 1, j + 1)) rail(i + 1 - th, j + 1 - th, i + 1, j + 1, 0.2);
       } else if (t === T.BLOCK) {
         st.box(i, 0, j, i + 1, 0.42, j + 1, pal.block, 0, COL.bone); sh(i, j, i + 1, j + 1, 0, 0.42);
-        st.flat(i + 0.2, j + 0.2, i + 0.8, j + 0.8, 0.423, COL.dark, 0);
       } else if (t === T.WATER) {
-        st.flat(i, j, i + 1, j + 1, -0.05, pal.water, 0); st.box(i, G0, j, i + 1, 0, j + 0.03, pal.water, 0);
-        if (!indoor) { wat.flat(i + 0.15, j + 0.3, i + 0.6, j + 0.33, -0.045, [0.5, 0.52, 0.6], 1); wat.flat(i + 0.45, j + 0.68, i + 0.88, j + 0.71, -0.045, [0.5, 0.52, 0.6], 1); }
+        // water, gutter or drain: its own colour, a bright rim wherever it meets floor, and ripples or grate bars that glow
+        st.flat(i, j, i + 1, j + 1, -0.05, pal.water, indoor ? 0.25 : 0.5); st.box(i, G0, j, i + 1, 0, j + 0.03, pal.water, 0);
+        var wet = function (a, b) { return ins(a, b) && cells[b * W + a] === T.WATER; }, rim = [1.5, 1.6, 1.8];
+        if (ins(i, j - 1) && !wet(i, j - 1)) wat.flat(i, j, i + 1, j + 0.05, 0.004, rim, 1); if (ins(i, j + 1) && !wet(i, j + 1)) wat.flat(i, j + 0.95, i + 1, j + 1, 0.004, rim, 1);
+        if (ins(i - 1, j) && !wet(i - 1, j)) wat.flat(i, j, i + 0.05, j + 1, 0.004, rim, 1); if (ins(i + 1, j) && !wet(i + 1, j)) wat.flat(i + 0.95, j, i + 1, j + 1, 0.004, rim, 1);
+        if (indoor) for (k = 0; k < 3; k++) wat.flat(i + 0.12, j + 0.2 + k * 0.28, i + 0.88, j + 0.26 + k * 0.28, -0.045, [0.7, 0.7, 0.72], 1);
+        else { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
       } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
       } else if (theme === 'bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
@@ -370,7 +374,7 @@ var GFX = (function () {
     }
 
     mesh(st.geo(), worldMat);
-    hole.mats.shadow = glowMat(1); hole.mats.shadow.polygonOffset = true; hole.mats.shadow.polygonOffsetFactor = -2; hole.mats.shadow.polygonOffsetUnits = -2; mesh(shd.geo(), hole.mats.shadow);
+    hole.mats.shadow = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }); hole.mats.shadow.polygonOffset = true; hole.mats.shadow.polygonOffsetFactor = -2; hole.mats.shadow.polygonOffsetUnits = -2; mesh(shd.geo(), hole.mats.shadow);
     glow(neon, 1, 0, 0.95, 2); hole.neonW = hole.wakes[hole.wakes.length - 1];
     hole.mats.wat = glowMat(0.3); mesh(wat.geo(), hole.mats.wat);
     hole.mats.bcap = glowMat(0.5); mesh(bcap.geo(), hole.mats.bcap);
@@ -437,7 +441,7 @@ var GFX = (function () {
     // mood: lightning outside, then light levels
     if (!reduced && !indoor && day < 0.05) { ltT -= dt; if (ltT <= 0) { ltT = 22 + Math.random() * 24; flash = 1; if (thunderCb) thunderCb(); } }
     flash *= Math.exp(-dt * 3.2);
-    var fla = indoor ? 0 : flash * 0.5, am = (indoor ? 0.085 : 0.075) * (1 + 0.5 * p) + 0.5 * day + fla, ky = (indoor ? 0.34 : 0.46) + 0.1 * p + 0.5 * day + fla;
+    var fla = indoor ? 0 : flash * 0.5, am = (indoor ? 0.13 : 0.12) * (1 + 0.4 * p) + 0.5 * day + fla, ky = (indoor ? 0.44 : 0.54) + 0.1 * p + 0.5 * day + fla;
     shared.uAmb.value.set(am + 0.05 * day, am, am * 1.12 - 0.03 * day); shared.uKey.value.set(ky + 0.1 * day, ky, ky * 1.06 - 0.1 * day);
     var fc = shared.uFogCol.value; fc.setRGB(0.012 + 0.75 * day + fla * 0.1, 0.012 + 0.52 * day + fla * 0.1, 0.018 + 0.42 * day + fla * 0.12);
     skyMat.uniforms.uTop.value.set(0.008 + 0.25 * day + fla * 0.2, 0.008 + 0.4 * day + fla * 0.2, 0.014 + 0.6 * day + fla * 0.24);
@@ -475,7 +479,7 @@ var GFX = (function () {
     });
     hole.mats.bcap.uniforms.uGlow.value = 0.45 + 0.55 * pulse * (0.3 + p);
     hole.mats.tix.uniforms.uGlow.value = 0.85 + 0.3 * pulse;
-    hole.mats.wat.uniforms.uGlow.value = indoor ? 0.22 : 0.2 + 0.2 * (0.5 + 0.5 * Math.sin(time * 1.7));
+    hole.mats.wat.uniforms.uGlow.value = indoor ? 0.3 : 0.24 + 0.14 * (0.5 + 0.5 * Math.sin(time * 1.7));
     var awake = clamp((p - 0.75) * 6, 0, 1);
     if (hole.dino) { hole.dino.neck.rotation.z = awake * Math.sin(time * 1.4 + hole.dino.ph) * 0.16; hole.dino.head.rotation.y = awake * Math.sin(time * 0.9 + hole.dino.ph) * 0.5; }
     if (hole.setter) hole.setter.bar.position.y = 0.75 - awake * 0.55 * (0.5 + 0.5 * Math.sin(time * 1.1 + hole.setter.ph));
@@ -493,7 +497,7 @@ var GFX = (function () {
       if (b && b.alive && !b.sunk && !(b.delay > 0)) {
         var y = b.air > 0 && b.airT > 0 ? 2.6 * (1 - b.air / b.airT) * (b.air / b.airT) : 0;
         bm.visible = sm.visible = true; bm.position.set(b.x, BALL_R * 1.3 + y, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
-        bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.1 + y * 1.09, 0.007, b.z - 0.07 - y * 0.818);
+        bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.07 + y * 0.62, 0.007, b.z - 0.05 - y * 0.46);
         if (p >= 0.75 && Math.hypot(b.vx, b.vz) > 2.5 && Math.random() < 0.5) burst(b.x, 0.1 + y, b.z, i & 1 ? COL.amber : COL.bone, 1, 0.3, 0.3);
       } else { bm.visible = sm.visible = false; }
     }

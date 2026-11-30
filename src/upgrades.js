@@ -6,7 +6,7 @@ var UPGRADES = [
   { id: 'wide', name: 'Wide Cup', max: 3, rar: 1, desc: function () { return 'The cup is 35% wider.'; }, apply: function (m, n) { m.cupR = 0.24 * (1 + 0.35 * n); } },
   { id: 'deep', name: 'Deep Cup', max: 2, rar: 1, desc: function () { return 'The cup swallows balls that come in hot.'; }, apply: function (m, n) { m.capture = 4.2 * (1 + 0.55 * n); } },
   { id: 'wedge', name: 'Sand Wedge', max: 1, rar: 1, desc: function () { return 'Sand and carpet no longer slow the ball.'; }, apply: function (m) { m.sandProof = true; } },
-  { id: 'laser', name: 'Laser Sight', max: 3, rar: 1, desc: function () { return 'The aim line shows one more bounce.'; }, apply: function (m, n) { m.laser = n; } },
+  { id: 'laser', name: 'Laser Sight', max: 3, rar: 1, desc: function () { return 'The aim line runs the whole way and shows one more bounce.'; }, apply: function (m, n) { m.laser = n; } },
   { id: 'swing', name: 'Big Swing', max: 3, rar: 1, desc: function () { return '+20% top power.'; }, apply: function (m, n) { m.maxPower = 1 + 0.2 * n; } },
   { id: 'brake', name: 'Parking Brake', max: 3, rar: 1, desc: function (n) { return 'BRAKE button: stop every ball dead, ' + n + ' time' + (n > 1 ? 's' : '') + ' a hole.'; }, apply: function (m, n) { m.brake = n; } },
   { id: 'mull', name: 'Mulligan', max: 99, rar: 1, consumable: true, desc: function () { return '+2 spare strokes, right now.'; }, apply: function () { } },
