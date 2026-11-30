@@ -34,3 +34,7 @@ node test/gen.js show bowl 7         # draw one hole as text
 The screenshot tests need Python Playwright and Chrome. Set `CHROME` if Chrome is not at `/usr/bin/google-chrome`.
 
 Always run `node build.js` and commit `index.html` with the source change. The site serves the built file, not `src/`.
+
+## Home screen
+
+`manifest.webmanifest`, `favicon.svg` and `icons/` make the site installable: on a phone, Share then Add to Home Screen gives it the Par Noir icon and opens it full screen. `sw.js` lets it open offline. The page is always fetched fresh when there is a connection, so a new build is never hidden behind a cached one. Bump `CACHE` in `sw.js` if the cached shell ever needs clearing.

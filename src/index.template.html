@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#08080a">
 <meta name="description" content="Par Noir. Roguelike mini golf at night. Every hole has an angle.">
 <title>Par Noir</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Par Noir">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -115,6 +123,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 /*JS*/
+</script>
+<script>
+// offline support, only on the real site (not in previews or local files)
+if ('serviceWorker' in navigator && /(^|\.)parnoir\.club$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(function () {});
 </script>
 </body>
 </html>
