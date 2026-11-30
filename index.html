@@ -144,6 +144,24 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
+/* ---------- stripped down: no labels, no narration, no captions unless you open the map or the bag ---------- */
+.stat small, #slug, #st-sub, #st-line, #stamp small, #cut small, #cut b, #hint span, #end-slug, #end-sub, #ov-title .kicker, #ov-title .voice, #ov-title .fine, .card.place:not(.lock) .c-desc, .card.place .c-foot span:first-child, #ov-courses .kicker { display: none; }
+.btn.ico { width: 46px; min-height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.btn.ico svg { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: square; }
+.btn.ico svg .a { stroke: var(--amber); }
+.btn.ico.off svg { opacity: .3; } .btn.ico.on { border-color: var(--ink); }
+#legend.row { flex-direction: row; gap: 8px; }
+#legend p.tile { width: 44px; height: 44px; padding: 6px; position: relative; }
+#legend p.tile svg { width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: square; }
+#legend p.tile svg .f { fill: var(--ink); stroke: none; } #legend p.tile svg .a { stroke: var(--amber); } #legend p.tile svg .af { fill: var(--amber); stroke: none; }
+#legend p.tile::after { content: ''; position: absolute; left: -1px; top: -1px; border: 6px solid transparent; }
+#legend p.tile.r::after { border-left-color: var(--red); border-top-color: var(--red); } #legend p.tile.a::after { border-left-color: var(--amber); border-top-color: var(--amber); } #legend p.tile.g::after { border-left-color: var(--ink); border-top-color: var(--ink); }
+#st-lines { flex-direction: row; flex-wrap: wrap; }
+#st-lines li { align-items: center; gap: 8px; }
+#st-lines li svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.6; } #st-lines li svg .a { stroke: var(--amber); } #st-lines li svg .f { fill: var(--ink); stroke: none; } #st-lines li svg .af { fill: var(--amber); stroke: none; }
+#st-lines li .pips i { width: 6px; height: 13px; background: var(--ink); display: block; }
+#toast { font: 700 13px/1.3 var(--mono); font-style: normal; letter-spacing: .14em; text-transform: uppercase; }
+
 </style>
 </head>
 <body>
@@ -1790,6 +1808,8 @@ var SND = (function () {
   function has(w, t) { for (var i = 0; i < w.cells.length; i++) if (w.cells[i] === t) return true; return false; }
   function any(a) { if (a) for (var i = 0; i < a.length; i++) if (a[i]) return true; return false; }
   function hazards(w) { return HAZ.filter(function (h) { return h[1](w); }).map(function (h) { return { key: h[0], name: h[2][w.theme] || h[2].road, text: h[3] }; }); }
+  /* wordless: one small tile per prize on this hole. A red, amber or white corner says where it is; the drawing says what it is */
+  function tiles(note) { $('legend').innerHTML = note.map(function (n) { return '<p class="tile ' + (n.name === 'RED FLAG' ? 'r' : n.name === 'AMBER FLAG' ? 'a' : 'g') + '" aria-label="' + esc(n.name + ': ' + n.text) + '">' + icon(n.id) + '</p>'; }).join(''); $('legend').className = note.length ? 'on row' : ''; legT = note.length ? 8 : 0; }
   function legend(items, secs) { $('legend').innerHTML = items.map(function (h) { return '<p><b>' + h.name + '</b> ' + esc(h.text) + '</p>'; }).join(''); $('legend').className = items.length ? 'on' : ''; legT = secs; }
 
   /* ---------- run and hole lifecycle ---------- */
@@ -1808,22 +1828,17 @@ var SND = (function () {
     h.balls = [restBall(h.pos)];
     GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)]); GFX.setMode('play'); GFX.introShot(w);
     SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0); SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor ? 0 : 1);
-    $('b-map').textContent = 'MAP';
+    $('b-map').classList.remove('on');
     G.screen = 'play'; show(null); hud(); track();
-    slug(c.slug + '  ·  HOLE ' + (r.hole + 1) + '  ·  PAR ' + w.par);
-    if (r.spot) { toast(r.spot, true); r.spot = null; r.wake = null; }
-    else if (r.wake) { toast(r.wake); r.wake = null; }
-    else if (r.hole === 0) toast(c.open);
-    else if (r.hole === HOLES - 1) toast('The big one. Everything this place has, in one hole.');
-    else toast(c.lines[(r.seed + r.hole * 7) % c.lines.length]);
+    r.spot = null; r.wake = null;   // no slugline and no narration at the start of a hole: the place and the track carry it
     $('hint').hidden = !(r.hole === 0 && !S.reached.road);
     // prizes are on the hole now: one behind each flag on a two-cup hole, or one sitting on the green
     var orng = mulberry32(((r.seed ^ 0x9e3779) + r.hole * 7717) | 0), note = [], say = function (id) { var u = UP_BY_ID[id]; return u.name + '. ' + u.desc((r.owned[id] || 0) + 1); };
-    if (w.cup2) { var of = rollOffers(r.owned, orng, 2, S.unlocked).sort(function (a, b) { return UP_BY_ID[a].rar - UP_BY_ID[b].rar; }); h.prizeA = of[0]; h.prizeB = of[1] || of[0]; if (h.prizeA) note.push({ name: 'RED FLAG', text: say(h.prizeA) }, { name: 'AMBER FLAG', text: say(h.prizeB) }); }
-    if (w.prize && !w.prize.got) { h.pick = rollOffers(r.owned, orng, 1, S.unlocked)[0]; if (h.pick) note.push({ name: 'ON THE GREEN', text: say(h.pick) }); }
+    if (w.cup2) { var of = rollOffers(r.owned, orng, 2, S.unlocked).sort(function (a, b) { return UP_BY_ID[a].rar - UP_BY_ID[b].rar; }); h.prizeA = of[0]; h.prizeB = of[1] || of[0]; if (h.prizeA) note.push({ name: 'RED FLAG', text: say(h.prizeA), id: h.prizeA }, { name: 'AMBER FLAG', text: say(h.prizeB), id: h.prizeB }); }
+    if (w.prize && !w.prize.got) { h.pick = rollOffers(r.owned, orng, 1, S.unlocked)[0]; if (h.pick) note.push({ name: 'ON THE GREEN', text: say(h.pick), id: h.pick }); }
     h.note = note;
     var fresh = hazards(w).filter(function (z) { return !S.seenHaz[z.key]; }).slice(0, 2);   // first meeting: say what it is and what it does
-    fresh.forEach(function (z) { S.seenHaz[z.key] = 1; }); legend(note.concat(fresh), note.length + fresh.length ? 9 : 0); if (fresh.length) save();
+    fresh.forEach(function (z) { S.seenHaz[z.key] = 1; }); tiles(note); if (fresh.length) save();   // at the start, only small picture tiles for what each flag holds. Every word of explanation lives in the map
   }
   function track() {
     var r = G.run, html = '';
@@ -1869,7 +1884,7 @@ var SND = (function () {
         GFX.knockPin(e.i, e.dx, e.dz); SND.play('pin'); S.stats.pins++; GFX.burst(e.x, 0.3, e.z, C.bone, 4, 1.6, 2.5);
         if (++h.pinTick % 3 === 0) earn(1);
         h.rackSwing[e.rack] = (h.rackSwing[e.rack] || 0) + 1;
-        if (h.rackSwing[e.rack] === h.rackTotal[e.rack]) { h.strikes++; S.flags.strike = true; earn(2); SND.play('strike'); GFX.burst(e.x, 0.4, e.z, C.red, 26, 3, 5); toast('STRIKE. The pins paid out.'); }
+        if (h.rackSwing[e.rack] === h.rackTotal[e.rack]) { h.strikes++; S.flags.strike = true; earn(2); SND.play('strike'); GFX.burst(e.x, 0.4, e.z, C.red, 26, 3, 5); }
       }
       else if (e.type === 'splash') { SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
       else if (e.type === 'skip') { SND.play('skip'); GFX.burst(e.x, 0.05, e.z, C.splash, 5, 1.2, 2); }
@@ -1877,7 +1892,7 @@ var SND = (function () {
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
       else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
-      else if (e.type === 'prize') { var pu = grant(h.pick); GFX.burst(e.x, 0.5, e.z, C.amber, 24, 2.4, 4); if (pu) { toast('On the green: ' + pu.name + '. ' + pu.desc(G.run.owned[pu.id]), true); hud(); } }
+      else if (e.type === 'prize') { var pu = grant(h.pick); GFX.burst(e.x, 0.5, e.z, C.amber, 24, 2.4, 4); if (pu) { toast(pu.name); hud(); } }
       else if (e.type === 'land') { SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
@@ -1902,7 +1917,7 @@ var SND = (function () {
       var f = fieldAt(h.world, b.x, b.z); if (f < bf) { bf = f; best = b; }
     });
     if (best) h.pos = { x: best.x, z: best.z };
-    else { h.pos = { x: h.origin.x, z: h.origin.z }; toast(h.world.theme === 'road' ? 'In the drink. Back to where I stood.' : 'Gone. Back to where I stood.'); }
+    else { h.pos = { x: h.origin.x, z: h.origin.z }; }
     h.pending = []; h.balls = [restBall(h.pos)];
     if (h.strokes >= h.par + 4) return holeDone(true);
     h.phase = 'aim'; hud();
@@ -1938,10 +1953,10 @@ var SND = (function () {
     var fresh = checkUnlocks(); save();
     $('st-name').textContent = scoreName(s, diff, picked);
     $('st-sub').textContent = (diff === 0 ? 'EVEN' : (diff > 0 ? '+' + diff : '' + diff)) + '  ·  ' + s + (s === 1 ? ' STROKE' : ' STROKES') + ' ON A PAR ' + h.par;
-    var html = lines.map(function (l, i) { return '<li style="animation-delay:' + (0.3 + i * 0.12) + 's"><span>' + l[0] + '</span><b>' + l[1] + '</b></li>'; }).join('');
-    if (r.spare !== before) html += '<li class="' + (r.spare < before ? 'bad' : '') + '" style="animation-delay:' + (0.3 + lines.length * 0.12) + 's"><span>SPARE STROKES</span><b>' + (r.spare > before ? '+' : '') + (r.spare - before) + '</b></li>';
-    if (won) html += '<li class="new" style="animation-delay:.7s"><span>BEHIND THE ' + (h.alt ? 'AMBER' : 'RED') + ' FLAG</span><b>' + esc(won.name.toUpperCase()) + '</b></li>';
-    fresh.forEach(function (n) { html += '<li class="new" style="animation-delay:.9s"><span>NEW PRIZE UNLOCKED</span><b>' + esc(n.toUpperCase()) + '</b></li>'; });
+    var tot = gain + h.gain, sd = r.spare - before, idOf = function (n) { for (var q = 0; q < UPGRADES.length; q++) if (UPGRADES[q].name === n) return UPGRADES[q].id; return ''; };
+    var html = (tot ? '<li><i class="tk"></i><b>+' + tot + '</b></li>' : '') + (sd ? '<li class="' + (sd < 0 ? 'bad' : '') + '"><span class="pips"><i></i></span><b>' + (sd > 0 ? '+' : '') + sd + '</b></li>' : '');
+    if (won) html += '<li class="new">' + icon(won.id) + '<b>' + esc(won.name.toUpperCase()) + '</b></li>';
+    fresh.forEach(function (n) { html += '<li class="new">' + icon(idOf(n)) + '<b>' + esc(n.toUpperCase()) + '</b></li>'; });
     $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
     G.screen = 'stamp'; hud(); $('hud').hidden = true; $('stamp').hidden = false;
     G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;   // the prize counter screen is retired; openShop and its helpers below are no longer reached
@@ -2003,7 +2018,7 @@ var SND = (function () {
     $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
     $('end-title').textContent = won ? 'CASE CLOSED' : 'LIGHTS OUT';
     $('end-sub').textContent = won ? (c.indoor ? 'Nine holes down. Somebody upstairs hit the house lights.' : 'Nine holes down. The rain quit. Somewhere east, the sky started to turn.') : 'Out of spare strokes on hole ' + (r.hole + 1) + ' of ' + HOLES + '. The night didn\'t care.';
-    $('end-stats').innerHTML = '<li><span>Strokes</span><b>' + r.strokes + '</b></li><li><span>Holes-in-one</span><b>' + r.aces + '</b></li><li><span>Tickets won</span><b>' + r.earned + '</b></li><li><span>Prizes taken</span><b>' + upgradeCount(r.owned) + '</b></li>';
+    $('end-stats').innerHTML = '<li><span>Strokes</span><b>' + r.strokes + '</b></li><li><span>Prizes</span><b>' + upgradeCount(r.owned) + '</b></li>';
     var news = [];
     if (r.news.length) news.push('New prizes unlocked: ' + r.news.join(', ') + '.');
     if (nxt && courseOpen(nxt) && (S.reached[c.id] || 0) >= 5 ) { news.push(nxt.name + ' is open.'); }
@@ -2039,7 +2054,7 @@ var SND = (function () {
   function hudTix(pop) { var el = $('h-tix'); el.textContent = G.run.tickets; if (pop) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   function hud() {
     var r = G.run, h = G.h, m = r.mods, pips = ''; if (!r) return;
-    $('h-par').textContent = h.par; $('h-str').textContent = h.strokes;
+    $('h-str').textContent = h.strokes + '/' + h.par; $('h-str').setAttribute('aria-label', h.strokes + ' strokes, par ' + h.par);
     for (var i = 0; i < Math.max(r.spare, 0); i++) pips += '<i></i>';
     $('h-spare').innerHTML = pips || '0'; $('h-spare').setAttribute('aria-label', Math.max(r.spare, 0) + ' spare strokes'); $('h-spare-w').className = 'stat right' + (r.spare <= 1 ? ' low' : '');
     hudTix(false); SND.mood(h.strokes > h.par ? -1 : 0);
@@ -2138,6 +2153,10 @@ var SND = (function () {
     if (typeof THREE === 'undefined') { $('fatal').hidden = false; $('fatal').textContent = 'The 3D library did not load. Check your connection and reload.'; return; }
     try { GFX.init(cv); } catch (e) { $('fatal').hidden = false; $('fatal').textContent = 'This game needs WebGL, and this browser would not start it. Try another browser.'; return; }
     loadSave();
+    // the three corner buttons are drawings, not words
+    var BI = { 'b-snd': ['Sound is on', '<path d="M4 9h4l5-4v14l-5-4H4z"/><path class="a" d="M17 9q2.5 3 0 6"/>'], 'b-bag': ['Your bag of prizes', '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'], 'b-map': ['Map of the hole, with notes', '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path class="a" d="M9 4v14M15 6v14"/>'] };
+    Object.keys(BI).forEach(function (k) { $(k).innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + BI[k][1] + '</svg>'; $(k).setAttribute('aria-label', BI[k][0]); $(k).classList.add('ico'); });
+    $('h-par').parentNode.hidden = true;
     // film grain: one small tile of noise, laid over the picture and nudged a few times a second
     try { var gc = document.createElement('canvas'), gx, gd, gi; gc.width = gc.height = 128; gx = gc.getContext('2d'); gd = gx.createImageData(128, 128);
       for (gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random(); gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv > 0.5 ? 255 : 0; gd.data[gi + 3] = Math.abs(gv - 0.5) * 2 * 20; }
@@ -2156,8 +2175,8 @@ var SND = (function () {
     $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; cut(c.slug, function () { newRun(c.id, null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
-    tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').textContent = m ? 'MAP' : 'CLOSE MAP'; legend(m ? [] : (G.h.note || []).concat(hazards(G.h.world)), m ? 0 : 999); });
-    tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').textContent = SND.isMuted() ? 'SOUND OFF' : 'SOUND ON'; });
+    tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').classList.toggle('on', !m); legend(m ? [] : (G.h.note || []).concat(hazards(G.h.world)), m ? 0 : 999); });
+    tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').classList.toggle('off', SND.isMuted()); $('b-snd').setAttribute('aria-label', SND.isMuted() ? 'Sound is off' : 'Sound is on'); });
     window.addEventListener('keydown', function (e) { if (e.key === ' ') { if (G.screen === 'stamp') afterStamp(); else ability('boost'); e.preventDefault(); } else if (e.key === 'h') ability('hop'); else if (e.key === 'b') ability('brake'); else if (e.key === 'm' && G.screen === 'play') $('b-map').click(); });
     if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();
     requestAnimationFrame(function (t) { G.last = t; frame(t); });
