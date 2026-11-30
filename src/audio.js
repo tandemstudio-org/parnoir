@@ -8,7 +8,7 @@
 var SND = (function () {
   var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
-  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place. filt: low-pass on each layer. send: reverb amount per layer */
   var STYLES = {
@@ -51,10 +51,10 @@ var SND = (function () {
       L[n] = { g: g, f: f, on: false };
     });
     // the played kit (hits the ball makes), a shimmer send for oil, and one pitch-bend source the drone listens to
-    perc = ac.createGain(); perc.gain.value = 0.9; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
+    perc = ac.createGain(); perc.gain.value = 0.7; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
     shim = ac.createGain(); shim.gain.value = 0; L.chords.f.connect(shim); shim.connect(dly);
     bend = ac.createConstantSource(); bend.offset.value = 0; bend.start();
-    sfx = ac.createGain(); sfx.gain.value = 0.8; sfx.connect(comp); var ss = ac.createGain(); ss.gain.value = 0.22; sfx.connect(ss); ss.connect(rev);
+    sfx = ac.createGain(); sfx.gain.value = 0.5; sfx.connect(comp); var ss = ac.createGain(); ss.gain.value = 0.22; sfx.connect(ss); ss.connect(rev);
     amb = ac.createGain(); amb.gain.value = 1; amb.connect(comp);
     nbuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); var nd = nbuf.getChannelData(0); for (i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     // rain is only a faint low rumble, and indoor places get a fainter one. No hiss, no vinyl dust: nothing in the bed sits above 400 Hz
@@ -103,7 +103,7 @@ var SND = (function () {
     if (s === 0 && b % 2 === 0) [osc('sine', deg(0, -1), t, barLen * 2, L.drone.g, 0.04, 1.4, 1.6), osc('triangle', deg(0, 0), t, barLen * 2, L.drone.g, 0.035, 1.6, 1.6), osc('sine', deg(4, 0), t, barLen * 2, L.drone.g, 0.03, 1.8, 1.6)].forEach(function (o) { bend.connect(o.detune); });
     // echoes of what the ball just hit: each one comes back twice, quieter each time, then it is gone
     for (i = ghost.length - 1; i >= 0; i--) { var gh = ghost[i]; if (gh.s === s && b > gh.bar) { hit(gh.v, t + (k === 'lofi' && gh.v !== 'k' ? 0.012 : 0), gh.vel * (gh.life === 2 ? 0.5 : 0.28), gh.m); if (--gh.life <= 0) ghost.splice(i, 1); } }
-    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 1.1, L.drone.g);
+    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 0.8, L.drone.g);
     // 1: chords, rootless, strummed a little
     if (L.chords.on && s === 0) for (i = 0; i < 4; i++) (k === 'lofi' ? keys : pad)(fold(deg(d + 2 + i * 2, 0)) - (v.inv && i === 3 ? 12 : 0), t + i * 0.022 + r() * 0.006, barLen * (k === 'lofi' ? 0.95 : 1.02), k === 'lofi' ? 0.9 : 0.8, L.chords.g);
     if (L.chords.on && k === 'lofi' && lv >= 3 && s === 10) for (i = 0; i < 3; i++) keys(deg(d + 4 + i * 2, 0), t + i * 0.02, barLen * 0.35, 0.5, L.chords.g);
@@ -152,13 +152,18 @@ var SND = (function () {
     var sd = 60 / track.bpm / 4;
     if (surf !== 'none' && ac.currentTime - surfT > 1.2) surface('none', 0, 0);   // nothing the game set is allowed to stick
     if (tens && ac.currentTime - aimT > 8) aim(null);
-    while (nextT < ac.currentTime + 0.22) { note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
+    while (nextT < ac.currentTime + 0.22) {
+      if (pending && step === 0) { pending = false; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 24), nextT, 0.05); sd = 60 / track.bpm / 4; }
+      note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
   }
 
   /* ---------- track and level ---------- */
-  function applyTrack() {
+  function makeTrack() {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
-    track = { id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
+    return { id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
+  }
+  function applyTrack() {
+    track = makeTrack(); var st = track.st;
     if (!ac) return;
     var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none';
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
@@ -166,9 +171,15 @@ var SND = (function () {
     // a high pedal note that swells as the ball closes on the cup
     if (!halo) { var ho = ac.createOscillator(), hg = ac.createGain(), hs = ac.createGain(); ho.type = 'sine'; hg.gain.value = 0; hs.gain.value = 0.5; ho.connect(hg); hg.connect(tone); hg.connect(hs); hs.connect(rev); ho.start(); halo = { o: ho, g: hg }; }
     halo.o.frequency.setTargetAtTime(hz(track.root + 24), t, 0.05);
-    mus.gain.cancelScheduledValues(t); mus.gain.setValueAtTime(0, t); setPower(power);
+    setPower(power); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0, t, 0.1); mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, power), t + 0.4, 0.8);   // a different place: dip, then bring the new track up
   }
-  function setTrack(id, seed, lift) { if (track && want.id === id && want.seed === seed) return; want = { id: id, seed: seed, lift: lift || 0 }; applyTrack(); }
+  function setTrack(id, seed, lift) {
+    if (track && want.id === id && want.seed === seed) return;
+    var same = ac && track && track.id === id; want = { id: id, seed: seed, lift: lift || 0 };
+    if (same) pending = true; else applyTrack();   // same place: keep playing, and change key and patterns on the next downbeat
+  }
+  /* seconds until the first beat that is at least `min` seconds away, so the game can cut on the beat */
+  function beat(min) { if (!ac || !track || ac.state !== 'running') return min; var sd = 60 / track.bpm / 4, t = nextT + ((4 - step % 4) % 4) * sd, now = ac.currentTime; while (t < now + min) t += sd * 4; return t - now; }
   /* how the hole is going: over par, the mix darkens and the lead backs off */
   function mood(m) { var k = m < 0 ? 0.72 : 1; if (k === moodMul) return; moodMul = k; setPower(power); }
   function setPower(p) {
@@ -176,7 +187,7 @@ var SND = (function () {
     var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st;
     for (var n in L) { L[n].on = !!on[n]; L[n].g.gain.setTargetAtTime(on[n] ? (n === 'drone' && level >= 2 ? 0.5 : n === 'lead' && moodMul < 1 ? 0.35 : 1) : 0, t, on[n] ? 0.5 : 0.25); }
     baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)) * moodMul; tone.frequency.setTargetAtTime(baseTone, t, 0.6);
-    mus.gain.setTargetAtTime(0.62 + 0.2 * Math.min(1, p), t, 0.8);
+    mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, p), t, 0.8);
   }
   var rainV = 1;
   function setRain(v) { rainV = v; if (!ac) return; rainG.gain.setTargetAtTime(0.55 * v, ac.currentTime, 1.2); roomG.gain.setTargetAtTime(v < 0.5 ? 0.03 : 0, ac.currentTime, 1.2); }
@@ -243,7 +254,7 @@ var SND = (function () {
     boost: function (t) { noise(t, 0.3, sfx, 0.1, 'bandpass', 400, 3000, 1.2, 0.03); osc('sine', H(110), t, 0.3, sfx, 0.1, 0.02, 0.1, 0, 440); },
     hop: function (t) { osc('sine', H(260), t, 0.17, sfx, 0.15, 0.004, 0.08, 0, 620); },
     brake: function (t) { noise(t, 0.16, sfx, 0.13, 'lowpass', 2400, 500); },
-    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.28, 0.003, 0.12, 0, 64); var q = snap(t + 0.05), g = grid() * 2; [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), q + i * g, 1.1, sfx, 0.1, 0.004, 0.8); }); },
+    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.16, 0.003, 0.12, 0, 64); var q = snap(t + 0.05), g = grid() * 2; [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), q + i * g, 1.1, sfx, 0.07, 0.004, 0.8); }); },
     ace: function (t) { noise(t, 0.9, sfx, 0.05, 'bandpass', 500, 5000, 1, 0.5); [0, 2, 4, 5, 7, 9].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.3 + i * 0.08, 1.4, sfx, 0.09, 0.004, 1); }); },
     buy: function (t) { osc('sine', pent(2, 1), t, 0.25, sfx, 0.11, 0.003, 0.18); osc('sine', pent(4, 1), t + 0.08, 0.4, sfx, 0.11, 0.003, 0.3); },
     deny: function (t) { osc('sine', H(180), t, 0.1, sfx, 0.11, 0.004, 0.06, 0, 150); osc('sine', H(170), t + 0.13, 0.12, sfx, 0.11, 0.004, 0.08, 0, 130); },
@@ -255,6 +266,6 @@ var SND = (function () {
   function play(name, a) { if (!ac || muted || ac.state !== 'running' || !track) return; try { FX[name](ac.currentTime, a || 0); } catch (e) { /* audio is optional */ } }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood,
+  return { init: init, play: play, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();

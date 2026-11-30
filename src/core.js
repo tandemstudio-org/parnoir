@@ -201,6 +201,26 @@ function bounce(ctx, b, nx, nz, svx, svz, kind) {
   }
 }
 
+/* sweepers and flippers against one ball. Also run on balls at rest, so a moving arm shoves a waiting ball instead of passing through it.
+   Returns true if an arm touched the ball */
+function hitBars(ctx, b) {
+  var w = ctx.world, R = BALL_R, i, hit = false;
+  for (i = 0; i < w.bars.length; i++) {
+    var ba = w.bars[i], rx = b.x - ba.x, rz = b.z - ba.z, reach = Math.max(-ba.lo, ba.hi) + R + 0.1;
+    if (rx * rx + rz * rz > reach * reach) continue;
+    var st = barState(ba, ctx.t), ca = Math.cos(st.a), sa = Math.sin(st.a), om = st.w;
+    var lx = rx * ca + rz * sa, lz = -rx * sa + rz * ca;
+    var qx = clamp(lx, ba.lo, ba.hi), qz = clamp(lz, -ba.hw, ba.hw), fx = lx - qx, fz = lz - qz, fd = Math.hypot(fx, fz);
+    if (fd >= R) continue;
+    var nlx, nlz, pn;
+    if (fd > 1e-6) { nlx = fx / fd; nlz = fz / fd; pn = R - fd; } else { nlx = 0; nlz = lz >= 0 ? 1 : -1; pn = R + ba.hw - Math.abs(lz); }
+    var wnx = nlx * ca - nlz * sa, wnz = nlx * sa + nlz * ca;
+    b.x += wnx * pn; b.z += wnz * pn;
+    bounce(ctx, b, wnx, wnz, -om * rz, om * rx, 'bar'); hit = true;
+  }
+  return hit;
+}
+
 function stepBall(ctx, b, dt) {
   if (!b.alive || b.sunk || b.stopped) return;
   var w = ctx.world, m = ctx.mods, cup = w.cup, R = BALL_R;
@@ -268,19 +288,7 @@ function stepBall(ctx, b, dt) {
         bounce(ctx, b, bx / bd, bz / bd, 0, 0, 'bumper');
       }
     }
-    for (i = 0; i < w.bars.length; i++) {
-      var ba = w.bars[i], rx = b.x - ba.x, rz = b.z - ba.z, reach = Math.max(-ba.lo, ba.hi) + R + 0.1;
-      if (rx * rx + rz * rz > reach * reach) continue;
-      var st = barState(ba, ctx.t), ca = Math.cos(st.a), sa = Math.sin(st.a), om = st.w;
-      var lx = rx * ca + rz * sa, lz = -rx * sa + rz * ca;
-      var qx = clamp(lx, ba.lo, ba.hi), qz = clamp(lz, -ba.hw, ba.hw), fx = lx - qx, fz = lz - qz, fd = Math.hypot(fx, fz);
-      if (fd >= R) continue;
-      var nlx, nlz, pn;
-      if (fd > 1e-6) { nlx = fx / fd; nlz = fz / fd; pn = R - fd; } else { nlx = 0; nlz = lz >= 0 ? 1 : -1; pn = R + ba.hw - Math.abs(lz); }
-      var wnx = nlx * ca - nlz * sa, wnz = nlx * sa + nlz * ca;
-      b.x += wnx * pn; b.z += wnz * pn;
-      bounce(ctx, b, wnx, wnz, -om * rz, om * rx, 'bar');
-    }
+    hitBars(ctx, b);
     var pins = w.pins;
     for (i = 0; i < pins.length; i++) {
       var pin = pins[i]; if (!pin.up) continue;
@@ -368,4 +376,4 @@ function botPlay(world) {
   return 9;
 }
 
-if (typeof module !== 'undefined') module.exports = { T: T, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };
+if (typeof module !== 'undefined') module.exports = { T: T, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };

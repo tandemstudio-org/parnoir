@@ -72,9 +72,9 @@
     return diff < 0 ? 'Under par. I didn\'t trust it.' : diff === 0 ? 'Par. In this town, that counts as a win.' : diff === 1 ? 'A bogey. They always collect.' : 'It got ugly out there.';
   }
   /* a black card between scenes. It also hides the moment the next hole is built */
-  function cut(text, fn) {
-    $('cut-text').textContent = text; $('cut').className = 'on'; SND.play('click');
-    later(function () { fn(); later(function () { $('cut').className = ''; }, 420); }, 260);
+  function cut(text, fn, hold) {
+    $('cut-text').textContent = text; $('cut').className = 'on';
+    later(function () { fn(); later(function () { $('cut').className = ''; }, 380); }, hold || 320);
   }
 
   /* ---------- run and hole lifecycle ---------- */
@@ -124,10 +124,15 @@
     var h = G.h, i; h.t += STEP;
     if (!h.ctx) return;
     h.ctx.t = h.t;
-    if (h.phase !== 'rolling') return;
+    if (h.phase !== 'rolling') {
+      // a sweeper that reaches the waiting ball knocks it away. That costs no stroke: the ball just ends up somewhere else
+      var b0 = h.phase === 'aim' && h.world.bars.length ? h.balls[0] : null;
+      if (b0 && hitBars(h.ctx, b0) && Math.hypot(b0.vx, b0.vz) > 0.3) { b0.stopped = false; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z }; h.strokeT = 0; h.sinkT = 0; h.rackSwing = []; G.drag = null; GFX.setAim(null); SND.aim(null); $('pwr').className = ''; hud(); }
+      return;
+    }
     h.strokeT += STEP;
     for (i = h.pending.length - 1; i >= 0; i--) { h.pending[i].delay -= STEP; if (h.pending[i].delay <= 0) { h.balls.push(h.pending[i]); h.pending.splice(i, 1); } }
-    for (i = 0; i < h.balls.length; i++) stepBall(h.ctx, h.balls[i], STEP);
+    for (i = 0; i < h.balls.length; i++) { var bb = h.balls[i]; if (bb.stopped && bb.alive && !bb.sunk && hitBars(h.ctx, bb) && Math.hypot(bb.vx, bb.vz) > 0.3) bb.stopped = false; stepBall(h.ctx, bb, STEP); }
     if (h.ctx.newBalls.length) { for (i = 0; i < h.ctx.newBalls.length; i++) if (h.balls.length < MAX_BALLS) h.balls.push(h.ctx.newBalls[i]); h.ctx.newBalls.length = 0; }
   }
   function earn(n) { G.run.tickets += n; G.run.earned += n; G.h.gain += n; hudTix(true); }
@@ -212,7 +217,9 @@
   /* ---------- beat 2: cut to the next hole ---------- */
   function nextHole() {
     var r = G.run, c = COURSE_BY_ID[r.course];
-    cut(c.slug + '  ·  HOLE ' + (r.hole + 2), function () { r.hole++; startHole(); });
+    // follow the ball down the cup, fade on a beat, and open the next hole on the beat after: the track never stops
+    GFX.setMode('dive');
+    later(function () { cut(c.slug + '  ·  HOLE ' + (r.hole + 2), function () { r.hole++; startHole(); }, SND.beat(0.45) * 1000); }, SND.beat(0.4) * 1000);
   }
 
   /* ---------- beat 3: the prize counter. One prize a visit, or none ---------- */
@@ -257,7 +264,7 @@
   /* ---------- end of a run, title, course select, bag and prize book ---------- */
   function endRun(won) {
     var r = G.run, c = COURSE_BY_ID[r.course], nxt = COURSES[COURSES.indexOf(c) + 1]; G.screen = won ? 'win' : 'over';
-    if (won) { GFX.setMode('win'); SND.play('win'); SND.setPower(1); SND.setRain(0); }
+    if (won) { GFX.setMode('win'); GFX.setWire(true); SND.play('win'); SND.setPower(1); SND.setRain(0); }
     else { GFX.setMode('title'); GFX.setPower(0, r.mods); SND.setPower(0); SND.play('over'); }
     $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
     $('end-title').textContent = won ? 'CASE CLOSED' : 'LIGHTS OUT';
@@ -395,6 +402,10 @@
     if (typeof THREE === 'undefined') { $('fatal').hidden = false; $('fatal').textContent = 'The 3D library did not load. Check your connection and reload.'; return; }
     try { GFX.init(cv); } catch (e) { $('fatal').hidden = false; $('fatal').textContent = 'This game needs WebGL, and this browser would not start it. Try another browser.'; return; }
     loadSave();
+    // film grain: one small tile of noise, laid over the picture and nudged a few times a second
+    try { var gc = document.createElement('canvas'), gx, gd, gi; gc.width = gc.height = 128; gx = gc.getContext('2d'); gd = gx.createImageData(128, 128);
+      for (gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random(); gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv > 0.5 ? 255 : 0; gd.data[gi + 3] = Math.abs(gv - 0.5) * 2 * 34; }
+      gx.putImageData(gd, 0, 0); $('grain').style.backgroundImage = 'url(' + gc.toDataURL() + ')'; } catch (e) { /* grain is optional */ }
     GFX.setThunder(function () { setTimeout(function () { SND.play('thunder'); }, 600 + Math.random() * 900); });
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
     window.addEventListener('resize', GFX.resize);

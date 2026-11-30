@@ -21,6 +21,8 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 #app { position: fixed; inset: 0; }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 0, 0, .55) 100%); }
+#grain { position: absolute; inset: -64px; pointer-events: none; background-size: 128px 128px; animation: grain .5s steps(5) infinite; }
+@keyframes grain { 20% { transform: translate(-23px, 17px); } 40% { transform: translate(31px, -11px); } 60% { transform: translate(-9px, -29px); } 80% { transform: translate(19px, 27px); } }
 [hidden] { display: none !important; }
 
 /* ---------- buttons ---------- */
@@ -87,7 +89,7 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
 
 /* ---------- film cut between holes ---------- */
-#cut { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; justify-content: center; padding: 0 24px; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .22s; z-index: 20; }
+#cut { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; justify-content: center; padding: 0 24px; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .42s ease-in-out; z-index: 20; }
 #cut.on { opacity: 1; pointer-events: auto; }
 #cut small { font: 700 13px/1 var(--mono); letter-spacing: .14em; color: var(--muted); }
 #cut b { font: 700 15px/1.4 var(--mono); letter-spacing: .14em; }
@@ -144,6 +146,7 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 <div id="app">
   <canvas id="c" aria-label="A mini golf hole at night. Drag back and let go to putt."></canvas>
   <div id="vig"></div>
+  <div id="grain"></div>
 
   <div id="hud" hidden>
     <div class="row">
@@ -509,6 +512,26 @@ function bounce(ctx, b, nx, nz, svx, svz, kind) {
   }
 }
 
+/* sweepers and flippers against one ball. Also run on balls at rest, so a moving arm shoves a waiting ball instead of passing through it.
+   Returns true if an arm touched the ball */
+function hitBars(ctx, b) {
+  var w = ctx.world, R = BALL_R, i, hit = false;
+  for (i = 0; i < w.bars.length; i++) {
+    var ba = w.bars[i], rx = b.x - ba.x, rz = b.z - ba.z, reach = Math.max(-ba.lo, ba.hi) + R + 0.1;
+    if (rx * rx + rz * rz > reach * reach) continue;
+    var st = barState(ba, ctx.t), ca = Math.cos(st.a), sa = Math.sin(st.a), om = st.w;
+    var lx = rx * ca + rz * sa, lz = -rx * sa + rz * ca;
+    var qx = clamp(lx, ba.lo, ba.hi), qz = clamp(lz, -ba.hw, ba.hw), fx = lx - qx, fz = lz - qz, fd = Math.hypot(fx, fz);
+    if (fd >= R) continue;
+    var nlx, nlz, pn;
+    if (fd > 1e-6) { nlx = fx / fd; nlz = fz / fd; pn = R - fd; } else { nlx = 0; nlz = lz >= 0 ? 1 : -1; pn = R + ba.hw - Math.abs(lz); }
+    var wnx = nlx * ca - nlz * sa, wnz = nlx * sa + nlz * ca;
+    b.x += wnx * pn; b.z += wnz * pn;
+    bounce(ctx, b, wnx, wnz, -om * rz, om * rx, 'bar'); hit = true;
+  }
+  return hit;
+}
+
 function stepBall(ctx, b, dt) {
   if (!b.alive || b.sunk || b.stopped) return;
   var w = ctx.world, m = ctx.mods, cup = w.cup, R = BALL_R;
@@ -576,19 +599,7 @@ function stepBall(ctx, b, dt) {
         bounce(ctx, b, bx / bd, bz / bd, 0, 0, 'bumper');
       }
     }
-    for (i = 0; i < w.bars.length; i++) {
-      var ba = w.bars[i], rx = b.x - ba.x, rz = b.z - ba.z, reach = Math.max(-ba.lo, ba.hi) + R + 0.1;
-      if (rx * rx + rz * rz > reach * reach) continue;
-      var st = barState(ba, ctx.t), ca = Math.cos(st.a), sa = Math.sin(st.a), om = st.w;
-      var lx = rx * ca + rz * sa, lz = -rx * sa + rz * ca;
-      var qx = clamp(lx, ba.lo, ba.hi), qz = clamp(lz, -ba.hw, ba.hw), fx = lx - qx, fz = lz - qz, fd = Math.hypot(fx, fz);
-      if (fd >= R) continue;
-      var nlx, nlz, pn;
-      if (fd > 1e-6) { nlx = fx / fd; nlz = fz / fd; pn = R - fd; } else { nlx = 0; nlz = lz >= 0 ? 1 : -1; pn = R + ba.hw - Math.abs(lz); }
-      var wnx = nlx * ca - nlz * sa, wnz = nlx * sa + nlz * ca;
-      b.x += wnx * pn; b.z += wnz * pn;
-      bounce(ctx, b, wnx, wnz, -om * rz, om * rx, 'bar');
-    }
+    hitBars(ctx, b);
     var pins = w.pins;
     for (i = 0; i < pins.length; i++) {
       var pin = pins[i]; if (!pin.up) continue;
@@ -773,7 +784,7 @@ function rollOffers(owned, rng, count, unlocked) {
 'use strict';
 /* ===== render: clean low-poly on three.js. Flat facets, one hard key light, lamp pools, hard cast shadows. No textures, no grain. ===== */
 var GFX = (function () {
-  var renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, worldMat, PR = 1;
+  var renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, stars, gridMat, gridMesh, wire = false, baseFov = 60, worldMat, PR = 1;
   var aspect = 0.75, hole = null, power = 0, reduced = false, sunrise = 0, flash = 0, ltT = 9, thunderCb = null, rain, rainGeo, rainSeed = [], RN = 170;
   var ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
   var cam = { mode: 'title', p: [0, 8, 8], l: [0, 0, 0], t: 0, k: 6 };
@@ -787,12 +798,15 @@ var GFX = (function () {
   ].join('\n');
   var WORLD_FS = [
     'precision highp float;',
-    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6];',
+    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol;',
     'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
     'void main(){ vec3 n = normalize(vN); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
-    '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist);',
+    '  float gr = fract(sin(dot(floor(gl_FragCoord.xy * 0.7), vec2(12.9898, 78.233))) * 43758.5453);',
+    '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist + (gr - 0.5) * uLRad[i] * 0.22);',
     '    light += uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); }',
     '  vec3 c = clamp(vCol * mix(light, vec3(1.0), vEm), 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);',
+    '  c += (gr - 0.5) * 0.085 * (0.2 + dot(c, vec3(0.333)));',
+    '  if (uWire > 0.5) c = uWireCol * (0.3 + 0.9 * max(max(c.r, c.g), c.b));',
     '  gl_FragColor = vec4(mix(c, uFogCol, vFog), 1.0); }'
   ].join('\n');
   var GLOW_VS = [
@@ -904,7 +918,7 @@ var GFX = (function () {
     for (i = 0; i < 6; i++) { lp.push(V3(0, -50, 0)); lc.push(V3(0, 0, 0)); lr.push(1); }
     shared = {
       uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr },
-      uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }
+      uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }, uWire: { value: 0 }, uWireCol: { value: V3(0.3, 0.7, 1) }
     };
     worldMat = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: WORLD_VS, fragmentShader: WORLD_FS });
 
@@ -912,7 +926,17 @@ var GFX = (function () {
     skyGroup = new THREE.Group(); scene.add(skyGroup);
     skyMat = new THREE.ShaderMaterial({ uniforms: { uTop: { value: V3(0.01, 0.01, 0.02) }, uBot: { value: V3(0.07, 0.07, 0.09) } }, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
     var sky = new THREE.Mesh(new THREE.CylinderGeometry(120, 120, 220, 14, 1, true), skyMat); sky.position.y = 97; sky.renderOrder = -10; sky.frustumCulled = false; skyGroup.add(sky);
-    moon = new THREE.Mesh(new THREE.CircleGeometry(4.2, 9), new THREE.MeshBasicMaterial({ color: 0xe9e6df, depthWrite: false, transparent: true })); moon.position.set(-38, 34, -92); moon.lookAt(0, 0, 0); moon.renderOrder = -8; skyGroup.add(moon);
+    var mm = new THREE.MeshBasicMaterial({ color: 0xe9e6df, depthWrite: false, transparent: true, side: THREE.DoubleSide }), mg = new THREE.Group(), R = 6.5;
+    for (i = 0; i < 9; i++) { var my = -R + 0.75 + i * (2 * R - 1.5) / 8, mw = 2 * Math.sqrt(Math.max(0.2, R * R - my * my)), bar = new THREE.Mesh(new THREE.PlaneGeometry(mw, 0.5 + i * 0.09), mm); bar.position.y = my; bar.renderOrder = -8; mg.add(bar); }
+    mg.position.set(-30, 30, -92); mg.lookAt(0, 6, 0); skyGroup.add(mg); moon = { material: mm };
+    var sp = [], sc = [], sr = mulberry32(11);
+    for (i = 0; i < 420; i++) { var sa = sr() * 6.283, se = 0.04 + sr() * 1.3, sb = 0.3 + sr() * 0.7, tint = sr(); sp.push(Math.cos(sa) * Math.cos(se) * 110, Math.sin(se) * 110, Math.sin(sa) * Math.cos(se) * 110); sc.push(sb * (tint < 0.12 ? 1.4 : 1), sb * (tint > 0.88 ? 1.3 : 0.95), sb * (tint > 0.12 && tint < 0.24 ? 1.5 : 1)); }
+    var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+    stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.6 * PR, sizeAttenuation: false, vertexColors: true, depthWrite: false, transparent: true, opacity: 0.8 })); stars.frustumCulled = false; stars.renderOrder = -9; skyGroup.add(stars);
+    gridMat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: V3(0.2, 0.55, 1) }, uC: { value: new THREE.Vector2(0, 0) }, uR: { value: 8 }, uGlow: { value: 0.3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, extensions: { derivatives: true },
+      vertexShader: 'varying vec2 vW; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+      fragmentShader: 'precision highp float; uniform vec3 uCol; uniform vec2 uC; uniform float uR; uniform float uGlow; varying vec2 vW;\nvoid main(){ vec2 q = vW / 2.0; vec2 w = fwidth(q) * 1.4; vec2 a = smoothstep(vec2(0.0), w, abs(fract(q - 0.5) - 0.5)); float line = 1.0 - min(a.x, a.y); float d = length(vW - uC); float f = smoothstep(uR, uR + 7.0, d) * (1.0 - smoothstep(34.0, 78.0, d)); gl_FragColor = vec4(uCol * line * f * uGlow, 1.0); }' });
+    var gp = new THREE.PlaneGeometry(220, 220); gp.rotateX(-Math.PI / 2); gridMesh = new THREE.Mesh(gp, gridMat); gridMesh.position.y = -0.132; gridMesh.frustumCulled = false; gridMesh.renderOrder = 2; scene.add(gridMesh);
     var r = mulberry32(3), sk = new GB(), win = new GB();
     for (i = 0; i < 44; i++) {
       var an = i / 44 * 6.283 + r() * 0.1, rad = 84 + r() * 10, w = 4 + r() * 8, h = 3 + r() * r() * 26, x = Math.cos(an) * rad, z = Math.sin(an) * rad; sk.box(x - w / 2, -1, z - w / 2, x + w / 2, h, z + w / 2, [0.012, 0.012, 0.018], 1);
@@ -946,7 +970,7 @@ var GFX = (function () {
   function resize() {
     var w = canvas.clientWidth || 360, h = canvas.clientHeight || 640;
     aspect = w / h; renderer.setSize(w, h, false); camera.aspect = aspect;
-    camera.fov = aspect < 1 ? clamp(2 * Math.atan(Math.tan(0.36) / aspect) * 180 / Math.PI, 50, 80) : 50;
+    camera.fov = baseFov = aspect < 1 ? clamp(2 * Math.atan(Math.tan(0.36) / aspect) * 180 / Math.PI, 50, 80) : 50;
     camera.updateProjectionMatrix();
   }
   function disposeHole() {
@@ -977,6 +1001,7 @@ var GFX = (function () {
     disposeHole();
     var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pg = PAL[theme] || PAL.road, pc = PALC[theme] || PALC.road, indoor = !!pg.indoor; scene.add(grp); cl = cl || 0;
     var pal = { ground: mixc(pg.ground, pc.ground, cl), turf: [mixc(pg.turf[0], pc.turf[0], cl), mixc(pg.turf[1], pc.turf[1], cl)], sand: mixc(pg.sand, pc.sand, cl), slick: mixc(pg.slick, pc.slick, cl), block: mixc(pg.block, pc.block, cl), water: pg.water, rail: pg.rail };
+    setWire(false); gridMesh.position.set(W / 2, -0.132, H / 2); gridMat.uniforms.uC.value.set(W / 2, H / 2); gridMat.uniforms.uR.value = Math.max(W, H) / 2 + 2; gridMat.uniforms.uCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]); shared.uWireCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]);
     hole = { group: grp, world: world, indoor: indoor, cl: cl, acc: pc.lampA, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
     var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14;
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
@@ -1254,7 +1279,8 @@ var GFX = (function () {
     var cc = hole.cl * (1 - day), tU = skyMat.uniforms.uTop.value, bU = skyMat.uniforms.uBot.value;
     if (indoor) { fc.r += 0.035 * cc * hole.acc[0]; fc.g += 0.035 * cc * hole.acc[1]; fc.b += 0.035 * cc * hole.acc[2]; }
     else { tU.x += 0.03 * cc; tU.y += 0.02 * cc; tU.z += 0.13 * cc; bU.x += 0.5 * cc; bU.y += 0.18 * cc; bU.z += 0.2 * cc; fc.r += 0.035 * cc; fc.g += 0.02 * cc; fc.b += 0.06 * cc; }
-    shared.uFogFar.value = 36 + 8 * p + 30 * day + 8 * cc; moon.material.opacity = 0.7 * (1 - day * 0.85);
+    shared.uFogFar.value = 36 + 8 * p + 30 * day + 8 * cc;
+    gridMat.uniforms.uGlow.value = (0.22 + 0.5 * hole.cl + (wire ? 0.7 : 0)) * (1 - day * 0.6); stars.material.opacity = (0.45 + 0.4 * hole.cl) * (1 - day); moon.material.opacity = 0.7 * (1 - day * 0.85);
     if (indoor) scene.background.copy(fc); else { var tp = skyMat.uniforms.uTop.value; scene.background.setRGB(tp.x, tp.y, tp.z); }
     if (!indoor) {
       var ra = rainGeo.attributes.position.array;
@@ -1319,6 +1345,13 @@ var GFX = (function () {
 
     // camera
     var f = s.focus || w.tee, portrait = aspect < 1, back = portrait ? 8.2 : 6.8, hgt = portrait ? 8.8 : 7.4, lead = portrait ? 2.3 : 1.2, dp, dl;
+    // chase camera: while the ball rolls the view drops in behind it and turns with it; it lifts on a jump, pushes in near the cup, and climbs back out to aim
+    var rolling = cam.mode === 'play' && f.vx !== undefined && !f.stopped, fv = rolling ? Math.hypot(f.vx, f.vz) : 0, tch = reduced ? 0 : clamp((fv - 0.6) / 4.5, 0, 1);
+    cam.ch = (cam.ch || 0) + (tch - (cam.ch || 0)) * (1 - Math.exp(-(tch > (cam.ch || 0) ? 3.2 : 1.6) * dt));
+    var tyaw = fv > 1.2 ? clamp(Math.atan2(f.vx, -f.vz), -0.95, 0.95) : 0; cam.yaw = (cam.yaw || 0) + (tyaw * cam.ch - (cam.yaw || 0)) * (1 - Math.exp(-2.2 * dt));
+    var ch = cam.ch * cam.ch * (3 - 2 * cam.ch), airY = rolling && f.air > 0 && f.airT > 0 ? 2.6 * (1 - f.air / f.airT) * (f.air / f.airT) : 0, nearC = rolling ? clamp(1 - Math.hypot(f.x - w.cup.x, f.z - w.cup.z) / 4, 0, 1) : 0;
+    back = (back + (5.4 - back) * ch) * (1 - 0.22 * nearC * ch); hgt = hgt + (3.3 - hgt) * ch + airY * 1.4; lead = lead + (3.4 - lead) * ch;
+    var fov = baseFov + 9 * ch; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (cam.mode === 'map') {
       var vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * aspect), hh = Math.max((w.h / 2 + 1.6) / Math.tan(vf), (w.w / 2 + 1.2) / Math.tan(hf));
       dl = [w.w / 2, 0, w.h / 2]; dp = [w.w / 2, hh, w.h / 2 + hh * 0.2];
@@ -1326,7 +1359,8 @@ var GFX = (function () {
       cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
     } else if (cam.mode === 'win') {
       dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
-    } else { dl = [f.x, 0, f.z - lead]; dp = [f.x, hgt, f.z - lead + back]; }
+    } else if (cam.mode === 'dive') { dl = [w.cup.x, 0, w.cup.z]; dp = [w.cup.x, 0.28, w.cup.z + 0.04];   // follow the ball down the cup
+    } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); dl = [f.x + sy * lead, airY * 0.6, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt, f.z + cy * (back - lead)]; }
     var kk = 1 - Math.exp(-cam.k * dt);
     for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
     if (cam.k < 6) cam.k = Math.min(6, cam.k + dt * 2.2);
@@ -1340,9 +1374,11 @@ var GFX = (function () {
     if (reduced) { cam.k = 60; return; }
     cam.p = [t.x + 2.5, 1.6, t.z + 6.5]; cam.l = [world.cup.x, 1.4, world.cup.z]; cam.k = 0.6;
   }
-  function setMode(m) { cam.mode = m; if (m === 'win') cam.k = 0.7; }
+  function setMode(m) { cam.mode = m; if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = 5.5; }
+  /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
+  function setWire(on) { wire = on; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, setMode: setMode, setSunrise: function (v) { sunrise = v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();
 
 'use strict';
@@ -1355,7 +1391,7 @@ var GFX = (function () {
 var SND = (function () {
   var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
-  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place. filt: low-pass on each layer. send: reverb amount per layer */
   var STYLES = {
@@ -1398,10 +1434,10 @@ var SND = (function () {
       L[n] = { g: g, f: f, on: false };
     });
     // the played kit (hits the ball makes), a shimmer send for oil, and one pitch-bend source the drone listens to
-    perc = ac.createGain(); perc.gain.value = 0.9; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
+    perc = ac.createGain(); perc.gain.value = 0.7; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
     shim = ac.createGain(); shim.gain.value = 0; L.chords.f.connect(shim); shim.connect(dly);
     bend = ac.createConstantSource(); bend.offset.value = 0; bend.start();
-    sfx = ac.createGain(); sfx.gain.value = 0.8; sfx.connect(comp); var ss = ac.createGain(); ss.gain.value = 0.22; sfx.connect(ss); ss.connect(rev);
+    sfx = ac.createGain(); sfx.gain.value = 0.5; sfx.connect(comp); var ss = ac.createGain(); ss.gain.value = 0.22; sfx.connect(ss); ss.connect(rev);
     amb = ac.createGain(); amb.gain.value = 1; amb.connect(comp);
     nbuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); var nd = nbuf.getChannelData(0); for (i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     // rain is only a faint low rumble, and indoor places get a fainter one. No hiss, no vinyl dust: nothing in the bed sits above 400 Hz
@@ -1450,7 +1486,7 @@ var SND = (function () {
     if (s === 0 && b % 2 === 0) [osc('sine', deg(0, -1), t, barLen * 2, L.drone.g, 0.04, 1.4, 1.6), osc('triangle', deg(0, 0), t, barLen * 2, L.drone.g, 0.035, 1.6, 1.6), osc('sine', deg(4, 0), t, barLen * 2, L.drone.g, 0.03, 1.8, 1.6)].forEach(function (o) { bend.connect(o.detune); });
     // echoes of what the ball just hit: each one comes back twice, quieter each time, then it is gone
     for (i = ghost.length - 1; i >= 0; i--) { var gh = ghost[i]; if (gh.s === s && b > gh.bar) { hit(gh.v, t + (k === 'lofi' && gh.v !== 'k' ? 0.012 : 0), gh.vel * (gh.life === 2 ? 0.5 : 0.28), gh.m); if (--gh.life <= 0) ghost.splice(i, 1); } }
-    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 1.1, L.drone.g);
+    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 0.8, L.drone.g);
     // 1: chords, rootless, strummed a little
     if (L.chords.on && s === 0) for (i = 0; i < 4; i++) (k === 'lofi' ? keys : pad)(fold(deg(d + 2 + i * 2, 0)) - (v.inv && i === 3 ? 12 : 0), t + i * 0.022 + r() * 0.006, barLen * (k === 'lofi' ? 0.95 : 1.02), k === 'lofi' ? 0.9 : 0.8, L.chords.g);
     if (L.chords.on && k === 'lofi' && lv >= 3 && s === 10) for (i = 0; i < 3; i++) keys(deg(d + 4 + i * 2, 0), t + i * 0.02, barLen * 0.35, 0.5, L.chords.g);
@@ -1499,13 +1535,18 @@ var SND = (function () {
     var sd = 60 / track.bpm / 4;
     if (surf !== 'none' && ac.currentTime - surfT > 1.2) surface('none', 0, 0);   // nothing the game set is allowed to stick
     if (tens && ac.currentTime - aimT > 8) aim(null);
-    while (nextT < ac.currentTime + 0.22) { note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
+    while (nextT < ac.currentTime + 0.22) {
+      if (pending && step === 0) { pending = false; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 24), nextT, 0.05); sd = 60 / track.bpm / 4; }
+      note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
   }
 
   /* ---------- track and level ---------- */
-  function applyTrack() {
+  function makeTrack() {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
-    track = { id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
+    return { id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
+  }
+  function applyTrack() {
+    track = makeTrack(); var st = track.st;
     if (!ac) return;
     var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none';
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
@@ -1513,9 +1554,15 @@ var SND = (function () {
     // a high pedal note that swells as the ball closes on the cup
     if (!halo) { var ho = ac.createOscillator(), hg = ac.createGain(), hs = ac.createGain(); ho.type = 'sine'; hg.gain.value = 0; hs.gain.value = 0.5; ho.connect(hg); hg.connect(tone); hg.connect(hs); hs.connect(rev); ho.start(); halo = { o: ho, g: hg }; }
     halo.o.frequency.setTargetAtTime(hz(track.root + 24), t, 0.05);
-    mus.gain.cancelScheduledValues(t); mus.gain.setValueAtTime(0, t); setPower(power);
+    setPower(power); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0, t, 0.1); mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, power), t + 0.4, 0.8);   // a different place: dip, then bring the new track up
   }
-  function setTrack(id, seed, lift) { if (track && want.id === id && want.seed === seed) return; want = { id: id, seed: seed, lift: lift || 0 }; applyTrack(); }
+  function setTrack(id, seed, lift) {
+    if (track && want.id === id && want.seed === seed) return;
+    var same = ac && track && track.id === id; want = { id: id, seed: seed, lift: lift || 0 };
+    if (same) pending = true; else applyTrack();   // same place: keep playing, and change key and patterns on the next downbeat
+  }
+  /* seconds until the first beat that is at least `min` seconds away, so the game can cut on the beat */
+  function beat(min) { if (!ac || !track || ac.state !== 'running') return min; var sd = 60 / track.bpm / 4, t = nextT + ((4 - step % 4) % 4) * sd, now = ac.currentTime; while (t < now + min) t += sd * 4; return t - now; }
   /* how the hole is going: over par, the mix darkens and the lead backs off */
   function mood(m) { var k = m < 0 ? 0.72 : 1; if (k === moodMul) return; moodMul = k; setPower(power); }
   function setPower(p) {
@@ -1523,7 +1570,7 @@ var SND = (function () {
     var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st;
     for (var n in L) { L[n].on = !!on[n]; L[n].g.gain.setTargetAtTime(on[n] ? (n === 'drone' && level >= 2 ? 0.5 : n === 'lead' && moodMul < 1 ? 0.35 : 1) : 0, t, on[n] ? 0.5 : 0.25); }
     baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)) * moodMul; tone.frequency.setTargetAtTime(baseTone, t, 0.6);
-    mus.gain.setTargetAtTime(0.62 + 0.2 * Math.min(1, p), t, 0.8);
+    mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, p), t, 0.8);
   }
   var rainV = 1;
   function setRain(v) { rainV = v; if (!ac) return; rainG.gain.setTargetAtTime(0.55 * v, ac.currentTime, 1.2); roomG.gain.setTargetAtTime(v < 0.5 ? 0.03 : 0, ac.currentTime, 1.2); }
@@ -1590,7 +1637,7 @@ var SND = (function () {
     boost: function (t) { noise(t, 0.3, sfx, 0.1, 'bandpass', 400, 3000, 1.2, 0.03); osc('sine', H(110), t, 0.3, sfx, 0.1, 0.02, 0.1, 0, 440); },
     hop: function (t) { osc('sine', H(260), t, 0.17, sfx, 0.15, 0.004, 0.08, 0, 620); },
     brake: function (t) { noise(t, 0.16, sfx, 0.13, 'lowpass', 2400, 500); },
-    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.28, 0.003, 0.12, 0, 64); var q = snap(t + 0.05), g = grid() * 2; [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), q + i * g, 1.1, sfx, 0.1, 0.004, 0.8); }); },
+    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.16, 0.003, 0.12, 0, 64); var q = snap(t + 0.05), g = grid() * 2; [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), q + i * g, 1.1, sfx, 0.07, 0.004, 0.8); }); },
     ace: function (t) { noise(t, 0.9, sfx, 0.05, 'bandpass', 500, 5000, 1, 0.5); [0, 2, 4, 5, 7, 9].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.3 + i * 0.08, 1.4, sfx, 0.09, 0.004, 1); }); },
     buy: function (t) { osc('sine', pent(2, 1), t, 0.25, sfx, 0.11, 0.003, 0.18); osc('sine', pent(4, 1), t + 0.08, 0.4, sfx, 0.11, 0.003, 0.3); },
     deny: function (t) { osc('sine', H(180), t, 0.1, sfx, 0.11, 0.004, 0.06, 0, 150); osc('sine', H(170), t + 0.13, 0.12, sfx, 0.11, 0.004, 0.08, 0, 130); },
@@ -1602,7 +1649,7 @@ var SND = (function () {
   function play(name, a) { if (!ac || muted || ac.state !== 'running' || !track) return; try { FX[name](ac.currentTime, a || 0); } catch (e) { /* audio is optional */ } }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood,
+  return { init: init, play: play, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();
 
@@ -1680,9 +1727,9 @@ var SND = (function () {
     return diff < 0 ? 'Under par. I didn\'t trust it.' : diff === 0 ? 'Par. In this town, that counts as a win.' : diff === 1 ? 'A bogey. They always collect.' : 'It got ugly out there.';
   }
   /* a black card between scenes. It also hides the moment the next hole is built */
-  function cut(text, fn) {
-    $('cut-text').textContent = text; $('cut').className = 'on'; SND.play('click');
-    later(function () { fn(); later(function () { $('cut').className = ''; }, 420); }, 260);
+  function cut(text, fn, hold) {
+    $('cut-text').textContent = text; $('cut').className = 'on';
+    later(function () { fn(); later(function () { $('cut').className = ''; }, 380); }, hold || 320);
   }
 
   /* ---------- run and hole lifecycle ---------- */
@@ -1732,10 +1779,15 @@ var SND = (function () {
     var h = G.h, i; h.t += STEP;
     if (!h.ctx) return;
     h.ctx.t = h.t;
-    if (h.phase !== 'rolling') return;
+    if (h.phase !== 'rolling') {
+      // a sweeper that reaches the waiting ball knocks it away. That costs no stroke: the ball just ends up somewhere else
+      var b0 = h.phase === 'aim' && h.world.bars.length ? h.balls[0] : null;
+      if (b0 && hitBars(h.ctx, b0) && Math.hypot(b0.vx, b0.vz) > 0.3) { b0.stopped = false; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z }; h.strokeT = 0; h.sinkT = 0; h.rackSwing = []; G.drag = null; GFX.setAim(null); SND.aim(null); $('pwr').className = ''; hud(); }
+      return;
+    }
     h.strokeT += STEP;
     for (i = h.pending.length - 1; i >= 0; i--) { h.pending[i].delay -= STEP; if (h.pending[i].delay <= 0) { h.balls.push(h.pending[i]); h.pending.splice(i, 1); } }
-    for (i = 0; i < h.balls.length; i++) stepBall(h.ctx, h.balls[i], STEP);
+    for (i = 0; i < h.balls.length; i++) { var bb = h.balls[i]; if (bb.stopped && bb.alive && !bb.sunk && hitBars(h.ctx, bb) && Math.hypot(bb.vx, bb.vz) > 0.3) bb.stopped = false; stepBall(h.ctx, bb, STEP); }
     if (h.ctx.newBalls.length) { for (i = 0; i < h.ctx.newBalls.length; i++) if (h.balls.length < MAX_BALLS) h.balls.push(h.ctx.newBalls[i]); h.ctx.newBalls.length = 0; }
   }
   function earn(n) { G.run.tickets += n; G.run.earned += n; G.h.gain += n; hudTix(true); }
@@ -1820,7 +1872,9 @@ var SND = (function () {
   /* ---------- beat 2: cut to the next hole ---------- */
   function nextHole() {
     var r = G.run, c = COURSE_BY_ID[r.course];
-    cut(c.slug + '  ·  HOLE ' + (r.hole + 2), function () { r.hole++; startHole(); });
+    // follow the ball down the cup, fade on a beat, and open the next hole on the beat after: the track never stops
+    GFX.setMode('dive');
+    later(function () { cut(c.slug + '  ·  HOLE ' + (r.hole + 2), function () { r.hole++; startHole(); }, SND.beat(0.45) * 1000); }, SND.beat(0.4) * 1000);
   }
 
   /* ---------- beat 3: the prize counter. One prize a visit, or none ---------- */
@@ -1865,7 +1919,7 @@ var SND = (function () {
   /* ---------- end of a run, title, course select, bag and prize book ---------- */
   function endRun(won) {
     var r = G.run, c = COURSE_BY_ID[r.course], nxt = COURSES[COURSES.indexOf(c) + 1]; G.screen = won ? 'win' : 'over';
-    if (won) { GFX.setMode('win'); SND.play('win'); SND.setPower(1); SND.setRain(0); }
+    if (won) { GFX.setMode('win'); GFX.setWire(true); SND.play('win'); SND.setPower(1); SND.setRain(0); }
     else { GFX.setMode('title'); GFX.setPower(0, r.mods); SND.setPower(0); SND.play('over'); }
     $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
     $('end-title').textContent = won ? 'CASE CLOSED' : 'LIGHTS OUT';
@@ -2003,6 +2057,10 @@ var SND = (function () {
     if (typeof THREE === 'undefined') { $('fatal').hidden = false; $('fatal').textContent = 'The 3D library did not load. Check your connection and reload.'; return; }
     try { GFX.init(cv); } catch (e) { $('fatal').hidden = false; $('fatal').textContent = 'This game needs WebGL, and this browser would not start it. Try another browser.'; return; }
     loadSave();
+    // film grain: one small tile of noise, laid over the picture and nudged a few times a second
+    try { var gc = document.createElement('canvas'), gx, gd, gi; gc.width = gc.height = 128; gx = gc.getContext('2d'); gd = gx.createImageData(128, 128);
+      for (gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random(); gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv > 0.5 ? 255 : 0; gd.data[gi + 3] = Math.abs(gv - 0.5) * 2 * 34; }
+      gx.putImageData(gd, 0, 0); $('grain').style.backgroundImage = 'url(' + gc.toDataURL() + ')'; } catch (e) { /* grain is optional */ }
     GFX.setThunder(function () { setTimeout(function () { SND.play('thunder'); }, 600 + Math.random() * 900); });
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
     window.addEventListener('resize', GFX.resize);

@@ -1,7 +1,7 @@
 'use strict';
 /* ===== render: clean low-poly on three.js. Flat facets, one hard key light, lamp pools, hard cast shadows. No textures, no grain. ===== */
 var GFX = (function () {
-  var renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, worldMat, PR = 1;
+  var renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, stars, gridMat, gridMesh, wire = false, baseFov = 60, worldMat, PR = 1;
   var aspect = 0.75, hole = null, power = 0, reduced = false, sunrise = 0, flash = 0, ltT = 9, thunderCb = null, rain, rainGeo, rainSeed = [], RN = 170;
   var ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
   var cam = { mode: 'title', p: [0, 8, 8], l: [0, 0, 0], t: 0, k: 6 };
@@ -15,12 +15,15 @@ var GFX = (function () {
   ].join('\n');
   var WORLD_FS = [
     'precision highp float;',
-    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6];',
+    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol;',
     'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
     'void main(){ vec3 n = normalize(vN); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
-    '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist);',
+    '  float gr = fract(sin(dot(floor(gl_FragCoord.xy * 0.7), vec2(12.9898, 78.233))) * 43758.5453);',
+    '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist + (gr - 0.5) * uLRad[i] * 0.22);',
     '    light += uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); }',
     '  vec3 c = clamp(vCol * mix(light, vec3(1.0), vEm), 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);',
+    '  c += (gr - 0.5) * 0.085 * (0.2 + dot(c, vec3(0.333)));',
+    '  if (uWire > 0.5) c = uWireCol * (0.3 + 0.9 * max(max(c.r, c.g), c.b));',
     '  gl_FragColor = vec4(mix(c, uFogCol, vFog), 1.0); }'
   ].join('\n');
   var GLOW_VS = [
@@ -132,7 +135,7 @@ var GFX = (function () {
     for (i = 0; i < 6; i++) { lp.push(V3(0, -50, 0)); lc.push(V3(0, 0, 0)); lr.push(1); }
     shared = {
       uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr },
-      uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }
+      uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }, uWire: { value: 0 }, uWireCol: { value: V3(0.3, 0.7, 1) }
     };
     worldMat = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: WORLD_VS, fragmentShader: WORLD_FS });
 
@@ -140,7 +143,17 @@ var GFX = (function () {
     skyGroup = new THREE.Group(); scene.add(skyGroup);
     skyMat = new THREE.ShaderMaterial({ uniforms: { uTop: { value: V3(0.01, 0.01, 0.02) }, uBot: { value: V3(0.07, 0.07, 0.09) } }, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
     var sky = new THREE.Mesh(new THREE.CylinderGeometry(120, 120, 220, 14, 1, true), skyMat); sky.position.y = 97; sky.renderOrder = -10; sky.frustumCulled = false; skyGroup.add(sky);
-    moon = new THREE.Mesh(new THREE.CircleGeometry(4.2, 9), new THREE.MeshBasicMaterial({ color: 0xe9e6df, depthWrite: false, transparent: true })); moon.position.set(-38, 34, -92); moon.lookAt(0, 0, 0); moon.renderOrder = -8; skyGroup.add(moon);
+    var mm = new THREE.MeshBasicMaterial({ color: 0xe9e6df, depthWrite: false, transparent: true, side: THREE.DoubleSide }), mg = new THREE.Group(), R = 6.5;
+    for (i = 0; i < 9; i++) { var my = -R + 0.75 + i * (2 * R - 1.5) / 8, mw = 2 * Math.sqrt(Math.max(0.2, R * R - my * my)), bar = new THREE.Mesh(new THREE.PlaneGeometry(mw, 0.5 + i * 0.09), mm); bar.position.y = my; bar.renderOrder = -8; mg.add(bar); }
+    mg.position.set(-30, 30, -92); mg.lookAt(0, 6, 0); skyGroup.add(mg); moon = { material: mm };
+    var sp = [], sc = [], sr = mulberry32(11);
+    for (i = 0; i < 420; i++) { var sa = sr() * 6.283, se = 0.04 + sr() * 1.3, sb = 0.3 + sr() * 0.7, tint = sr(); sp.push(Math.cos(sa) * Math.cos(se) * 110, Math.sin(se) * 110, Math.sin(sa) * Math.cos(se) * 110); sc.push(sb * (tint < 0.12 ? 1.4 : 1), sb * (tint > 0.88 ? 1.3 : 0.95), sb * (tint > 0.12 && tint < 0.24 ? 1.5 : 1)); }
+    var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+    stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.6 * PR, sizeAttenuation: false, vertexColors: true, depthWrite: false, transparent: true, opacity: 0.8 })); stars.frustumCulled = false; stars.renderOrder = -9; skyGroup.add(stars);
+    gridMat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: V3(0.2, 0.55, 1) }, uC: { value: new THREE.Vector2(0, 0) }, uR: { value: 8 }, uGlow: { value: 0.3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, extensions: { derivatives: true },
+      vertexShader: 'varying vec2 vW; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+      fragmentShader: 'precision highp float; uniform vec3 uCol; uniform vec2 uC; uniform float uR; uniform float uGlow; varying vec2 vW;\nvoid main(){ vec2 q = vW / 2.0; vec2 w = fwidth(q) * 1.4; vec2 a = smoothstep(vec2(0.0), w, abs(fract(q - 0.5) - 0.5)); float line = 1.0 - min(a.x, a.y); float d = length(vW - uC); float f = smoothstep(uR, uR + 7.0, d) * (1.0 - smoothstep(34.0, 78.0, d)); gl_FragColor = vec4(uCol * line * f * uGlow, 1.0); }' });
+    var gp = new THREE.PlaneGeometry(220, 220); gp.rotateX(-Math.PI / 2); gridMesh = new THREE.Mesh(gp, gridMat); gridMesh.position.y = -0.132; gridMesh.frustumCulled = false; gridMesh.renderOrder = 2; scene.add(gridMesh);
     var r = mulberry32(3), sk = new GB(), win = new GB();
     for (i = 0; i < 44; i++) {
       var an = i / 44 * 6.283 + r() * 0.1, rad = 84 + r() * 10, w = 4 + r() * 8, h = 3 + r() * r() * 26, x = Math.cos(an) * rad, z = Math.sin(an) * rad; sk.box(x - w / 2, -1, z - w / 2, x + w / 2, h, z + w / 2, [0.012, 0.012, 0.018], 1);
@@ -174,7 +187,7 @@ var GFX = (function () {
   function resize() {
     var w = canvas.clientWidth || 360, h = canvas.clientHeight || 640;
     aspect = w / h; renderer.setSize(w, h, false); camera.aspect = aspect;
-    camera.fov = aspect < 1 ? clamp(2 * Math.atan(Math.tan(0.36) / aspect) * 180 / Math.PI, 50, 80) : 50;
+    camera.fov = baseFov = aspect < 1 ? clamp(2 * Math.atan(Math.tan(0.36) / aspect) * 180 / Math.PI, 50, 80) : 50;
     camera.updateProjectionMatrix();
   }
   function disposeHole() {
@@ -205,6 +218,7 @@ var GFX = (function () {
     disposeHole();
     var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pg = PAL[theme] || PAL.road, pc = PALC[theme] || PALC.road, indoor = !!pg.indoor; scene.add(grp); cl = cl || 0;
     var pal = { ground: mixc(pg.ground, pc.ground, cl), turf: [mixc(pg.turf[0], pc.turf[0], cl), mixc(pg.turf[1], pc.turf[1], cl)], sand: mixc(pg.sand, pc.sand, cl), slick: mixc(pg.slick, pc.slick, cl), block: mixc(pg.block, pc.block, cl), water: pg.water, rail: pg.rail };
+    setWire(false); gridMesh.position.set(W / 2, -0.132, H / 2); gridMat.uniforms.uC.value.set(W / 2, H / 2); gridMat.uniforms.uR.value = Math.max(W, H) / 2 + 2; gridMat.uniforms.uCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]); shared.uWireCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]);
     hole = { group: grp, world: world, indoor: indoor, cl: cl, acc: pc.lampA, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
     var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14;
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
@@ -482,7 +496,8 @@ var GFX = (function () {
     var cc = hole.cl * (1 - day), tU = skyMat.uniforms.uTop.value, bU = skyMat.uniforms.uBot.value;
     if (indoor) { fc.r += 0.035 * cc * hole.acc[0]; fc.g += 0.035 * cc * hole.acc[1]; fc.b += 0.035 * cc * hole.acc[2]; }
     else { tU.x += 0.03 * cc; tU.y += 0.02 * cc; tU.z += 0.13 * cc; bU.x += 0.5 * cc; bU.y += 0.18 * cc; bU.z += 0.2 * cc; fc.r += 0.035 * cc; fc.g += 0.02 * cc; fc.b += 0.06 * cc; }
-    shared.uFogFar.value = 36 + 8 * p + 30 * day + 8 * cc; moon.material.opacity = 0.7 * (1 - day * 0.85);
+    shared.uFogFar.value = 36 + 8 * p + 30 * day + 8 * cc;
+    gridMat.uniforms.uGlow.value = (0.22 + 0.5 * hole.cl + (wire ? 0.7 : 0)) * (1 - day * 0.6); stars.material.opacity = (0.45 + 0.4 * hole.cl) * (1 - day); moon.material.opacity = 0.7 * (1 - day * 0.85);
     if (indoor) scene.background.copy(fc); else { var tp = skyMat.uniforms.uTop.value; scene.background.setRGB(tp.x, tp.y, tp.z); }
     if (!indoor) {
       var ra = rainGeo.attributes.position.array;
@@ -547,6 +562,13 @@ var GFX = (function () {
 
     // camera
     var f = s.focus || w.tee, portrait = aspect < 1, back = portrait ? 8.2 : 6.8, hgt = portrait ? 8.8 : 7.4, lead = portrait ? 2.3 : 1.2, dp, dl;
+    // chase camera: while the ball rolls the view drops in behind it and turns with it; it lifts on a jump, pushes in near the cup, and climbs back out to aim
+    var rolling = cam.mode === 'play' && f.vx !== undefined && !f.stopped, fv = rolling ? Math.hypot(f.vx, f.vz) : 0, tch = reduced ? 0 : clamp((fv - 0.6) / 4.5, 0, 1);
+    cam.ch = (cam.ch || 0) + (tch - (cam.ch || 0)) * (1 - Math.exp(-(tch > (cam.ch || 0) ? 3.2 : 1.6) * dt));
+    var tyaw = fv > 1.2 ? clamp(Math.atan2(f.vx, -f.vz), -0.95, 0.95) : 0; cam.yaw = (cam.yaw || 0) + (tyaw * cam.ch - (cam.yaw || 0)) * (1 - Math.exp(-2.2 * dt));
+    var ch = cam.ch * cam.ch * (3 - 2 * cam.ch), airY = rolling && f.air > 0 && f.airT > 0 ? 2.6 * (1 - f.air / f.airT) * (f.air / f.airT) : 0, nearC = rolling ? clamp(1 - Math.hypot(f.x - w.cup.x, f.z - w.cup.z) / 4, 0, 1) : 0;
+    back = (back + (5.4 - back) * ch) * (1 - 0.22 * nearC * ch); hgt = hgt + (3.3 - hgt) * ch + airY * 1.4; lead = lead + (3.4 - lead) * ch;
+    var fov = baseFov + 9 * ch; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (cam.mode === 'map') {
       var vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * aspect), hh = Math.max((w.h / 2 + 1.6) / Math.tan(vf), (w.w / 2 + 1.2) / Math.tan(hf));
       dl = [w.w / 2, 0, w.h / 2]; dp = [w.w / 2, hh, w.h / 2 + hh * 0.2];
@@ -554,7 +576,8 @@ var GFX = (function () {
       cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
     } else if (cam.mode === 'win') {
       dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
-    } else { dl = [f.x, 0, f.z - lead]; dp = [f.x, hgt, f.z - lead + back]; }
+    } else if (cam.mode === 'dive') { dl = [w.cup.x, 0, w.cup.z]; dp = [w.cup.x, 0.28, w.cup.z + 0.04];   // follow the ball down the cup
+    } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); dl = [f.x + sy * lead, airY * 0.6, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt, f.z + cy * (back - lead)]; }
     var kk = 1 - Math.exp(-cam.k * dt);
     for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
     if (cam.k < 6) cam.k = Math.min(6, cam.k + dt * 2.2);
@@ -568,7 +591,9 @@ var GFX = (function () {
     if (reduced) { cam.k = 60; return; }
     cam.p = [t.x + 2.5, 1.6, t.z + 6.5]; cam.l = [world.cup.x, 1.4, world.cup.z]; cam.k = 0.6;
   }
-  function setMode(m) { cam.mode = m; if (m === 'win') cam.k = 0.7; }
+  function setMode(m) { cam.mode = m; if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = 5.5; }
+  /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
+  function setWire(on) { wire = on; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, setMode: setMode, setSunrise: function (v) { sunrise = v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();
