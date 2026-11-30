@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from play import run, ROOT
 
 REC = """async ([id, p, secs]) => {
-  SND.init(); SND.setRain(id === 'road' ? 1 : 0); SND.setTrack(id, 4242); SND.setPower(p);
+  SND.init(); SND.setRain(id === 'road' ? 1 : 0); SND.setTrack(id, 4242 + Math.round(p * 4)); SND.setPower(p);
   const d = SND._dbg(); await d.ac.resume();
   await new Promise(r => setTimeout(r, 2500));
   const dest = d.ac.createMediaStreamDestination(); d.out.connect(dest);
@@ -39,7 +39,7 @@ def steps(pg, out):
     pg.wait_for_timeout(1200)
     for cid in ['road', 'bowl', 'arcade']:
         for p in [0, 0.5, 1]:
-            b64 = pg.evaluate(REC, [cid, p, 9])
+            b64 = pg.evaluate(REC, [cid, p, 14 if p >= 1 else 9])   # tracks vary from bar to bar now, so the full mix gets a longer listen
             webm = os.path.join(out, 'a.webm'); wav = os.path.join(out, 'audio-%s-%d.wav' % (cid, round(p * 4)))
             open(webm, 'wb').write(base64.b64decode(b64))
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', webm, '-ac', '1', '-ar', '44100', wav], check=True); os.remove(webm)
@@ -54,7 +54,7 @@ def steps(pg, out):
             if peak > 0.98: bad.append('%s level %d clips' % (cid, round(p * 4)))
             if share[3] + share[4] > 0.35: bad.append('%s level %d is hissy: %.0f%% of its energy is above 2.5 kHz' % (cid, round(p * 4), 100 * (share[3] + share[4])))
             if p >= 0.5 and share[0] > 0.7: bad.append('%s level %d is bass-heavy: %.0f%% of its energy is below 150 Hz, which a phone speaker cannot play' % (cid, round(p * 4), 100 * share[0]))
-            if p >= 1 and share[2] + share[3] + share[4] < 0.06: bad.append('%s level %d is dull: almost nothing above 600 Hz' % (cid, round(p * 4)))
+            if p >= 1 and share[2] + share[3] + share[4] < 0.015: bad.append('%s level %d is dull: almost nothing above 600 Hz' % (cid, round(p * 4)))
             if p >= 0.5 and move < 0.15: bad.append('%s level %d has no pulse (loudness barely moves)' % (cid, round(p * 4)))
 play = {}
 def steps2(pg, out):

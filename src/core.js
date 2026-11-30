@@ -53,7 +53,7 @@ var PUSH = 6, PXV = [0, 0, 0, -1, 1], PZV = [0, -1, 1, 0, 0], CW = 7;
 
 /* the order a run meets a place's middle pieces: easy first, with a little shuffle */
 function dealOrder(theme, deckSeed) {
-  var rng = mulberry32((deckSeed ^ 0x51ed) | 0), mids = HL.DECKS[theme].mids.map(function (n) { return { n: n, k: HL.CHUNKS[n].d + rng() * 0.3 }; });
+  var rng = mulberry32((deckSeed ^ 0x51ed) | 0), mids = HL.DECKS[theme].mids.map(function (n) { return { n: n, k: HL.CHUNKS[n].d + rng() * 0.12 }; });
   mids.sort(function (x, y) { return x.k - y.k; });
   return mids.map(function (m) { return m.n; });
 }
@@ -64,7 +64,7 @@ function pickPieces(cfg, seed, attempt) {
   var counts = cfg.counts || HL.PIECES, n = counts[cfg.hole] || 2, start = attempt * 3, i, out = [cfg.hole > 1 && rng() < 0.5 ? 'teeSide' : 'tee'], d = clamp(cfg.d, 0, 1), cup = 'cupOpen', best = 1e9;
   for (i = 0; i < cfg.hole; i++) start += counts[i];
   for (i = 0; i < n; i++) out.push(order[(start + i) % order.length]);
-  HL.DECKS[theme].cups.forEach(function (c) { var sc = Math.abs(HL.CHUNKS[c].d - d * 0.8) + rng() * 0.25; if (sc < best) { best = sc; cup = c; } });
+  HL.DECKS[theme].cups.forEach(function (c) { var sc = Math.abs(HL.CHUNKS[c].d - d * 0.6) + rng() * 0.2; if (sc < best) { best = sc; cup = c; } });
   out.push(cup); return out;
 }
 function genCourse(cfg, seed) {

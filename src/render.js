@@ -44,6 +44,14 @@ var GFX = (function () {
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
 
+  /* the same places in full colour. Each hole blends from the grey palette toward this one as the night goes on */
+  var PALC = {
+    road: { ground: [0.08, 0.1, 0.17], turf: [[0.2, 0.52, 0.32], [0.17, 0.45, 0.27]], sand: [0.88, 0.74, 0.46], slick: [0.3, 0.4, 0.5], block: [0.72, 0.46, 0.34], lampA: [1.25, 0.9, 0.5], lampB: [0.7, 0.9, 1.25] },
+    bowl: { ground: [0.05, 0.09, 0.13], turf: [[0.8, 0.6, 0.36], [0.72, 0.52, 0.3]], sand: [0.34, 0.16, 0.42], slick: [0.95, 0.86, 0.6], block: [0.2, 0.5, 0.55], lampA: [1.2, 0.4, 0.9], lampB: [0.4, 1.0, 1.2] },
+    arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] }
+  };
+  function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
   /* ---------- geometry builder: every face gets its own flat normal ---------- */
   function GB() { this.p = []; this.n = []; this.c = []; this.e = []; }
   GB.prototype.tri = function (a, b, c, col, em) {
@@ -176,10 +184,28 @@ var GFX = (function () {
   }
 
   /* ---------- per-hole scene ---------- */
-  function buildHole(world, p, mods) {
+  /* a hole still to come, drawn plainly out in the lot: floor, rails, blocks and a flag. No lights of its own */
+  function ghostHole(st, w, ox, oz, pal) {
+    var W = w.w, H = w.h, c = w.cells, i, j, th = 0.14, G0 = -0.14;
+    function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && c[b * W + a] !== T.VOID; }
+    for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
+      var t = ins(i, j) ? c[j * W + i] : T.VOID, x = ox + i, z = oz + j;
+      if (t === T.VOID) {
+        if (ins(i, j - 1)) st.box(x, G0, z, x + 1, 0.16, z + th, pal.rail, 0); if (ins(i, j + 1)) st.box(x, G0, z + 1 - th, x + 1, 0.16, z + 1, pal.rail, 0);
+        if (ins(i - 1, j)) st.box(x, G0, z, x + th, 0.16, z + 1, pal.rail, 0); if (ins(i + 1, j)) st.box(x + 1 - th, G0, z, x + 1, 0.16, z + 1, pal.rail, 0);
+      } else if (t === T.BLOCK) st.box(x, 0, z, x + 1, 0.42, z + 1, pal.block, 0, COL.bone);
+      else st.flat(x, z, x + 1, z + 1, t === T.WATER ? -0.05 : 0, t === T.WATER ? pal.water : t === T.SAND ? pal.sand : t === T.SLICK ? pal.slick : pal.turf[(i + j) & 1], t === T.WATER ? 0.4 : 0);
+    }
+    var cx = ox + w.cup.x, cz = oz + w.cup.z;
+    st.box(cx - 0.02, 0, cz - 0.02, cx + 0.02, 1.25, cz + 0.02, COL.bone, 0.4); st.tri([cx + 0.02, 0.92, cz], [cx + 0.52, 1.08, cz], [cx + 0.02, 1.24, cz], COL.red, 1); st.tri([cx + 0.02, 1.24, cz], [cx + 0.52, 1.08, cz], [cx + 0.02, 0.92, cz], COL.red, 1);
+    st.flat(ox + w.tee.x - 0.3, oz + w.tee.z - 0.18, ox + w.tee.x + 0.3, oz + w.tee.z + 0.18, 0.005, COL.dark, 0);
+  }
+
+  function buildHole(world, p, mods, cl, nbs) {
     disposeHole();
-    var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pal = PAL[theme] || PAL.road, indoor = !!pal.indoor; scene.add(grp);
-    hole = { group: grp, world: world, indoor: indoor, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
+    var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pg = PAL[theme] || PAL.road, pc = PALC[theme] || PALC.road, indoor = !!pg.indoor; scene.add(grp); cl = cl || 0;
+    var pal = { ground: mixc(pg.ground, pc.ground, cl), turf: [mixc(pg.turf[0], pc.turf[0], cl), mixc(pg.turf[1], pc.turf[1], cl)], sand: mixc(pg.sand, pc.sand, cl), slick: mixc(pg.slick, pc.slick, cl), block: mixc(pg.block, pc.block, cl), water: pg.water, rail: pg.rail };
+    hole = { group: grp, world: world, indoor: indoor, cl: cl, acc: pc.lampA, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
     var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14;
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
     function rail(x0, z0, x1, z1, h) { st.box(x0, G0, z0, x1, h, z1, pal.rail, 0); sh(x0, z0, x1, z1, 0, h); }
@@ -189,11 +215,11 @@ var GFX = (function () {
     function glow(gb, at, lo, hi, mode) { var m = glowMat(lo); mesh(gb.geo(), m); hole.wakes.push({ mat: m, at: at, lo: lo, hi: hi, mode: mode || 0 }); return m; }
 
     // floor: wet asphalt outside, dark boards inside
-    st.flat(-22, -24, W + 22, H + 16, G0, pal.ground, 0);
+    st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
       var t = ins(i, j) ? cells[j * W + i] : T.VOID;
       if (t === T.VOID) {
-        var L = ins(i - 1, j), R = ins(i + 1, j), U = ins(i, j - 1), D = ins(i, j + 1), nc = (i + j) & 1 ? COL.amber : COL.white;
+        var L = ins(i - 1, j), R = ins(i + 1, j), U = ins(i, j - 1), D = ins(i, j + 1), nc = (i + j) & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl);
         if (U) { rail(i, j, i + 1, j + th, 0.16); neon.flat(i, j + 0.05, i + 1, j + 0.09, 0.166, nc, 1); }
         if (D) { rail(i, j + 1 - th, i + 1, j + 1, 0.16); neon.flat(i, j + 0.91, i + 1, j + 0.95, 0.166, nc, 1); }
         var za = j + (U ? th : 0), zb = j + 1 - (D ? th : 0);
@@ -242,6 +268,12 @@ var GFX = (function () {
     st.ring(cup.x, cup.z, 0.24, 0.3, 0.006, 10, COL.bone, 0.5); sh(cup.x - 0.02, cup.z - 0.02, cup.x + 0.02, cup.z + 0.02, 0, 1.25);
     st.box(cup.x - 0.02, 0, cup.z - 0.02, cup.x + 0.02, 1.25, cup.z + 0.02, COL.bone, 0.4);
 
+    // the holes still to come, like the rest of a real course around you: outside, the next one lies beyond this cup; inside, they run alongside like lanes
+    (nbs || []).forEach(function (nw, q) {
+      if (!nw) return;
+      if (!indoor && q === 0) ghostHole(st, nw, (world.seed & 1 ? 3 : -3), -nw.h - 4, pal);
+      else ghostHole(st, nw, q === 0 || indoor && q === 1 && false ? W + 4 : (q === 1 && indoor ? -nw.w - 4 : W + 4), H - nw.h - (q ? 2 : 0), pal);
+    });
     // lights: poles outside, pendants on a cord inside
     function edgeX(row, side) { var a = -1, b = -1; for (var q = 0; q < W; q++) if (row >= 0 && row < H && cells[row * W + q] !== T.VOID) { if (a < 0) a = q; b = q; } return a < 0 ? null : (side < 0 ? a : b + 1); }
     function addLamp(row, side) {
@@ -252,8 +284,8 @@ var GFX = (function () {
         st.box(x - 0.05, G0, zz - 0.05, x + 0.05, 2.7, zz + 0.05, COL.pole, 0); sh(x - 0.05, zz - 0.05, x + 0.05, zz + 0.05, 0, 2.7); sh(hx - 0.2, zz - 0.12, hx + 0.2, zz + 0.12, 2.5, 2.6);
         st.box(Math.min(x, hx), 2.6, zz - 0.04, Math.max(x, hx), 2.7, zz + 0.04, COL.pole, 0); g.box(hx - 0.2, 2.5, zz - 0.12, hx + 0.2, 2.6, zz + 0.12, [1, 1, 1], 1);
       }
-      var gm = glowMat(1); mesh(g.geo(), gm);
-      hole.lamps.push({ x: hx, z: zz, px: x, mat: gm, on: 0, flick: false, idx: hole.lamps.length });
+      var gm = glowMat(1), lcol = mixc(COL.white, hole.lamps.length % 2 ? pc.lampB : pc.lampA, cl); mesh(g.geo(), gm); gm.uniforms.uTint.value.set(lcol[0], lcol[1], lcol[2]);
+      hole.lamps.push({ x: hx, z: zz, px: x, mat: gm, col: lcol, on: 0, flick: false, idx: hole.lamps.length });
     }
     var tRow = Math.floor(tee.z), cRow = Math.floor(cup.z), tSide = (tee.x - (edgeX(tRow, -1) || 0)) < ((edgeX(tRow, 1) || W) - tee.x) ? -1 : 1;
     addLamp(tRow, tSide); addLamp(cRow, -tSide);
@@ -282,7 +314,7 @@ var GFX = (function () {
       var g = new GB(); word(g, text, pos[0], 1.9, pos[1] + 0.075, 0.08, 0.1, col); glow(g, at, 0.07, 1.2, 1);
       hole.lamps.push({ x: pos[0], z: pos[1] + 1.2, px: pos[0], y: 1.6, at: at, col: col, rad: 4.2, sign: true, on: 0 });
     }
-    function backWall() { var z = -3.2; st.box(-22, G0, z - 0.4, W + 22, 5, z, [0.2, 0.2, 0.22], 0); st.box(-22, 1.1, z, W + 22, 1.16, z + 0.03, COL.bone, 0); return z; }
+    function backWall() { var z = -3.2; st.box(-34, G0, z - 0.4, W + 34, 5, z, mixc([0.2, 0.2, 0.22], pc.ground, cl), 0); st.box(-34, 1.1, z, W + 34, 1.16, z + 0.03, COL.bone, 0); return z; }
     var s, g2, mid = Math.floor((tRow + cRow) / 2);
 
     if (theme === 'road') {
@@ -446,7 +478,11 @@ var GFX = (function () {
     var fc = shared.uFogCol.value; fc.setRGB(0.012 + 0.75 * day + fla * 0.1, 0.012 + 0.52 * day + fla * 0.1, 0.018 + 0.42 * day + fla * 0.12);
     skyMat.uniforms.uTop.value.set(0.008 + 0.25 * day + fla * 0.2, 0.008 + 0.4 * day + fla * 0.2, 0.014 + 0.6 * day + fla * 0.24);
     skyMat.uniforms.uBot.value.set(0.06 + 0.03 * p + 0.9 * day + fla * 0.3, 0.06 + 0.03 * p + 0.5 * day + fla * 0.3, 0.075 + 0.03 * p + 0.3 * day + fla * 0.34);
-    shared.uFogFar.value = 36 + 8 * p + 30 * day; moon.material.opacity = 0.7 * (1 - day * 0.85);
+    // colour comes into the night as the course goes on: indigo overhead and a warm edge on the horizon outside, the place's own tint in the haze inside
+    var cc = hole.cl * (1 - day), tU = skyMat.uniforms.uTop.value, bU = skyMat.uniforms.uBot.value;
+    if (indoor) { fc.r += 0.035 * cc * hole.acc[0]; fc.g += 0.035 * cc * hole.acc[1]; fc.b += 0.035 * cc * hole.acc[2]; }
+    else { tU.x += 0.03 * cc; tU.y += 0.02 * cc; tU.z += 0.13 * cc; bU.x += 0.5 * cc; bU.y += 0.18 * cc; bU.z += 0.2 * cc; fc.r += 0.035 * cc; fc.g += 0.02 * cc; fc.b += 0.06 * cc; }
+    shared.uFogFar.value = 36 + 8 * p + 30 * day + 8 * cc; moon.material.opacity = 0.7 * (1 - day * 0.85);
     if (indoor) scene.background.copy(fc); else { var tp = skyMat.uniforms.uTop.value; scene.background.setRGB(tp.x, tp.y, tp.z); }
     if (!indoor) {
       var ra = rainGeo.attributes.position.array;

@@ -47,6 +47,15 @@
   }
   function courseOpen(c) { return !c.need || S.openAll || (S.reached[c.need] || 0) >= 5; }
 
+  /* the music runs ahead of the lights: it builds with every hole as well as every prize */
+  function mpower() { var r = G.run; return r ? clamp(0.25 + r.hole * 0.1 + upgradeCount(r.owned) * 0.125, 0, 1) : 0.25; }
+  /* worlds are built once per run and kept, so the holes still to come can be drawn beside the one in play */
+  function worldFor(r, hh) {
+    if (hh >= HOLES) return null; var cfg = holeCfg(COURSE_BY_ID[r.course] || COURSES[0], hh, r.seed);
+    if (G.pieces) { if (hh !== r.hole) return null; cfg.pieces = G.pieces; cfg.plain = false; return genCourse(cfg, holeSeed(r.seed, hh)); }   // G.pieces: QA hook to build one exact stack of set pieces
+    if (!G.worlds || G.worlds.seed !== r.seed) G.worlds = { seed: r.seed };
+    return G.worlds[hh] || (G.worlds[hh] = genCourse(cfg, holeSeed(r.seed, hh)));
+  }
   function power() { return G.run ? Math.min(1, upgradeCount(G.run.owned) / WAKE_AT) : 0; }
   function show(id) { ['ov-title', 'ov-courses', 'ov-shop', 'ov-end'].forEach(function (k) { $(k).hidden = k !== id; }); $('hud').hidden = !!id; $('stamp').hidden = true; }
   function slug(s) { $('slug').textContent = s; $('slug').className = 'on'; slugT = 3.2; }
@@ -77,13 +86,13 @@
   }
   function startHole() {
     var r = G.run, c = COURSE_BY_ID[r.course] || COURSES[0]; r.mods = computeMods(r.owned);
-    var cfg = holeCfg(c, r.hole, r.seed); if (G.pieces) { cfg.pieces = G.pieces; cfg.plain = false; }   // G.pieces: QA hook to build one exact stack of set pieces
-    var w = genCourse(cfg, holeSeed(r.seed, r.hole)), p = power(), i;
+    var w = worldFor(r, r.hole), p = power(), i, cl = clamp(r.hole / (HOLES - 1) * 0.85 + upgradeCount(r.owned) * 0.05, 0, 1);
     var h = G.h = { world: w, par: w.par, strokes: 0, balls: [], pending: [], phase: 'aim', pos: { x: w.tee.x, z: w.tee.z }, origin: { x: w.tee.x, z: w.tee.z }, t: 0, printer: 0, pin: 0, brakes: r.mods.brake, boosts: 0, hops: 0, sunk: 0, strokeT: 0, sinkT: 0, gain: 0, banks: 0, pinTick: 0, rackTotal: [], rackSwing: [], strikes: 0, sinkBanks: 0 };
     for (i = 0; i < w.pins.length; i++) h.rackTotal[w.pins[i].rack] = (h.rackTotal[w.pins[i].rack] || 0) + 1;
     h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
     h.balls = [restBall(h.pos)];
-    GFX.buildHole(w, p, r.mods); GFX.setMode('play'); GFX.introShot(w); SND.setTrack(c.id, r.seed); SND.setPower(p); SND.setRain(c.indoor ? 0 : 1);
+    GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)]); GFX.setMode('play'); GFX.introShot(w);
+    SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0); SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor ? 0 : 1);
     $('b-map').textContent = 'MAP';
     G.screen = 'play'; show(null); hud(); track();
     slug(c.slug + '  ·  HOLE ' + (r.hole + 1) + '  ·  PAR ' + w.par);
@@ -183,6 +192,7 @@
     }
     if (h.gain) lines.push(['ON THE GREEN', '+' + h.gain]);
     if (diff > 0) { spareD -= diff; r.lost += diff; }
+    r.lift = clamp((r.lift || 0) + (diff < 0 ? 1 : diff > 1 ? -1 : 0), -2, 3);   // play well and the next hole's track sits a step higher
     r.tickets += gain; r.earned += gain;
     var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
     var dead = r.spare < 0, last = r.hole === HOLES - 1;
@@ -233,7 +243,7 @@
     if (u.id === 'mull') r.spare = Math.min(SPARE_MAX, r.spare + 2);
     r.mods = computeMods(r.owned);
     var p1 = power(), st = Math.floor(p1 * 4 + 0.001) > Math.floor(p0 * 4 + 0.001) ? c.stages[Math.floor(p1 * 4 + 0.001) - 1] : null;
-    GFX.setPower(p1, r.mods); SND.setPower(p1); SND.play('buy');
+    GFX.setPower(p1, r.mods); SND.setPower(mpower()); SND.play('buy');
     if (st) { r.wake = st; SND.play('wake'); }
     if (!S.seen[u.id] && !u.consumable) { S.seen[u.id] = 1; r.spot = 'New in the bag: ' + u.name + '. ' + u.desc(1); }
     $('shop-note').textContent = st || 'It went in the bag.'; renderShop(); later(leaveShop, 1500);
@@ -291,7 +301,7 @@
     $('h-par').textContent = h.par; $('h-str').textContent = h.strokes;
     for (var i = 0; i < Math.max(r.spare, 0); i++) pips += '<i></i>';
     $('h-spare').innerHTML = pips || '0'; $('h-spare').setAttribute('aria-label', Math.max(r.spare, 0) + ' spare strokes'); $('h-spare-w').className = 'stat right' + (r.spare <= 1 ? ' low' : '');
-    hudTix(false);
+    hudTix(false); SND.mood(h.strokes > h.par ? -1 : 0);
     var roll = h.phase === 'rolling';
     function ab(id, own, left, label) { var b = $(id); b.hidden = !own; b.disabled = !roll || left <= 0; b.textContent = label + ' ' + Math.max(0, left); }
     ab('b-boost', m.boost, roll ? h.boosts : m.boost, 'BOOST'); ab('b-hop', m.hop, roll ? h.hops : m.hop, 'HOP'); ab('b-brake', m.brake, h.brakes, 'BRAKE');
@@ -355,12 +365,13 @@
   /* what the leading ball is rolling over right now, for the sound: the kind of floor, and which way a slope is pushing */
   function surfaceNow() {
     var h = G.h, w = h.world, b = null, i;
-    if (h.phase !== 'rolling') return ['none', 0];
+    if (h.phase !== 'rolling') return ['none', 0, 0];
     for (i = 0; i < h.balls.length; i++) if (h.balls[i].alive && !h.balls[i].sunk && !h.balls[i].stopped) { b = h.balls[i]; break; }
-    if (!b) return ['none', 0];
-    if (b.air > 0) return ['air', 0];
+    if (!b) return ['none', 0, 0];
+    var near = clamp(1 - Math.hypot(b.x - w.cup.x, b.z - w.cup.z) / 6, 0, 1);
+    if (b.air > 0) return ['air', 0, near];
     var c = cellAt(w, b.x, b.z), pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
-    return pu ? ['slope', pu === 1 ? 1 : pu === 2 ? -1 : 0.4] : c === T.SAND ? ['sand', 0] : c === T.SLICK ? ['slick', 0] : ['floor', 0];
+    return [pu ? 'slope' : c === T.SAND ? 'sand' : c === T.SLICK ? 'slick' : 'floor', pu === 1 ? 1 : pu === 2 ? -1 : 0.4, near];
   }
 
   /* ---------- loop ---------- */
@@ -370,7 +381,7 @@
       G.acc += dt; var n = 0;
       while (G.acc >= STEP && n++ < 24 * (G.speed || 1)) { stepOnce(); G.acc -= STEP; }
       if (G.acc > STEP) G.acc = 0;
-      if (G.h.ctx && G.screen === 'play') { events(); var sf = surfaceNow(); SND.surface(sf[0], sf[1]); checkEnd(dt); if (G.drag) aimPreview(); }
+      if (G.h.ctx && G.screen === 'play') { events(); var sf = surfaceNow(); SND.surface(sf[0], sf[1], sf[2]); checkEnd(dt); if (G.drag) aimPreview(); }
       if (G.screen === 'win') { G.sun = Math.min(1, G.sun + dt / 6); GFX.setSunrise(G.sun); }
       GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
     }
