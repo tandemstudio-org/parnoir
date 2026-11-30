@@ -1312,10 +1312,13 @@ var GFX = (function () {
 'use strict';
 /* ===== audio: all synthesized. Each place has its own generative track that builds one layer at a time as the place wakes.
    Wake level 0: drone and a few lonely notes. 1: chords. 2: bass and drums. 3: arpeggio or counter-line. 4: lead, filter fully open.
-   Effects are tuned to the track's key and share its reverb. ===== */
+   Effects are tuned to the track's key and share its reverb.
+   The game plays along: wall hits walk a drum kit, obstacles ring in key, the floor under the ball colours the mix, and pulling back to aim
+   leans on the drone. Every played hit snaps to the next thirty-second note and echoes for two bars at most. ===== */
 var SND = (function () {
-  var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, L = {};
+  var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place. filt: low-pass on each layer. send: reverb amount per layer */
   var STYLES = {
@@ -1345,7 +1348,7 @@ var SND = (function () {
     for (c = 0; c < 2; c++) { var d = ir.getChannelData(c), lp = 0; for (i = 0; i < len; i++) { var k = i / len, a = 0.6 - 0.5 * k; lp += a * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.pow(1 - k, 2.6) * (i < 400 ? i / 400 : 1); } }
     rev = ac.createConvolver(); rev.buffer = ir; var rg = ac.createGain(); rg.gain.value = 0.9; rev.connect(rg); rg.connect(comp);
     dly = ac.createDelay(1.5); var fb = ac.createGain(), df = ac.createBiquadFilter(), dg = ac.createGain(); fb.gain.value = 0.34; df.type = 'lowpass'; df.frequency.value = 2200; dg.gain.value = 0.5;
-    dly.connect(df); df.connect(fb); fb.connect(dly); df.connect(dg); dg.connect(comp);
+    dly.connect(df); df.connect(fb); fb.connect(dly); df.connect(dg); dg.connect(comp); fbG = fb;
     // music: layers -> (pump) -> tone filter -> music level
     mus = ac.createGain(); mus.gain.value = 0; mus.connect(comp);
     tone = ac.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 700; tone.Q.value = 0.4; tone.connect(mus);
@@ -1356,6 +1359,10 @@ var SND = (function () {
       if (n === 'lead' || n === 'arp') { var e = ac.createGain(); e.gain.value = n === 'lead' ? 0.3 : 0.22; f.connect(e); e.connect(dly); }
       L[n] = { g: g, f: f, on: false };
     });
+    // the played kit (hits the ball makes), a shimmer send for oil, and one pitch-bend source the drone listens to
+    perc = ac.createGain(); perc.gain.value = 0.9; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
+    shim = ac.createGain(); shim.gain.value = 0; L.chords.f.connect(shim); shim.connect(dly);
+    bend = ac.createConstantSource(); bend.offset.value = 0; bend.start();
     sfx = ac.createGain(); sfx.gain.value = 0.8; sfx.connect(comp); var ss = ac.createGain(); ss.gain.value = 0.22; sfx.connect(ss); ss.connect(rev);
     amb = ac.createGain(); amb.gain.value = 1; amb.connect(comp);
     nbuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); var nd = nbuf.getChannelData(0); for (i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -1400,7 +1407,10 @@ var SND = (function () {
   function note(s, b, t, sd) {
     var k = track.kind, d = track.progs[Math.floor(b / 8) % 2][b % 4], lv = level, barLen = sd * 16, i, r = Math.random;
     // 0: drone, and a few lonely notes while the place is asleep
-    if (s === 0 && b % 2 === 0) { osc('sine', deg(0, -1), t, barLen * 2, L.drone.g, 0.04, 1.4, 1.6); osc('triangle', deg(0, 0), t, barLen * 2, L.drone.g, 0.035, 1.6, 1.6); osc('sine', deg(4, 0), t, barLen * 2, L.drone.g, 0.03, 1.8, 1.6); }
+    curD = d;
+    if (s === 0 && b % 2 === 0) [osc('sine', deg(0, -1), t, barLen * 2, L.drone.g, 0.04, 1.4, 1.6), osc('triangle', deg(0, 0), t, barLen * 2, L.drone.g, 0.035, 1.6, 1.6), osc('sine', deg(4, 0), t, barLen * 2, L.drone.g, 0.03, 1.8, 1.6)].forEach(function (o) { bend.connect(o.detune); });
+    // echoes of what the ball just hit: each one comes back twice, quieter each time, then it is gone
+    for (i = ghost.length - 1; i >= 0; i--) { var gh = ghost[i]; if (gh.s === s && b > gh.bar) { hit(gh.v, t + (k === 'lofi' && gh.v !== 'k' ? 0.012 : 0), gh.vel * (gh.life === 2 ? 0.5 : 0.28), gh.m); if (--gh.life <= 0) ghost.splice(i, 1); } }
     if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 1.1, L.drone.g);
     // 1: chords, rootless, strummed a little
     if (L.chords.on && s === 0) for (i = 0; i < 4; i++) (k === 'lofi' ? keys : pad)(fold(deg(d + 2 + i * 2, 0)), t + i * 0.022 + r() * 0.006, barLen * (k === 'lofi' ? 0.95 : 1.02), k === 'lofi' ? 0.9 : 0.8, L.chords.g);
@@ -1438,6 +1448,8 @@ var SND = (function () {
     if (!ac || ac.state !== 'running' || !track) return;
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;   // the tab was asleep: pick the beat back up instead of rushing to catch up
     var sd = 60 / track.bpm / 4;
+    if (surf !== 'none' && ac.currentTime - surfT > 1.2) surface('none', 0);   // nothing the game set is allowed to stick
+    if (tens && ac.currentTime - aimT > 8) aim(null);
     while (nextT < ac.currentTime + 0.22) { note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
   }
 
@@ -1446,7 +1458,7 @@ var SND = (function () {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
     track = { id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, root: st.roots[Math.floor(r() * st.roots.length)], progs: [st.progs[a], st.progs[b]], arp: ARPS[Math.floor(r() * ARPS.length)], pump: st.pump, st: st, mot: {} };
     if (!ac) return;
-    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3;
+    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none';
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
     dly.delayTime.setTargetAtTime(60 / st.bpm * 0.75, t, 0.05); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
     mus.gain.cancelScheduledValues(t); mus.gain.setValueAtTime(0, t); setPower(power);
@@ -1456,30 +1468,73 @@ var SND = (function () {
     power = p; level = Math.floor(p * 4 + 0.001); if (!ac || !track) return;
     var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st;
     for (var n in L) { L[n].on = !!on[n]; L[n].g.gain.setTargetAtTime(on[n] ? (n === 'drone' && level >= 2 ? 0.5 : 1) : 0, t, on[n] ? 0.5 : 0.25); }
-    tone.frequency.setTargetAtTime(st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)), t, 0.6);
+    baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)); tone.frequency.setTargetAtTime(baseTone, t, 0.6);
     mus.gain.setTargetAtTime(0.62 + 0.2 * Math.min(1, p), t, 0.8);
   }
   var rainV = 1;
   function setRain(v) { rainV = v; if (!ac) return; rainG.gain.setTargetAtTime(0.55 * v, ac.currentTime, 1.2); roomG.gain.setTargetAtTime(v < 0.5 ? 0.03 : 0, ac.currentTime, 1.2); }
 
+  /* ---------- playing along: what happens on the green lands on the beat grid and leaves a short echo in the groove ---------- */
+  var KIT = ['k', 's', 'r', 'k', 'h', 's', 'r', 'h'];   // successive wall hits in one stroke walk this kit: kick, snare, rim, kick, hat...
+  function grid() { return 60 / track.bpm / 8; }   // a thirty-second note
+  function snap(t) { var g = grid(); return nextT + Math.ceil((t - nextT) / g - 1e-6) * g; }   // the next grid line at or after t
+  function hit(v, t, vel, m) {
+    if (v === 'k') osc('sine', H(140), t, 0.17, perc, 0.3 * vel, 0.002, 0.1, 0, 50);
+    else if (v === 's') { noise(t, track.kind === 'synth' ? 0.2 : 0.11, perc, 0.14 * vel, 'bandpass', 1500, null, 0.8); osc('sine', H(200), t, 0.08, perc, 0.07 * vel, 0.002, 0.05, 0, 150); }
+    else if (v === 'r') { osc(track.kind === 'chip' ? 'square' : 'triangle', H(820), t, 0.04, perc, 0.09 * vel, 0.001, 0.03); noise(t, 0.03, perc, 0.05 * vel, 'bandpass', 2600, null, 3); }
+    else if (v === 'h') noise(t, 0.03, perc, 0.05 * vel, 'highpass', 6500);
+    else if (v === 'b') { osc('sine', m, t, 0.5, perc, 0.11 * vel, 0.003, 0.35); osc('sine', m + 12, t, 0.2, perc, 0.03 * vel, 0.003, 0.15); }             // bell
+    else if (v === 'w') { osc('triangle', m, t, 0.07, perc, 0.12 * vel, 0.001, 0.05); noise(t, 0.03, perc, 0.04 * vel, 'bandpass', 1900, null, 4); }       // woodblock
+    else if (v === 'c') { osc('square', H(540), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); osc('square', H(800), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); }  // cowbell
+  }
+  /* play a voice on the next grid line (one of each voice per line at most) and remember it so the beat echoes it for two bars */
+  function land(v, vel, m) {
+    var tq = snap(ac.currentTime + 0.004), key = v + Math.round(tq * 1000), sd = grid() * 2, abs = step + Math.round((tq - nextT) / sd);
+    if (slot[key]) return; slot[key] = 1; if (++slotN > 80) { slot = {}; slotN = 0; }
+    hit(v, tq + (track.kind === 'lofi' && v !== 'k' ? Math.random() * 0.018 : 0), vel, m);   // the lo-fi kit drags a hair behind the beat
+    ghost.push({ s: ((abs % 16) + 16) % 16, bar: bar + Math.floor(abs / 16), v: v, vel: vel, m: m, life: 2 }); if (ghost.length > 8) ghost.shift();
+  }
+  /* the floor under the ball colours the mix. Every change eases in, and all of it resets when the ball stops */
+  function surface(kind, dir) {
+    if (!ac || !track) return; var t = ac.currentTime; surfT = t; if (kind === surf) return; surf = kind;
+    tone.frequency.setTargetAtTime(baseTone * (kind === 'sand' ? 0.42 : kind === 'air' ? 1.5 : 1), t, 0.12);                    // sand muffles; a jump brightens
+    shim.gain.setTargetAtTime(kind === 'slick' ? 0.5 : 0, t, 0.15); fbG.gain.setTargetAtTime(kind === 'slick' ? 0.55 : 0.34, t, 0.15);   // oil smears the chords into the echo
+    bend.offset.setTargetAtTime(kind === 'slope' ? 35 * (dir || 0) : kind === 'air' ? 60 : aimBend, t, 0.2);                       // a slope leans the drone sharp or flat
+    if (kind === 'air') L.bass.g.gain.setTargetAtTime(0, t, 0.05); else if (L.bass.on) L.bass.g.gain.setTargetAtTime(1, t, 0.1);   // the bass drops out while the ball is in the air
+  }
+  /* pulling back to aim: the drone opens and leans sharp, and a fifth swells in. Letting go resolves it */
+  function aim(pw) {
+    if (!ac || !track) return; var t = ac.currentTime;
+    if (pw === null || pw === undefined) {
+      if (!tens && !aimBend) return;
+      if (tens) { tens.g.gain.setTargetAtTime(0, t, 0.08); tens.o.stop(t + 0.7); tens = null; }
+      aimBend = 0; bend.offset.setTargetAtTime(0, t, 0.1); L.drone.f.frequency.setTargetAtTime(track.st.filt.drone, t, 0.2); return;
+    }
+    aimT = t;
+    if (!tens) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = hz(deg(4, 0)); g.gain.value = 0; o.connect(g); g.connect(L.drone.g); bend.connect(o.detune); o.start(); tens = { o: o, g: g }; }
+    aimBend = 25 * pw; tens.g.gain.setTargetAtTime(0.02 + 0.06 * pw, t, 0.06); bend.offset.setTargetAtTime(aimBend, t, 0.06);
+    L.drone.f.frequency.setTargetAtTime(track.st.filt.drone * (1 + 2.5 * pw), t, 0.08);
+  }
+
   /* ---------- effects ---------- */
   var FX = {
     click: function (t) { osc('sine', H(660), t, 0.05, sfx, 0.06, 0.002, 0.03); osc('triangle', H(990), t, 0.03, sfx, 0.02, 0.002, 0.02); },
-    putt: function (t, p) { osc('sine', H(150), t, 0.13, sfx, 0.22 + 0.2 * p, 0.003, 0.08, 0, 68); noise(t, 0.04, sfx, 0.06 + 0.06 * p, 'lowpass', 900); },
-    bank: function (t, s) { if (t - lastBank < 0.04) return; lastBank = t; osc('sine', H(230 + Math.random() * 40), t, 0.07, sfx, Math.min(0.14, 0.04 + s * 0.015), 0.002, 0.04, 0, 150); },
-    bumper: function (t) { var m = pent(2 + Math.floor(Math.random() * 5), 1); osc('sine', m, t, 0.5, sfx, 0.13, 0.003, 0.35); osc('sine', m + 12, t, 0.2, sfx, 0.04, 0.003, 0.15); },
-    bar: function (t) { osc('sine', H(130), t, 0.1, sfx, 0.16, 0.003, 0.06, 0, 78); },
-    pin: function (t) { noise(t, 0.05, sfx, 0.12, 'bandpass', 1050 + Math.random() * 200, null, 4); noise(t + 0.03, 0.05, sfx, 0.07, 'bandpass', 1700, null, 5); osc('sine', H(520), t, 0.06, sfx, 0.05, 0.002, 0.04, 0, 300); },
-    strike: function (t) { for (var i = 0; i < 5; i++) noise(t + i * 0.045 + Math.random() * 0.02, 0.06, sfx, 0.1, 'bandpass', 900 + Math.random() * 900, null, 4); [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.12 + i * 0.06, 0.9, sfx, 0.09, 0.004, 0.6); }); },
-    pipe: function (t) { osc('sine', H(520), t, 0.24, sfx, 0.13, 0.01, 0.1, 0, 140); osc('sine', H(140), t + 0.24, 0.2, sfx, 0.12, 0.01, 0.1, 0, 520); },
-    splash: function (t) { noise(t, 0.5, sfx, 0.2, 'lowpass', 1800, 300, 0.7, 0.02); },
+    putt: function (t, p) { bankN = 0; aim(null); osc('sine', H(150), t, 0.13, sfx, 0.2 + 0.18 * p, 0.003, 0.08, 0, 68); noise(t, 0.04, sfx, 0.05 + 0.05 * p, 'lowpass', 900); land('k', 0.55 + 0.4 * p); },
+    bank: function (t, s) { if (t - lastBank < 0.03) return; lastBank = t; osc('sine', H(250), t, 0.03, sfx, Math.min(0.05, 0.015 + s * 0.006), 0.001, 0.02, 0, 170); land(KIT[bankN++ % KIT.length], clamp(0.45 + s * 0.09, 0.45, 1)); },
+    bumper: function () { land('b', 1, deg(curD + [0, 2, 4, 6][Math.floor(Math.random() * 4)], 1)); },   // a bell on a note of the chord playing now
+    bar: function () { land('c', 0.9); },
+    land: function () { land('k', 0.8); },
+    pin: function () { land('w', 0.9, pent(5 + (pinN++ % 5), 1)); },   // each pin is a woodblock, one step up the scale
+    strike: function (t) { t = snap(t); for (var i = 0; i < 5; i++) noise(t + i * 0.045 + Math.random() * 0.02, 0.06, sfx, 0.1, 'bandpass', 900 + Math.random() * 900, null, 4); [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.12 + i * 0.06, 0.9, sfx, 0.09, 0.004, 0.6); }); },
+    pipe: function (t) { var q = snap(t), h = 30 / track.bpm; osc('sine', H(520), q, h, sfx, 0.13, 0.01, 0.1, 0, 140); osc('sine', H(140), q + h, h * 0.8, sfx, 0.12, 0.01, 0.1, 0, 520); },   // down for half a beat, back up for the next
+    splash: function (t) { noise(t, 0.35, sfx, 0.12, 'lowpass', 1500, 300, 0.7, 0.02); osc('sine', H(520), t, 0.3, sfx, 0.12, 0.005, 0.15, 0, 90); tone.frequency.setTargetAtTime(baseTone * 0.2, t, 0.03); tone.frequency.setTargetAtTime(baseTone, t + 60 / track.bpm, 0.4); },   // the whole mix goes under water for a beat
     skip: function (t) { noise(t, 0.07, sfx, 0.08, 'bandpass', 1400, null, 1.5); },
-    ticket: function (t) { if (t - comboT > 1.3) combo = 0; comboT = t; var m = pent(combo++ % 10, 1); osc('sine', m, t, 0.3, sfx, 0.12, 0.003, 0.22); osc('sine', m + 12, t, 0.15, sfx, 0.03, 0.003, 0.1); },
+    ticket: function (t) { if (t - comboT > 1.3) combo = 0; comboT = t; t = snap(t); var m = pent(combo++ % 10, 1); osc('sine', m, t, 0.3, sfx, 0.12, 0.003, 0.22); osc('sine', m + 12, t, 0.15, sfx, 0.03, 0.003, 0.1); },
     split: function (t) { osc('sine', pent(3, 1), t, 0.12, sfx, 0.1, 0.003, 0.08); osc('sine', pent(5, 1), t + 0.05, 0.16, sfx, 0.1, 0.003, 0.1); },
     boost: function (t) { noise(t, 0.3, sfx, 0.1, 'bandpass', 400, 3000, 1.2, 0.03); osc('sine', H(110), t, 0.3, sfx, 0.1, 0.02, 0.1, 0, 440); },
     hop: function (t) { osc('sine', H(260), t, 0.17, sfx, 0.15, 0.004, 0.08, 0, 620); },
     brake: function (t) { noise(t, 0.16, sfx, 0.13, 'lowpass', 2400, 500); },
-    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.28, 0.003, 0.12, 0, 64); [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.08 + i * 0.075, 1.1, sfx, 0.1, 0.004, 0.8); }); },
+    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.28, 0.003, 0.12, 0, 64); var q = snap(t + 0.05), g = grid() * 2; [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), q + i * g, 1.1, sfx, 0.1, 0.004, 0.8); }); },
     ace: function (t) { noise(t, 0.9, sfx, 0.05, 'bandpass', 500, 5000, 1, 0.5); [0, 2, 4, 5, 7, 9].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.3 + i * 0.08, 1.4, sfx, 0.09, 0.004, 1); }); },
     buy: function (t) { osc('sine', pent(2, 1), t, 0.25, sfx, 0.11, 0.003, 0.18); osc('sine', pent(4, 1), t + 0.08, 0.4, sfx, 0.11, 0.003, 0.3); },
     deny: function (t) { osc('sine', H(180), t, 0.1, sfx, 0.11, 0.004, 0.06, 0, 150); osc('sine', H(170), t + 0.13, 0.12, sfx, 0.11, 0.004, 0.08, 0, 130); },
@@ -1491,7 +1546,8 @@ var SND = (function () {
   function play(name, a) { if (!ac || muted || ac.state !== 'running' || !track) return; try { FX[name](ac.currentTime, a || 0); } catch (e) { /* audio is optional */ } }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, _dbg: function () { return { ac: ac, out: comp, level: level, track: track }; } };
+  return { init: init, play: play, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim,
+    _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();
 
 'use strict';
@@ -1637,7 +1693,7 @@ var SND = (function () {
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
       else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
-      else if (e.type === 'land') GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1);
+      else if (e.type === 'land') { SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
         if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; } else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
@@ -1804,7 +1860,8 @@ var SND = (function () {
   /* ---------- aiming ---------- */
   function aimPreview() {
     var d = G.drag, h = G.h, m = G.run.mods, path = [], pts = [], i;
-    if (!d || !d.live) { GFX.setAim(null); $('pwr').className = ''; return; }
+    if (!d || !d.live) { GFX.setAim(null); SND.aim(null); $('pwr').className = ''; return; }
+    SND.aim(d.pw);
     simShot(h.world, m, h.pos.x, h.pos.z, d.ang, d.pw, h.t, path, 1 + m.laser);
     var lx = h.pos.x, lz = h.pos.z, acc = 0, total = 0, maxLen = m.laser ? 80 : 7;
     for (i = 0; i < path.length; i += 2) {
@@ -1828,7 +1885,7 @@ var SND = (function () {
   }
   function onUp(e) {
     var d = G.drag; if (!d || e.pointerId !== d.id) return;
-    G.drag = null; GFX.setAim(null); $('pwr').className = '';
+    G.drag = null; GFX.setAim(null); SND.aim(null); $('pwr').className = '';
     if (e.type !== 'pointercancel' && d.live && d.pw > 0.04 && G.screen === 'play' && G.h.phase === 'aim') shoot(d.ang, d.pw);
   }
   function focus() {
@@ -1847,6 +1904,17 @@ var SND = (function () {
     return f;
   }
 
+  /* what the leading ball is rolling over right now, for the sound: the kind of floor, and which way a slope is pushing */
+  function surfaceNow() {
+    var h = G.h, w = h.world, b = null, i;
+    if (h.phase !== 'rolling') return ['none', 0];
+    for (i = 0; i < h.balls.length; i++) if (h.balls[i].alive && !h.balls[i].sunk && !h.balls[i].stopped) { b = h.balls[i]; break; }
+    if (!b) return ['none', 0];
+    if (b.air > 0) return ['air', 0];
+    var c = cellAt(w, b.x, b.z), pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
+    return pu ? ['slope', pu === 1 ? 1 : pu === 2 ? -1 : 0.4] : c === T.SAND ? ['sand', 0] : c === T.SLICK ? ['slick', 0] : ['floor', 0];
+  }
+
   /* ---------- loop ---------- */
   function frame(now) {
     var dt = Math.min(0.05, ((now - G.last) / 1000) || 0) * (G.speed || 1); G.last = now; G.time += dt;
@@ -1854,7 +1922,7 @@ var SND = (function () {
       G.acc += dt; var n = 0;
       while (G.acc >= STEP && n++ < 24 * (G.speed || 1)) { stepOnce(); G.acc -= STEP; }
       if (G.acc > STEP) G.acc = 0;
-      if (G.h.ctx && G.screen === 'play') { events(); checkEnd(dt); if (G.drag) aimPreview(); }
+      if (G.h.ctx && G.screen === 'play') { events(); var sf = surfaceNow(); SND.surface(sf[0], sf[1]); checkEnd(dt); if (G.drag) aimPreview(); }
       if (G.screen === 'win') { G.sun = Math.min(1, G.sun + dt / 6); GFX.setSunrise(G.sun); }
       GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
     }

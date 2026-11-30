@@ -141,7 +141,7 @@
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
       else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
-      else if (e.type === 'land') GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1);
+      else if (e.type === 'land') { SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
         if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; } else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
@@ -308,7 +308,8 @@
   /* ---------- aiming ---------- */
   function aimPreview() {
     var d = G.drag, h = G.h, m = G.run.mods, path = [], pts = [], i;
-    if (!d || !d.live) { GFX.setAim(null); $('pwr').className = ''; return; }
+    if (!d || !d.live) { GFX.setAim(null); SND.aim(null); $('pwr').className = ''; return; }
+    SND.aim(d.pw);
     simShot(h.world, m, h.pos.x, h.pos.z, d.ang, d.pw, h.t, path, 1 + m.laser);
     var lx = h.pos.x, lz = h.pos.z, acc = 0, total = 0, maxLen = m.laser ? 80 : 7;
     for (i = 0; i < path.length; i += 2) {
@@ -332,7 +333,7 @@
   }
   function onUp(e) {
     var d = G.drag; if (!d || e.pointerId !== d.id) return;
-    G.drag = null; GFX.setAim(null); $('pwr').className = '';
+    G.drag = null; GFX.setAim(null); SND.aim(null); $('pwr').className = '';
     if (e.type !== 'pointercancel' && d.live && d.pw > 0.04 && G.screen === 'play' && G.h.phase === 'aim') shoot(d.ang, d.pw);
   }
   function focus() {
@@ -351,6 +352,17 @@
     return f;
   }
 
+  /* what the leading ball is rolling over right now, for the sound: the kind of floor, and which way a slope is pushing */
+  function surfaceNow() {
+    var h = G.h, w = h.world, b = null, i;
+    if (h.phase !== 'rolling') return ['none', 0];
+    for (i = 0; i < h.balls.length; i++) if (h.balls[i].alive && !h.balls[i].sunk && !h.balls[i].stopped) { b = h.balls[i]; break; }
+    if (!b) return ['none', 0];
+    if (b.air > 0) return ['air', 0];
+    var c = cellAt(w, b.x, b.z), pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
+    return pu ? ['slope', pu === 1 ? 1 : pu === 2 ? -1 : 0.4] : c === T.SAND ? ['sand', 0] : c === T.SLICK ? ['slick', 0] : ['floor', 0];
+  }
+
   /* ---------- loop ---------- */
   function frame(now) {
     var dt = Math.min(0.05, ((now - G.last) / 1000) || 0) * (G.speed || 1); G.last = now; G.time += dt;
@@ -358,7 +370,7 @@
       G.acc += dt; var n = 0;
       while (G.acc >= STEP && n++ < 24 * (G.speed || 1)) { stepOnce(); G.acc -= STEP; }
       if (G.acc > STEP) G.acc = 0;
-      if (G.h.ctx && G.screen === 'play') { events(); checkEnd(dt); if (G.drag) aimPreview(); }
+      if (G.h.ctx && G.screen === 'play') { events(); var sf = surfaceNow(); SND.surface(sf[0], sf[1]); checkEnd(dt); if (G.drag) aimPreview(); }
       if (G.screen === 'win') { G.sun = Math.min(1, G.sun + dt / 6); GFX.setSunrise(G.sun); }
       GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
     }

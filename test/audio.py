@@ -1,6 +1,7 @@
 """Sound check for Par Noir. Records each place's track at three wake levels inside headless Chrome and measures it.
   python3 test/audio.py            prints a table and writes shots/audio-<place>-<level>.wav to listen to
-It cannot judge taste. It catches silence, clipping, a constant narrow buzz, and too much hiss."""
+It cannot judge taste. It catches silence, clipping, a constant narrow buzz, and too much hiss.
+It also checks the play-along layer: hits snap to the grid, echoes die within three bars, and surface effects reset."""
 import sys, os, base64, subprocess, wave
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
@@ -16,6 +17,21 @@ REC = """async ([id, p, secs]) => {
   d.out.disconnect(dest);
   const buf = new Uint8Array(await new Blob(chunks).arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
   return btoa(s);
+}"""
+PLAY = """async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), out = {};
+  SND.setRain(0); SND.setTrack('arcade', 99); SND.setPower(0.5); const d = SND._dbg(), g = 60 / 112 / 8; await sleep(600);
+  let wait = 0, off = 0;
+  for (let i = 0; i < 300; i++) { const t = d.ac.currentTime + Math.random() * 0.5, q = d.snap(t), n = (q - d.next()) / g; wait = Math.max(wait, q - t); if (q < t - 1e-6) wait = 9; off = Math.max(off, Math.abs(n - Math.round(n))); }
+  out.grid = g; out.maxWait = wait; out.offGrid = off;
+  SND.play('putt', 0.8); let peak = 0;
+  for (let i = 0; i < 40; i++) { SND.play('bank', 1 + Math.random() * 5); if (i % 5 === 0) SND.play('bumper'); if (i % 7 === 0) SND.play('pin'); peak = Math.max(peak, d.ghost().length); await sleep(45); }
+  out.ghostPeak = peak; await sleep(7200); out.ghostAfter = d.ghost().length;
+  const base = d.base(); out.base = base;
+  SND.surface('sand', 0); await sleep(500); out.toneSand = d.tone.frequency.value; await sleep(2600); out.toneRest = d.tone.frequency.value;
+  SND.aim(1); await sleep(300); out.tensionOn = d.tension(); SND.aim(null); await sleep(300); out.tensionOff = d.tension();
+  SND.aim(0.7); await sleep(200); SND.play('putt', 0.5); out.tensionAfterPutt = d.tension();
+  return out;
 }"""
 BANDS = [(20, 150), (150, 600), (600, 2500), (2500, 6000), (6000, 16000)]
 rows, bad = [], []
@@ -40,12 +56,23 @@ def steps(pg, out):
             if p >= 0.5 and share[0] > 0.7: bad.append('%s level %d is bass-heavy: %.0f%% of its energy is below 150 Hz, which a phone speaker cannot play' % (cid, round(p * 4), 100 * share[0]))
             if p >= 1 and share[2] + share[3] + share[4] < 0.06: bad.append('%s level %d is dull: almost nothing above 600 Hz' % (cid, round(p * 4)))
             if p >= 0.5 and move < 0.15: bad.append('%s level %d has no pulse (loudness barely moves)' % (cid, round(p * 4)))
-errs = [e for e in run(steps) if 'ReadPixels' not in e and 'ERR_FAILED' not in e and 'GPU stall' not in e]
+play = {}
+def steps2(pg, out):
+    steps(pg, out); play.update(pg.evaluate(PLAY))
+errs = [e for e in run(steps2) if 'ReadPixels' not in e and 'ERR_FAILED' not in e and 'GPU stall' not in e]
 print('place   level   rms    peak   pulse   <150   150-600  600-2.5k  2.5-6k  6k+')
 for r in rows: print('%-7s %d      %.3f  %.2f   %.2f    ' % r[:5] + '  '.join('%4.0f%%' % (100 * v) for v in r[5]))
 for cid in ['road', 'bowl', 'arcade']:
     lv = [r[2] for r in rows if r[0] == cid]
     if not (lv[0] < lv[1] < lv[2]): bad.append('%s does not get louder as it wakes: %s' % (cid, ['%.3f' % v for v in lv]))
+print('\nplay-along: grid %.0f ms | longest wait for a hit %.0f ms | off-grid error %.4f | echoes peak %d, after 3 bars %d | filter on sand %.0f of %.0f Hz, back to %.0f' % (1000 * play['grid'], 1000 * play['maxWait'], play['offGrid'], play['ghostPeak'], play['ghostAfter'], play['toneSand'], play['base'], play['toneRest']))
+if play['maxWait'] > play['grid'] + 0.006: bad.append('a played hit can wait longer than one thirty-second note for its grid line')
+if play['offGrid'] > 0.01: bad.append('played hits are not landing on the grid')
+if play['ghostPeak'] > 8: bad.append('more than 8 echoes were alive at once')
+if play['ghostAfter'] != 0: bad.append('echoes of played hits were still alive after three bars')
+if play['toneSand'] > 0.7 * play['base']: bad.append('sand did not muffle the mix')
+if abs(play['toneRest'] - play['base']) > 0.06 * play['base']: bad.append('the mix did not return to normal after the surface calls stopped')
+if not play['tensionOn'] or play['tensionOff'] or play['tensionAfterPutt']: bad.append('the aim tension note did not start and stop with the pull')
 for e in errs: print('PAGE:', e)
 for b in bad: print('FAIL:', b)
 print('ok' if not bad and not errs else '%d problem(s)' % (len(bad) + len(errs)))
