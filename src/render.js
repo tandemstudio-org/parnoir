@@ -599,7 +599,7 @@ var GFX = (function () {
     if (reduced) { cam.k = 60; return; }
     cam.p = [t.x + 2.5, 1.6, t.z + 6.5]; cam.l = [world.cup.x, 1.4, world.cup.z]; cam.k = 0.6;
   }
-  function setMode(m) { cam.mode = m; if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = 5.5; }
+  function setMode(m) { cam.mode = m; if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = 2.2; }
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 

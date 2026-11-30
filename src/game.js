@@ -238,22 +238,21 @@
     var fresh = checkUnlocks(); save();
     $('st-name').textContent = scoreName(s, diff, picked);
     $('st-sub').textContent = (diff === 0 ? 'EVEN' : (diff > 0 ? '+' + diff : '' + diff)) + '  ·  ' + s + (s === 1 ? ' STROKE' : ' STROKES') + ' ON A PAR ' + h.par;
-    var tot = gain + h.gain, sd = r.spare - before, idOf = function (n) { for (var q = 0; q < UPGRADES.length; q++) if (UPGRADES[q].name === n) return UPGRADES[q].id; return ''; };
-    var html = (tot ? '<li><i class="tk"></i><b>+' + tot + '</b></li>' : '') + (sd ? '<li class="' + (sd < 0 ? 'bad' : '') + '"><span class="pips"><i></i></span><b>' + (sd > 0 ? '+' : '') + sd + '</b></li>' : '');
+    var idOf = function (n) { for (var q = 0; q < UPGRADES.length; q++) if (UPGRADES[q].name === n) return UPGRADES[q].id; return ''; };
+    var html = '';   // tickets and spare strokes are not listed: the counters at the top change as you watch
     if (won) html += '<li class="new">' + icon(won.id) + '<b>' + esc(won.name.toUpperCase()) + '</b></li>';
     fresh.forEach(function (n) { html += '<li class="new">' + icon(idOf(n)) + '<b>' + esc(n.toUpperCase()) + '</b></li>'; });
     $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
-    G.screen = 'stamp'; hud(); $('hud').hidden = true; $('stamp').hidden = false;
+    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; GFX.setMode('dive');   // the camera is already following the ball down while the score shows
     G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;   // the prize counter screen is retired; openShop and its helpers below are no longer reached
-    G.stampT = later(afterStamp, 2600 + lines.length * 250 + fresh.length * 900);
+    G.stampT = later(afterStamp, (SND.beat(1.2) + (won || fresh.length ? 1.4 : 0)) * 1000);   // about two beats, a little longer when there is a prize to show
   }
   function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
   /* ---------- beat 2: cut to the next hole ---------- */
   function nextHole() {
     var r = G.run, c = COURSE_BY_ID[r.course];
     // follow the ball down the cup, fade on a beat, and open the next hole on the beat after: the track never stops
-    GFX.setMode('dive');
-    later(function () { cut(c.slug + '  ·  HOLE ' + (r.hole + 2), function () { r.hole++; startHole(); }, SND.beat(0.45) * 1000); }, SND.beat(0.4) * 1000);
+    later(function () { cut('', function () { r.hole++; startHole(); }, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000);
   }
 
   /* ---------- beat 3: the prize counter. One prize a visit, or none ---------- */
