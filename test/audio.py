@@ -54,7 +54,10 @@ def steps(pg, out):
             if peak > 0.98: bad.append('%s level %d clips' % (cid, round(p * 4)))
             if share[3] + share[4] > 0.35: bad.append('%s level %d is hissy: %.0f%% of its energy is above 2.5 kHz' % (cid, round(p * 4), 100 * (share[3] + share[4])))
             if p >= 0.5 and share[0] > 0.7: bad.append('%s level %d is bass-heavy: %.0f%% of its energy is below 150 Hz, which a phone speaker cannot play' % (cid, round(p * 4), 100 * share[0]))
-            if p >= 1 and share[2] + share[3] + share[4] < 0.015: bad.append('%s level %d is dull: almost nothing above 600 Hz' % (cid, round(p * 4)))
+            # calm rule: the owner wants lo-fi that never pierces. Nearly all the energy has to sit below 1.2 kHz, and no single high tone may stand out
+            hi = S[f >= 1200].sum() / tot; pk = f[np.argmax(S * (f >= 1200))]; pkshare = S[(f > pk * 0.97) & (f < pk * 1.03)].sum() / tot
+            if hi > 0.08: bad.append('%s level %d is too bright: %.0f%% of its energy is above 1.2 kHz' % (cid, round(p * 4), 100 * hi))
+            if pkshare > 0.02: bad.append('%s level %d has a piercing tone near %d Hz' % (cid, round(p * 4), pk))
             if p >= 0.5 and move < 0.15: bad.append('%s level %d has no pulse (loudness barely moves)' % (cid, round(p * 4)))
 play = {}
 def steps2(pg, out):
@@ -62,6 +65,7 @@ def steps2(pg, out):
 errs = [e for e in run(steps2) if 'ReadPixels' not in e and 'ERR_FAILED' not in e and 'GPU stall' not in e]
 print('place   level   rms    peak   pulse   <150   150-600  600-2.5k  2.5-6k  6k+')
 for r in rows: print('%-7s %d      %.3f  %.2f   %.2f    ' % r[:5] + '  '.join('%4.0f%%' % (100 * v) for v in r[5]))
+if all(max(r[5]) > 0.95 for r in rows): bad.append('one band holds nearly all the energy at every level: a stuck tone. Check that osc() still sets type and frequency')
 for cid in ['road', 'bowl', 'arcade']:
     lv = [r[2] for r in rows if r[0] == cid]
     # the pads swell and the drum crunch comes and goes by design, so the full mix only has to stay in the same range as the half mix

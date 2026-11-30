@@ -35,7 +35,7 @@ var SND = (function () {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; return; }
     comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = 0.008; comp.release.value = 0.28;
-    master = ac.createGain(); master.gain.value = muted ? 0 : 0.85; comp.connect(master); master.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = muted ? 0 : 0.85; var soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3400; soft.Q.value = 0.5; comp.connect(soft); soft.connect(master); master.connect(ac.destination);   // nothing bright gets out
     // reverb: a generated hall, darker toward the tail. delay: a filtered echo for leads and arpeggios
     var len = Math.floor(ac.sampleRate * 2.6), ir = ac.createBuffer(2, len, ac.sampleRate), c, i;
     for (c = 0; c < 2; c++) { var d = ir.getChannelData(c), lp = 0; for (i = 0; i < len; i++) { var k = i / len, a = 0.6 - 0.5 * k; lp += a * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.pow(1 - k, 2.6) * (i < 400 ? i / 400 : 1); } }
@@ -78,7 +78,11 @@ var SND = (function () {
   /* ---------- voices ---------- */
   /* one enveloped oscillator. m is a MIDI note number, or H(hertz) for a raw frequency */
   function osc(type, m, t, dur, dest, vol, att, rel, det, slide) {
-    var o = ac.createOscillator(), g = ac.createGain(), f = typeof m === 'object' ? m.f : hz(m); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    var o = ac.createOscillator(), g = ac.createGain(), f = typeof m === 'object' ? m.f : hz(m);
+    // calm rule: any note that would land above about 1 kHz is dropped an octave until it does not
+    if (typeof m !== 'object') while (f > 1050) f /= 2;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
     if (det) o.detune.value = det;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.setTargetAtTime(0, t + Math.max(att, dur - rel), rel / 3 + 0.004);
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + rel * 2 + 0.05); return o;
@@ -89,7 +93,7 @@ var SND = (function () {
     s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + dur * 2 + 0.1);
   }
   /* electric piano: soft sine with a bell partial and a little tape wobble */
-  function keys(m, t, dur, vel, dest) { var o = osc('sine', m, t, dur, dest, 0.085 * vel, 0.008, Math.min(1.2, dur * 0.6)); wow.connect(o.detune); osc('sine', m + 12, t, dur * 0.6, dest, 0.04 * vel, 0.004, 0.35); osc('sine', m + 24, t, dur * 0.3, dest, 0.014 * vel, 0.004, 0.2); osc('triangle', m, t, dur, dest, 0.026 * vel, 0.01, Math.min(1, dur * 0.5), 5); }
+  function keys(m, t, dur, vel, dest) { var o = osc('sine', m, t, dur, dest, 0.085 * vel, 0.008, Math.min(1.2, dur * 0.6)); wow.connect(o.detune); if (m <= 67) osc('sine', m + 12, t, dur * 0.5, dest, 0.018 * vel, 0.006, 0.3); osc('triangle', m, t, dur, dest, 0.026 * vel, 0.01, Math.min(1, dur * 0.5), 5); }
   function pad(m, t, dur, vel, dest) { osc('sawtooth', m, t, dur, dest, 0.055 * vel, 0.35, 0.9, -8); osc('sawtooth', m, t, dur, dest, 0.055 * vel, 0.35, 0.9, 8); }
   function kick(t, vol) { osc('sine', H(150), t, 0.2, L.drums.g, vol * 0.5, 0.002, 0.12, 0, 46); osc('triangle', H(260), t, 0.06, L.drums.g, vol * 0.5, 0.001, 0.035, 0, 120); if (track.pump && level >= 2) { pump.gain.cancelScheduledValues(t); pump.gain.setValueAtTime(0.5, t); pump.gain.linearRampToValueAtTime(1, t + 0.24); } }
   function snare(t, vol, long) { noise(t, long ? 0.26 : 0.13, L.drums.g, vol, 'bandpass', 1700, null, 0.7); osc('sine', H(188), t, 0.09, L.drums.g, vol * 0.5, 0.002, 0.06, 0, 150); }
@@ -112,11 +116,11 @@ var SND = (function () {
     if (s === 0 && b % 2 === 0) [osc('sine', deg(0, -1), t, barLen * 2, L.drone.g, 0.04, 1.4, 1.6), osc('triangle', deg(0, 0), t, barLen * 2, L.drone.g, 0.035, 1.6, 1.6), osc('sine', deg(4, 0), t, barLen * 2, L.drone.g, 0.03, 1.8, 1.6)].forEach(function (o) { bend.connect(o.detune); });
     // echoes of what the ball just hit: each one comes back twice, quieter each time, then it is gone
     for (i = ghost.length - 1; i >= 0; i--) { var gh = ghost[i]; if (gh.s === s && b > gh.bar) { hit(gh.v, t + (k === 'lofi' && gh.v !== 'k' ? 0.012 : 0), gh.vel * (gh.life === 2 ? 0.5 : 0.28), gh.m); if (--gh.life <= 0) ghost.splice(i, 1); } }
-    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 0.6, L.drone.g);
+    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6][Math.floor(r() * 3)], 0), t, barLen, 0.6, L.drone.g);
     // 1: chords, rootless, strummed a little
     if (L.chords.on && s === 0) for (i = 0; i < 4; i++) (k === 'lofi' ? keys : pad)(fold(deg(d + 2 + i * 2, 0)) - (v.inv && i === 3 ? 12 : 0), t + i * 0.022 + r() * 0.006, barLen * (k === 'lofi' ? 0.95 : 1.02), k === 'lofi' ? 0.9 : 0.8, L.chords.g);
     if (L.chords.on && fl === 'tape' && s === 0) for (i = 0; i < 2; i++) pad(deg(d + 2 + i * 4, 0), t, barLen, 0.3, L.chords.g);   // the arcade keeps a faint tape-worn pad under its keys
-    if (L.chords.on && fl === 'vibes' && s === 0) osc('sine', deg(d + 8, 1), t + 0.05, barLen * 0.5, L.chords.g, 0.03, 0.004, 0.6);   // the alley rings a vibraphone note on top
+    if (L.chords.on && fl === 'vibes' && s === 0) osc('sine', deg(d + 4, 0), t + 0.05, barLen * 0.5, L.chords.g, 0.03, 0.006, 0.6);   // the alley rings a vibraphone note on top
     if (L.chords.on && k === 'lofi' && lv >= 3 && s === 10) for (i = 0; i < 3; i++) keys(deg(d + 4 + i * 2, 0), t + i * 0.02, barLen * 0.35, 0.5, L.chords.g);
     // 2: bass
     if (L.bass.on) {
@@ -137,8 +141,7 @@ var SND = (function () {
       }
       if (full && (k !== 'lofi' || s % 2 === 0 || r() < 0.22) && r() > 0.07) hat(hatT, (s % 4 === 2 ? 0.07 : 0.035) * (0.6 + 0.6 * r()));
       if (fill) osc('sine', H(190 - (s - 12) * 26), t + 0.012 * D * (s % 2), 0.16, L.drums.g, 0.2, 0.002, 0.1, 0, 70);
-      // bars 15 and 16 of every sixteen are a break: kick and snare drop out, and a rising tone carries the loop back in
-      if (brk && b % 16 === 15 && s === 0) osc('sine', H(180), t, sd * 15, L.chords.g, 0.05, sd * 12, 0.2, 0, 720);
+      // bars 15 and 16 of every sixteen are a break: kick and snare drop out and the hats carry it
     }
     // 3: arpeggio (a counter-line on the lo-fi track)
     if (L.arp.on) {
@@ -149,8 +152,8 @@ var SND = (function () {
     if (L.lead.on) {
       var p = Math.floor(b / 2), ph = motif(v.mo + [0, 0, 1, 0][p % 4]), at = (b % 2) * 16 + s;
       if (p % 4 !== 3 || k !== 'lofi') for (i = 0; i < ph.length; i++) if (ph[i].s === at) {
-        var m = pent(ph[i].i, k === 'lofi' ? (v.inv ? 2 : 1) : 2) - (k === 'lofi' ? 0 : 12), du = sd * ph[i].len * 1.1;
-        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m + 12, t, du * 0.5, L.lead.g, 0.03, 0.004, 0.25); }
+        var m = pent(ph[i].i % 7, 1) - (k === 'lofi' ? 0 : 12), du = sd * ph[i].len * 1.1;
+        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); }
         else if (k === 'synth') { osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, -9); osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, 9); }
         else { osc('square', m, t, du, L.lead.g, 0.06, 0.006, 0.15); osc('square', m + 12, t, du * 0.5, L.lead.g, 0.012, 0.006, 0.1); }
       }
@@ -164,7 +167,7 @@ var SND = (function () {
     if (surf !== 'none' && ac.currentTime - surfT > 1.2) surface('none', 0, 0);   // nothing the game set is allowed to stick
     if (tens && ac.currentTime - aimT > 8) aim(null);
     while (nextT < ac.currentTime + 0.22) {
-      if (pending && step === 0) { pending = false; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 24), nextT, 0.05); sd = 60 / track.bpm / 4; }
+      if (pending && step === 0) { pending = false; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 12), nextT, 0.05); sd = 60 / track.bpm / 4; }
       note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
   }
 
@@ -181,7 +184,7 @@ var SND = (function () {
     dly.delayTime.setTargetAtTime(60 / st.bpm * 0.75, t, 0.05); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
     // a high pedal note that swells as the ball closes on the cup
     if (!halo) { var ho = ac.createOscillator(), hg = ac.createGain(), hs = ac.createGain(); ho.type = 'sine'; hg.gain.value = 0; hs.gain.value = 0.5; ho.connect(hg); hg.connect(tone); hg.connect(hs); hs.connect(rev); ho.start(); halo = { o: ho, g: hg }; }
-    halo.o.frequency.setTargetAtTime(hz(track.root + 24), t, 0.05);
+    halo.o.frequency.setTargetAtTime(hz(track.root + 12), t, 0.05);
     setPower(power); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0, t, 0.1); mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, power), t + 0.4, 0.8);   // a different place: dip, then bring the new track up
   }
   function setTrack(id, seed, lift) {
@@ -212,7 +215,7 @@ var SND = (function () {
     else if (v === 's') { noise(t, track.kind === 'synth' ? 0.2 : 0.11, perc, 0.14 * vel, 'bandpass', 1500, null, 0.8); osc('sine', H(200), t, 0.08, perc, 0.07 * vel, 0.002, 0.05, 0, 150); }
     else if (v === 'r') { osc(track.kind === 'chip' ? 'square' : 'triangle', H(820), t, 0.04, perc, 0.09 * vel, 0.001, 0.03); noise(t, 0.03, perc, 0.05 * vel, 'bandpass', 2600, null, 3); }
     else if (v === 'h') noise(t, 0.03, perc, 0.05 * vel, 'highpass', 6500);
-    else if (v === 'b') { osc('sine', m, t, 0.5, perc, 0.11 * vel, 0.003, 0.35); osc('sine', m + 12, t, 0.2, perc, 0.03 * vel, 0.003, 0.15); }             // bell
+    else if (v === 'b') osc('sine', m, t, 0.5, perc, 0.1 * vel, 0.008, 0.35);             // bell
     else if (v === 'w') { osc('triangle', m, t, 0.07, perc, 0.12 * vel, 0.001, 0.05); noise(t, 0.03, perc, 0.04 * vel, 'bandpass', 1900, null, 4); }       // woodblock
     else if (v === 'c') { osc('square', H(540), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); osc('square', H(800), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); }  // cowbell
   }
@@ -226,7 +229,7 @@ var SND = (function () {
   /* the floor under the ball colours the mix. Every change eases in, and all of it resets when the ball stops */
   function surface(kind, dir, near) {
     if (!ac || !track) return; var t = ac.currentTime; surfT = t;
-    if (halo) halo.g.gain.setTargetAtTime(0.045 * (near || 0) * (near || 0), t, 0.15);   // closer to the cup, the pedal note swells
+    if (halo) halo.g.gain.setTargetAtTime(0.02 * (near || 0) * (near || 0), t, 0.25);   // closer to the cup, the pedal note swells
     if (kind === surf) return; surf = kind;
     tone.frequency.setTargetAtTime(baseTone * (kind === 'sand' ? 0.42 : kind === 'air' ? 1.5 : 1), t, 0.12);                    // sand muffles; a jump brightens
     shim.gain.setTargetAtTime(kind === 'slick' ? 0.5 : 0, t, 0.15); fbG.gain.setTargetAtTime(kind === 'slick' ? 0.55 : 0.34, t, 0.15);   // oil smears the chords into the echo
@@ -252,27 +255,27 @@ var SND = (function () {
     click: function (t) { osc('sine', H(660), t, 0.05, sfx, 0.06, 0.002, 0.03); osc('triangle', H(990), t, 0.03, sfx, 0.02, 0.002, 0.02); },
     putt: function (t, p) { bankN = 0; aim(null); osc('sine', H(150), t, 0.13, sfx, 0.2 + 0.18 * p, 0.003, 0.08, 0, 68); noise(t, 0.04, sfx, 0.05 + 0.05 * p, 'lowpass', 900); land('k', 0.55 + 0.4 * p); },
     bank: function (t, s) { if (t - lastBank < 0.03) return; lastBank = t; osc('sine', H(250), t, 0.03, sfx, Math.min(0.05, 0.015 + s * 0.006), 0.001, 0.02, 0, 170); land(KIT[bankN++ % KIT.length], clamp(0.45 + s * 0.09, 0.45, 1)); },
-    bumper: function () { land('b', 1, deg(curD + [0, 2, 4, 6][Math.floor(Math.random() * 4)], 1)); },   // a bell on a note of the chord playing now
+    bumper: function () { land('b', 1, deg(curD + [0, 2, 4][Math.floor(Math.random() * 3)], 0)); },   // a bell on a note of the chord playing now
     bar: function () { land('c', 0.9); },
     land: function () { land('k', 0.8); },
-    pin: function () { land('w', 0.9, pent(5 + (pinN++ % 5), 1)); },   // each pin is a woodblock, one step up the scale
-    strike: function (t) { t = snap(t); for (var i = 0; i < 5; i++) noise(t + i * 0.045 + Math.random() * 0.02, 0.06, sfx, 0.1, 'bandpass', 900 + Math.random() * 900, null, 4); [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.12 + i * 0.06, 0.9, sfx, 0.09, 0.004, 0.6); }); },
+    pin: function () { land('w', 0.9, pent(pinN++ % 5, 0)); },   // each pin is a woodblock, one step up the scale
+    strike: function (t) { t = snap(t); for (var i = 0; i < 5; i++) noise(t + i * 0.045 + Math.random() * 0.02, 0.06, sfx, 0.1, 'bandpass', 900 + Math.random() * 900, null, 4); [0, 2, 4].forEach(function (n, i) { osc('sine', pent(n, 0), t + 0.12 + i * 0.06, 0.9, sfx, 0.09, 0.01, 0.6); }); },
     pipe: function (t) { var q = snap(t), h = 30 / track.bpm; osc('sine', H(520), q, h, sfx, 0.13, 0.01, 0.1, 0, 140); osc('sine', H(140), q + h, h * 0.8, sfx, 0.12, 0.01, 0.1, 0, 520); },   // down for half a beat, back up for the next
     splash: function (t) { noise(t, 0.35, sfx, 0.12, 'lowpass', 1500, 300, 0.7, 0.02); osc('sine', H(520), t, 0.3, sfx, 0.12, 0.005, 0.15, 0, 90); tone.frequency.setTargetAtTime(baseTone * 0.2, t, 0.03); tone.frequency.setTargetAtTime(baseTone, t + 60 / track.bpm, 0.4); },   // the whole mix goes under water for a beat
     skip: function (t) { noise(t, 0.07, sfx, 0.08, 'bandpass', 1400, null, 1.5); },
-    ticket: function (t) { if (t - comboT > 1.3) combo = 0; comboT = t; t = snap(t); var m = pent(combo++ % 10, 1); osc('sine', m, t, 0.3, sfx, 0.12, 0.003, 0.22); osc('sine', m + 12, t, 0.15, sfx, 0.03, 0.003, 0.1); },
-    split: function (t) { osc('sine', pent(3, 1), t, 0.12, sfx, 0.1, 0.003, 0.08); osc('sine', pent(5, 1), t + 0.05, 0.16, sfx, 0.1, 0.003, 0.1); },
-    boost: function (t) { noise(t, 0.3, sfx, 0.1, 'bandpass', 400, 3000, 1.2, 0.03); osc('sine', H(110), t, 0.3, sfx, 0.1, 0.02, 0.1, 0, 440); },
+    ticket: function (t) { if (t - comboT > 1.3) combo = 0; comboT = t; t = snap(t); osc('sine', pent(combo++ % 5, 0), t, 0.35, sfx, 0.11, 0.012, 0.25); },
+    split: function (t) { osc('sine', pent(2, 0), t, 0.12, sfx, 0.1, 0.008, 0.08); osc('sine', pent(4, 0), t + 0.05, 0.16, sfx, 0.1, 0.008, 0.1); },
+    boost: function (t) { osc('sine', H(110), t, 0.3, sfx, 0.1, 0.02, 0.1, 0, 330); },
     hop: function (t) { osc('sine', H(260), t, 0.17, sfx, 0.15, 0.004, 0.08, 0, 620); },
     brake: function (t) { noise(t, 0.16, sfx, 0.13, 'lowpass', 2400, 500); },
-    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.16, 0.003, 0.12, 0, 64); var q = snap(t + 0.05), g = grid() * 2; [0, 2, 4, 5].forEach(function (n, i) { osc('sine', pent(n, 1), q + i * g, 1.1, sfx, 0.07, 0.004, 0.8); }); },
-    ace: function (t) { noise(t, 0.9, sfx, 0.05, 'bandpass', 500, 5000, 1, 0.5); [0, 2, 4, 5, 7, 9].forEach(function (n, i) { osc('sine', pent(n, 1), t + 0.3 + i * 0.08, 1.4, sfx, 0.09, 0.004, 1); }); },
-    buy: function (t) { osc('sine', pent(2, 1), t, 0.25, sfx, 0.11, 0.003, 0.18); osc('sine', pent(4, 1), t + 0.08, 0.4, sfx, 0.11, 0.003, 0.3); },
+    sink: function (t) { osc('sine', H(130), t, 0.2, sfx, 0.16, 0.003, 0.12, 0, 64); var q = snap(t + 0.05), g = grid() * 2; [0, 2, 4].forEach(function (n, i) { osc('sine', pent(n, 0), q + i * g, 1.2, sfx, 0.07, 0.012, 0.9); }); },
+    ace: function (t) { [0, 2, 4, 5, 7].forEach(function (n, i) { osc('sine', pent(n, 0), t + 0.3 + i * 0.1, 1.5, sfx, 0.08, 0.012, 1.1); }); },
+    buy: function (t) { osc('sine', pent(2, 0), t, 0.25, sfx, 0.1, 0.01, 0.18); osc('sine', pent(4, 0), t + 0.1, 0.4, sfx, 0.1, 0.01, 0.3); },
     deny: function (t) { osc('sine', H(180), t, 0.1, sfx, 0.11, 0.004, 0.06, 0, 150); osc('sine', H(170), t + 0.13, 0.12, sfx, 0.11, 0.004, 0.08, 0, 130); },
-    wake: function (t) { noise(t, 1.3, sfx, 0.06, 'bandpass', 500, 4500, 1, 0.9); [0, 2, 4].forEach(function (n) { osc('sawtooth', pent(n, 0), t + 0.2, 1.8, L.chords.g, 0.03, 0.9, 0.8); }); },
+    wake: function (t) { [0, 2, 4].forEach(function (n) { osc('sawtooth', pent(n, 0), t + 0.2, 1.8, L.chords.g, 0.03, 0.9, 0.8); }); },
     thunder: function (t) { noise(t, 3, sfx, 0.2, 'lowpass', 170, 50, 0.5, 0.18); noise(t, 0.8, sfx, 0.05, 'lowpass', 420, 120, 0.5, 0.05); },
-    over: function (t) { [4, 2, 1, -5].forEach(function (n, i) { osc('sine', pent(n, 1), t + i * 0.32, 1.4, sfx, 0.12, 0.01, 1); }); },
-    win: function (t) { [-5, 0, 2, 4, 5].forEach(function (n) { osc('sawtooth', pent(n, 0), t, 3.2, L.chords.g, 0.03, 0.5, 1.6); }); [0, 2, 4, 5, 7, 9, 10].forEach(function (n, i) { osc('sine', pent(n, 1), t + i * 0.12, 1.6, sfx, 0.1, 0.004, 1.2); }); }
+    over: function (t) { [4, 2, 1, -5].forEach(function (n, i) { osc('sine', pent(n, 0), t + i * 0.36, 1.4, sfx, 0.11, 0.015, 1); }); },
+    win: function (t) { [-5, 0, 2, 4, 5].forEach(function (n) { osc('sawtooth', pent(n, 0), t, 3.2, L.chords.g, 0.03, 0.5, 1.6); }); [0, 2, 4, 5, 7].forEach(function (n, i) { osc('sine', pent(n, 0), t + i * 0.16, 1.8, sfx, 0.09, 0.012, 1.3); }); }
   };
   function play(name, a) { if (!ac || muted || ac.state !== 'running' || !track) return; try { FX[name](ac.currentTime, a || 0); } catch (e) { /* audio is optional */ } }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
