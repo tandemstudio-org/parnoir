@@ -1,6 +1,6 @@
 'use strict';
-/* ===== prizes: the counter's stock. A prize with `how` stays off the counter until its feat is done once, on any run. ===== */
-var RAR = { 1: 'COMMON', 2: 'UNCOMMON', 3: 'RARE' }, RAR_PRICE = { 1: 7, 2: 10, 3: 14 };
+/* ===== prizes, found on the holes. A prize with `how` is not dealt until its feat is done once, on any run. ===== */
+var RAR = { 1: 'COMMON', 2: 'UNCOMMON', 3: 'RARE' };
 var UPGRADES = [
   { id: 'magnet', name: 'Magnet Cup', max: 3, rar: 1, desc: function () { return 'The cup pulls in balls that roll close.'; }, apply: function (m, n) { m.magnetR = 0.9 + 0.45 * n; m.magnetK = 3 + 2 * n; } },
   { id: 'wide', name: 'Wide Cup', max: 3, rar: 1, desc: function () { return 'The cup is 35% wider.'; }, apply: function (m, n) { m.cupR = 0.24 * (1 + 0.35 * n); } },
@@ -34,10 +34,6 @@ function computeMods(owned) {
 function upgradeCount(owned) {
   var n = 0; UPGRADES.forEach(function (u) { if (!u.consumable) n += owned[u.id] || 0; }); return n;
 }
-function priceOf(u, owned, mods) {
-  var n = owned[u.id] || 0;
-  return Math.max(2, (u.consumable ? 5 + Math.min(4, n) : RAR_PRICE[u.rar] + 3 * n) - 2 * mods.coupon);
-}
 function isOpen(u, unlocked) { return !u.how || !!(unlocked && unlocked[u.id]); }
 function rollOffers(owned, rng, count, unlocked) {
   var pool = UPGRADES.filter(function (u) { return (owned[u.id] || 0) < u.max && isOpen(u, unlocked); }), out = [];
@@ -51,4 +47,4 @@ function rollOffers(owned, rng, count, unlocked) {
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { UPGRADES: UPGRADES, UP_BY_ID: UP_BY_ID, computeMods: computeMods, rollOffers: rollOffers, priceOf: priceOf, upgradeCount: upgradeCount, isOpen: isOpen, WAKE_AT: WAKE_AT };
+if (typeof module !== 'undefined') module.exports = { UPGRADES: UPGRADES, UP_BY_ID: UP_BY_ID, computeMods: computeMods, rollOffers: rollOffers, upgradeCount: upgradeCount, isOpen: isOpen, WAKE_AT: WAKE_AT };

@@ -2,7 +2,7 @@
 
 Roguelike mini golf at night. Every hole has an angle.
 
-Live at https://parnoir.club
+Live at https://parnoir.club. Source: [tandemstudio-org/parnoir](https://github.com/tandemstudio-org/parnoir), a Tandem Studio game.
 
 ## How it is put together
 
@@ -12,8 +12,8 @@ The whole game is one file, `index.html`, built from `src/`. GitHub Pages serves
 | --- | --- |
 | `src/holes.js` | The hand-drawn set pieces every hole is stacked from, and which pieces each place deals |
 | `src/core.js` | Rules with no graphics: stacking pieces into a hole, ball physics, the bot that sets par |
-| `src/courses.js` | One entry per place: name, slugline, difficulty range, narrator lines, wake-up lines |
-| `src/upgrades.js` | The prizes, their prices and the feats that unlock them |
+| `src/courses.js` | One entry per place: name, slugline, difficulty range, per-hole settings, wake-up lines |
+| `src/upgrades.js` | The prizes found on the holes and the feats that unlock them |
 | `src/render.js` | The picture: floors, lights, set dressing for each place |
 | `src/audio.js` | Sound, all synthesized |
 | `src/game.js` | The run, the HUD and the flow between holes |

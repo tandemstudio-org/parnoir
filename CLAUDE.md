@@ -69,17 +69,19 @@ These came from direct feedback. Do not undo them without asking.
 ## Not yet seen or tested
 
 - The amber cup may not be harder to reach than the red cup.
-- Indoor neighbour-hole layout, the wireframe ending, the dive camera and the result flash have not been checked in a screenshot.
+- With no shop, tickets are earned but never spent: a bot run ends with 35 to 48. Decide what tickets are for, or drop them.
+- Indoor neighbour-hole layout (bowling looked right in a screenshot on 2026-11-30), the wireframe ending, the dive camera and the result flash have not been checked in a screenshot.
 - Adding the site to a phone home screen has not been tested on a real phone.
+
+## Decided
+
+- 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.
 
 ## Open decisions (Tanner's to make)
 
-1. Which idea for what a "world" is to build toward. Four were offered: the cup is a door into another world, two cups per hole, a B-side of each course, one continuous night. The recommendation was the door plus two cups, which makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.
-2. Whether to drop the score word on the result flash and the prize-name toast as well.
+1. Whether to drop the score word on the result flash and the prize-name toast as well.
 
 ## Housekeeping backlog
 
 - Remove the "UNLOCK ALL (PLAYTEST)" button on the course screen before any public release.
-- Delete dead shop code in `src/game.js` (`openShop`, `renderShop`, `pick`, `take`, `reroll`, `leaveShop`), the unused `ov-shop` overlay, and `priceOf` in `src/upgrades.js`.
 - The brand guide and Tanner's three Par Noir skills (new hole, new course, QA) still describe the prize counter and the older text-heavy screens. Update them to match the game.
-- `README.md` should name the new repo location.

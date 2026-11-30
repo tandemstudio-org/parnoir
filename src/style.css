@@ -101,7 +101,7 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 .ledger b { font: 700 22px/1 var(--display); }
 
 /* cards: prizes and places */
-#offers, #courses, #bag-list { display: flex; flex-direction: column; gap: 12px; }
+#courses, #bag-list { display: flex; flex-direction: column; gap: 12px; }
 .card { display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 14px; align-items: center; text-align: left; width: 100%; color: var(--ink); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--hard); padding: 14px; font: 15px/1.4 var(--mono); cursor: pointer; animation: deal .3s both; transition: transform .12s, border-color .12s; }
 .card:nth-child(2) { animation-delay: .07s; } .card:nth-child(3) { animation-delay: .14s; }
 @keyframes deal { from { transform: translateY(30px); opacity: 0; } }
@@ -111,7 +111,6 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 .card .c-rar { font: 12px/16px var(--mono); letter-spacing: .1em; color: var(--muted); text-align: right; }
 .card .c-desc { grid-column: 2 / span 2; color: var(--ink); }
 .card .c-foot { grid-column: 2 / span 2; display: flex; justify-content: space-between; align-items: center; font: 12px/16px var(--mono); letter-spacing: .1em; color: var(--muted); margin-top: 2px; }
-.card .c-price { font: 700 24px/1 var(--display); color: var(--amber); display: flex; align-items: center; gap: 6px; letter-spacing: 0; }
 .card.no { opacity: .5; }
 .card.sel { border-color: var(--ink); transform: translate(-3px, -3px); box-shadow: 7px 7px 0 #000; }
 .card.took { border-style: dashed; border-color: var(--amber); }
@@ -123,7 +122,6 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 .card.flat { cursor: default; box-shadow: none; animation: none; }
 
 .sheet { background: rgba(8, 8, 10, .97); justify-content: flex-start; z-index: 10; padding-top: max(20px, env(safe-area-inset-top)); }
-#ov-shop { justify-content: flex-end; }
 #fatal { position: absolute; inset: 0; display: flex; align-items: center; padding: 24px; background: var(--night); font: 16px/1.5 var(--mono); z-index: 30; }
 
 @media (min-width: 720px) {

@@ -57,7 +57,7 @@
     return G.worlds[hh] || (G.worlds[hh] = genCourse(cfg, holeSeed(r.seed, hh)));
   }
   function power() { return G.run ? Math.min(1, upgradeCount(G.run.owned) / WAKE_AT) : 0; }
-  function show(id) { ['ov-title', 'ov-courses', 'ov-shop', 'ov-end'].forEach(function (k) { $(k).hidden = k !== id; }); $('hud').hidden = !!id; $('stamp').hidden = true; }
+  function show(id) { ['ov-title', 'ov-courses', 'ov-end'].forEach(function (k) { $(k).hidden = k !== id; }); $('hud').hidden = !!id; $('stamp').hidden = true; }
   function slug(s) { $('slug').textContent = s; $('slug').className = 'on'; slugT = 3.2; }
   function toast(s, long) { $('toast').textContent = s; $('toast').className = 'on'; toastT = long ? 7 : 4.6; }
   function restBall(p) { var b = newBall(p.x, p.z, 0, 0, null); b.stopped = true; return b; }
@@ -244,7 +244,7 @@
     fresh.forEach(function (n) { html += '<li class="new">' + icon(idOf(n)) + '<b>' + esc(n.toUpperCase()) + '</b></li>'; });
     $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
     G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; GFX.setMode('dive');   // the camera is already following the ball down while the score shows
-    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;   // the prize counter screen is retired; openShop and its helpers below are no longer reached
+    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;
     G.stampT = later(afterStamp, (SND.beat(1.2) + (won || fresh.length ? 1.4 : 0)) * 1000);   // about two beats, a little longer when there is a prize to show
   }
   function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
@@ -254,45 +254,6 @@
     // follow the ball down the cup, fade on a beat, and open the next hole on the beat after: the track never stops
     later(function () { cut('', function () { r.hole++; startHole(); }, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000);
   }
-
-  /* ---------- beat 3: the prize counter. One prize a visit, or none ---------- */
-  function deal() { var r = G.run; r.offers = rollOffers(r.owned, r.shopRng, 3, S.unlocked); r.sel = -1; }
-  function openShop() {
-    var r = G.run; G.screen = 'shop'; r.shopRng = mulberry32(((r.seed ^ 0x9e3779) + r.hole * 7717) | 0); r.rerolls = 0; r.took = -1;
-    deal(); $('shop-note').textContent = ''; GFX.setMode('title'); renderShop(); show('ov-shop');
-  }
-  function renderShop() {
-    var r = G.run, html = '', i;
-    $('shop-tix').textContent = r.tickets;
-    for (i = 0; i < r.offers.length; i++) {
-      var u = UP_BY_ID[r.offers[i]], n = r.owned[u.id] || 0, took = r.took === i, price = priceOf(u, r.owned, r.mods), can = r.took < 0 && r.tickets >= price;
-      html += '<button class="card' + (took ? ' took' : r.took >= 0 ? ' out' : can ? '' : ' no') + (r.sel === i && r.took < 0 ? ' sel' : '') + '" data-pick="' + i + '"' + (r.took >= 0 ? ' disabled' : '') + ' aria-pressed="' + (r.sel === i) + '">' + icon(u.id) +
-        '<span class="c-name">' + esc(u.name) + '</span><span class="c-rar">' + RAR[u.rar] + '</span><span class="c-desc">' + esc(u.desc(took ? n : n + 1)) + '</span>' +
-        '<span class="c-foot"><span>' + (took ? 'TAKEN' : u.consumable ? 'USED AT ONCE' : n ? 'YOU HAVE ' + n + ' OF ' + u.max : 'NEW') + '</span><span class="c-price">' + (took ? '' : '<i class="tk"></i>' + price) + '</span></span></button>';
-    }
-    $('offers').innerHTML = html;
-    var rc = 3 + 2 * r.rerolls, su = r.sel >= 0 ? UP_BY_ID[r.offers[r.sel]] : null, sp = su ? priceOf(su, r.owned, r.mods) : 0;
-    $('b-reroll').textContent = 'REROLL · ' + rc; $('b-reroll').disabled = r.took >= 0 || r.tickets < rc; $('b-pass').disabled = r.took >= 0;
-    $('b-take').textContent = su ? (r.tickets >= sp ? 'TAKE IT · ' + sp : 'NEED ' + sp) : 'PICK A PRIZE'; $('b-take').disabled = r.took >= 0 || !su || r.tickets < sp;
-  }
-  function pick(i) { var r = G.run; if (G.screen !== 'shop' || r.took >= 0 || !r.offers[i]) return; r.sel = r.sel === i ? -1 : i; SND.play('click'); renderShop(); }
-  function take() {
-    var r = G.run, u = r.sel >= 0 ? UP_BY_ID[r.offers[r.sel]] : null; if (G.screen !== 'shop' || !u || r.took >= 0) return;
-    var price = priceOf(u, r.owned, r.mods); if (r.tickets < price) { SND.play('deny'); return; }
-    var p0 = power(), c = COURSE_BY_ID[r.course]; r.tickets -= price; r.owned[u.id] = (r.owned[u.id] || 0) + 1; r.took = r.sel;
-    if (u.id === 'mull') r.spare = Math.min(SPARE_MAX, r.spare + 2);
-    r.mods = computeMods(r.owned);
-    var p1 = power(), st = Math.floor(p1 * 4 + 0.001) > Math.floor(p0 * 4 + 0.001) ? c.stages[Math.floor(p1 * 4 + 0.001) - 1] : null;
-    GFX.setPower(p1, r.mods); SND.setPower(mpower()); SND.play('buy');
-    if (st) { r.wake = st; SND.play('wake'); }
-    if (!S.seen[u.id] && !u.consumable) { S.seen[u.id] = 1; r.spot = 'New in the bag: ' + u.name + '. ' + u.desc(1); }
-    $('shop-note').textContent = st || 'It went in the bag.'; renderShop(); later(leaveShop, 1500);
-  }
-  function reroll() {
-    var r = G.run, c = 3 + 2 * r.rerolls; if (G.screen !== 'shop' || r.took >= 0) return; if (r.tickets < c) { SND.play('deny'); return; }
-    r.tickets -= c; r.rerolls++; deal(); SND.play('click'); renderShop();
-  }
-  function leaveShop() { var r = G.run; if (G.screen !== 'shop') return; G.screen = 'between'; if (r.tickets >= 12) S.flags.rich = true; checkUnlocks(); save(); nextHole(); }
 
   /* ---------- end of a run, title, course select, bag and prize book ---------- */
   function endRun(won) {
@@ -389,7 +350,7 @@
   }
   function focus() {
     var h = G.h, w = h.world;
-    if (G.screen === 'shop' || G.screen === 'over' || G.screen === 'win') return { x: w.cup.x, z: w.cup.z + 5 };
+    if (G.screen === 'over' || G.screen === 'win') return { x: w.cup.x, z: w.cup.z + 5 };
     if (G.screen === 'stamp' || G.screen === 'between') return w.cup;
     if (G.screen !== 'play') return w.tee;
     if (h.phase === 'rolling') {
@@ -454,8 +415,6 @@
     tap('b-book', function () { SND.play('click'); bag(true); }); tap('b-bag', function () { bag(false); }); tap('b-bagx', function () { $('ov-bag').hidden = true; });
     tap('b-openall', function () { S.openAll = true; save(); courses(); });
     tap('b-again', function () { SND.play('click'); courses(); }); tap('b-home', function () { SND.play('click'); title(); });
-    tap('b-take', take); tap('b-pass', function () { SND.play('click'); leaveShop(); }); tap('b-reroll', reroll);
-    $('offers').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-pick]') : null; if (b) pick(+b.getAttribute('data-pick')); });
     $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; cut(c.slug, function () { newRun(c.id, null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });

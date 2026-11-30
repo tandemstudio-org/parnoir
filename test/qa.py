@@ -14,13 +14,6 @@ BOT = """() => {
     AH.shoot(b.ang + (Math.random() - 0.5) * 0.12, Math.min(1, Math.max(0.05, b.power * (1 + (Math.random() - 0.5) * 0.24)))); return 'shot';
   }
   if (G.screen === 'stamp') { const s = 'hole ' + (r.hole + 1) + ' par ' + h.par + ' strokes ' + h.strokes + ' -> ' + document.getElementById('st-name').textContent + ' | spare ' + r.spare + ' tickets ' + r.tickets; AH.afterStamp(); return s; }
-  if (G.screen === 'shop' && r.took < 0) {
-    const c = [...document.querySelectorAll('#offers .card:not(.no)')];
-    if (c.length && r.sel < 0) { c[0].click(); return ''; }
-    const t = document.getElementById('b-take');
-    if (!t.disabled) { t.click(); return 'took ' + UP_BY_ID[r.offers[r.took]].name + ' | power ' + Math.min(1, upgradeCount(r.owned) / WAKE_AT); }
-    document.getElementById('b-pass').click(); return 'passed with ' + r.tickets + ' tickets';
-  }
   if (G.screen === 'over' || G.screen === 'win') return 'END ' + G.screen + ' at hole ' + (r.hole + 1) + ' | strokes ' + r.strokes + ' | bag ' + JSON.stringify(r.owned) + ' | unlocked ' + JSON.stringify(AH.S.unlocked);
   return '';
 }"""
@@ -48,12 +41,7 @@ def look(pg, out):
                 if pg.evaluate("AH.G.screen") == 'stamp': break
                 pg.evaluate(BOT); pg.wait_for_timeout(700)
             pg.wait_for_timeout(1500); pg.screenshot(path=out + '/12-stamp.png')
-            pg.evaluate("AH.G.run.tickets = 16; AH.afterStamp()"); pg.wait_for_timeout(1500)
-            for i in range(40):
-                if pg.evaluate("AH.G.screen") in ('shop', 'over'): break
-                pg.evaluate(BOT); pg.wait_for_timeout(700)
-            pg.wait_for_timeout(1200); pg.screenshot(path=out + '/13-shop.png')
-            pg.click('#offers .card'); pg.wait_for_timeout(300); pg.screenshot(path=out + '/14-shop-picked.png')
+            pg.evaluate("AH.afterStamp()"); pg.wait_for_timeout(1500)
             first = False
         pg.evaluate("AH.G.run.hole = 5; AH.G.run.owned = {magnet: 2, wide: 1, brake: 1}; AH.G.screen = 'play'; AH.startHole()")
         pg.wait_for_timeout(3600); pg.screenshot(path=out + '/15-%s-awake.png' % c)
