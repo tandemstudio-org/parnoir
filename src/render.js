@@ -40,8 +40,8 @@ var GFX = (function () {
   /* per-place surface colours. turf has two tones; "sand" is whatever slows the ball here; "water" is whatever swallows it */
   var PAL = {
     road: { ground: [0.15, 0.15, 0.17], turf: [[0.5, 0.51, 0.48], [0.44, 0.45, 0.42]], sand: [0.8, 0.77, 0.69], water: [0.02, 0.025, 0.04], slick: [0.3, 0.31, 0.34], rail: COL.bone, block: [0.6, 0.6, 0.58] },
-    bowl: { ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.012, 0.012, 0.016], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
-    arcade: { ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.012, 0.012, 0.016], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
+    bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.012, 0.012, 0.016], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
+    arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.012, 0.012, 0.016], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
 
   /* ---------- geometry builder: every face gets its own flat normal ---------- */
@@ -178,7 +178,7 @@ var GFX = (function () {
   /* ---------- per-hole scene ---------- */
   function buildHole(world, p, mods) {
     disposeHole();
-    var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pal = PAL[theme], indoor = theme !== 'road'; scene.add(grp);
+    var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pal = PAL[theme] || PAL.road, indoor = !!pal.indoor; scene.add(grp);
     hole = { group: grp, world: world, indoor: indoor, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
     var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14;
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
