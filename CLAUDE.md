@@ -73,6 +73,14 @@ These came from direct feedback. Do not undo them without asking.
 - Indoor neighbour-hole layout (bowling looked right in a screenshot on 2026-11-30), the wireframe ending, the dive camera and the result flash have not been checked in a screenshot.
 - Adding the site to a phone home screen has not been tested on a real phone.
 
+## Height engine (started 2026-11-30)
+
+- A piece can carry a `lift` list beside `rows` (legend in `src/holes.js`): flat levels `0`-`9`, ramps `a`-`d` up and `A`-`D` down. Both end rows stay at level 0.
+- `core.js`: `world.lo`/`world.hi` per cell, `floorAt()`, `cellFloor()`. The ball has a real height `b.y`; `b.fly` is set when it leaves a ledge or a ramp lip, and it falls under `GRAV`. A raised edge more than `STEP` up is a wall. `bfs` only lets the ball roll down a step, and links a ramp lip to the cells it can land on. Jump pads and HOP still use the older fake `b.air` arc.
+- `render.js`: everything a cell draws is raised with `GB.lift`; raised floors get a cliff face and a bone lip; ramps get treads and an arrow. Neighbour holes are still drawn flat.
+- First pieces, Roadside only: `mesa` (ramp up to a deck with a block, drop off the far edge) and `kicker` (a lip that throws the ball over a pond, or the long way round the dry edge).
+- Next: try it on a phone, then more height pieces, then the cup as a door into another world.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.
@@ -83,6 +91,6 @@ These came from direct feedback. Do not undo them without asking.
 
 ## Housekeeping backlog
 
-- Remove the "UNLOCK ALL (PLAYTEST)" button on the course screen before any public release.
+- Keep the "UNLOCK ALL (PLAYTEST)" button for now (Tanner, 2026-11-30). Remove it only when he says.
 - Tanner's three Par Noir skills (new hole, new course, QA) still describe the prize counter and the older text-heavy screens (QA still asks for `13-shop` screenshots and "takes a prize at most visits"). Update them to match the game. The brand guide was brought up to date on 2026-11-30.
 - The run track still draws amber diamonds after holes 2, 4, 6 and 8, where the prize counter used to open. They no longer mean anything.

@@ -92,6 +92,16 @@ var GFX = (function () {
     var P = [[x0 + ax, y, z1 + az], [x1 + ax, y, z1 + az], [x1 + bx, y, z1 + bz], [x1 + bx, y, z0 + bz], [x0 + bx, y, z0 + bz], [x0 + ax, y, z0 + az]];
     for (var t = 1; t < 5; t++) this.tri(P[0], P[t], P[t + 1], COL.shadow, 1);
   };
+  /* raise every vertex from index n on by fn(x, z), except those at or below the ground y g0, then refresh the flat normals */
+  GB.prototype.lift = function (n, fn, g0) {
+    var p = this.p, q, k;
+    for (q = n; q < p.length; q += 3) if (p[q + 1] > g0 + 1e-4) p[q + 1] += fn(p[q], p[q + 2]);
+    for (q = n; q + 8 < p.length; q += 9) {
+      var ux = p[q + 3] - p[q], uy = p[q + 4] - p[q + 1], uz = p[q + 5] - p[q + 2], wx = p[q + 6] - p[q], wy = p[q + 7] - p[q + 1], wz = p[q + 8] - p[q + 2];
+      var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) || 1;
+      for (k = 0; k < 3; k++) { this.n[q + k * 3] = nx / l; this.n[q + k * 3 + 1] = ny / l; this.n[q + k * 3 + 2] = nz / l; }
+    }
+  };
   GB.prototype.geo = function () {
     var g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
@@ -220,7 +230,8 @@ var GFX = (function () {
     var pal = { ground: mixc(pg.ground, pc.ground, cl), turf: [mixc(pg.turf[0], pc.turf[0], cl), mixc(pg.turf[1], pc.turf[1], cl)], sand: mixc(pg.sand, pc.sand, cl), slick: mixc(pg.slick, pc.slick, cl), block: mixc(pg.block, pc.block, cl), water: pg.water, rail: pg.rail };
     setWire(false); gridMesh.position.set(W / 2, -0.132, H / 2); gridMat.uniforms.uC.value.set(W / 2, H / 2); gridMat.uniforms.uR.value = Math.max(W, H) / 2 + 2; gridMat.uniforms.uCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]); shared.uWireCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]);
     hole = { group: grp, world: world, indoor: indoor, cl: cl, acc: pc.lampA, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
-    var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14;
+    var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14, lifted = !!world.lo;
+    function fy(x, z) { return floorAt(world, x, z); }
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
     function rail(x0, z0, x1, z1, h) { st.box(x0, G0, z0, x1, h, z1, pal.rail, 0); sh(x0, z0, x1, z1, 0, h); }
     function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && cells[b * W + a] !== T.VOID; }
@@ -231,7 +242,7 @@ var GFX = (function () {
     // floor: wet asphalt outside, dark boards inside
     st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
-      var t = ins(i, j) ? cells[j * W + i] : T.VOID;
+      var t = ins(i, j) ? cells[j * W + i] : T.VOID, mk = [st.p.length, neon.p.length, shd.p.length, wat.p.length];
       if (t === T.VOID) {
         var L = ins(i - 1, j), R = ins(i + 1, j), U = ins(i, j - 1), D = ins(i, j + 1), nc = (i + j) & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl);
         if (U) { rail(i, j, i + 1, j + th, 0.16); neon.flat(i, j + 0.05, i + 1, j + 0.09, 0.166, nc, 1); }
@@ -268,7 +279,31 @@ var GFX = (function () {
         st.box(i + 0.08, 0, j + 0.08, i + 0.92, 0.035, j + 0.92, COL.dark, 0, [0.16, 0.16, 0.18]);
         chev(wat, i + 0.5, j + 0.62, 0, -1, 0.04, 0.24, [3.2, 2.1, 0.7], 1); chev(wat, i + 0.5, j + 0.3, 0, -1, 0.04, 0.24, [3.2, 2.1, 0.7], 1);
       }
+      if (lifted && t !== T.VOID && world.hi[j * W + i] !== world.lo[j * W + i]) {   // a ramp: dark treads across it and a glowing arrow up the climb
+        for (k = 1; k < 4; k++) st.flat(i + 0.06, j + k * 0.25 - 0.025, i + 0.94, j + k * 0.25 + 0.025, 0.003, [0.18, 0.18, 0.2], 0);
+        var up = world.hi[j * W + i] > world.lo[j * W + i] ? -1 : 1; chev(wat, i + 0.5, j + 0.5, 0, up, 0.006, 0.16, [1.3, 1.25, 1.15], 1);
+      }
+      if (lifted) {   // raise what this cell drew to its floor; a rail rides on the floor it guards
+        var ci = i, cj = j, cf = t === T.VOID ? function (x, z) { var m = 0; [[ci - 1, cj], [ci + 1, cj], [ci, cj - 1], [ci, cj + 1]].forEach(function (n) { if (ins(n[0], n[1])) m = Math.max(m, cellFloor(world, n[0], n[1], clamp(z, n[1], n[1] + 1))); }); return m; }
+          : function (x, z) { return cellFloor(world, ci, cj, clamp(z, cj, cj + 1)); };
+        st.lift(mk[0], cf, G0); neon.lift(mk[1], cf, G0); shd.lift(mk[2], cf, G0); wat.lift(mk[3], cf, G0);
+      }
     }
+    // a raised floor shows its side: a solid face down to the floor next to it, with a bone lip along the top
+    if (lifted) for (j = 0; j < H; j++) for (i = 0; i < W; i++) if (ins(i, j)) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+      var a = i + d[0], b = j + d[1]; if (!ins(a, b)) return;
+      var ex = d[0] > 0 ? i + 1 : i, ez = d[1] > 0 ? j + 1 : j, p0, p1;
+      if (d[0]) { p0 = [ex, j]; p1 = [ex, j + 1]; } else { p0 = [i, ez]; p1 = [i + 1, ez]; }
+      var t0 = cellFloor(world, i, j, p0[1]), t1 = cellFloor(world, i, j, p1[1]), b0 = cellFloor(world, a, b, p0[1]), b1 = cellFloor(world, a, b, p1[1]);
+      if (t0 < b0 + 0.01 && t1 < b1 + 0.01) return;
+      var A = [p0[0], Math.max(t0, b0), p0[1]], B = [p1[0], Math.max(t1, b1), p1[1]], C = [p1[0], b1, p1[1]], D = [p0[0], b0, p0[1]], cliff = mixc(pal.block, COL.dark, 0.45);
+      var nx = (B[1] - A[1]) * (D[2] - A[2]) - (B[2] - A[2]) * (D[1] - A[1]), nz = (B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]);
+      if (nx * d[0] + nz * d[1] < 0) st.quad(A, D, C, B, cliff, 0); else st.quad(A, B, C, D, cliff, 0);
+      var o = 0.05, lx = d[0] ? -d[0] * o : 0, lz = d[1] ? -d[1] * o : 0;
+      wat.quad([A[0], A[1] + 0.003, A[2]], [B[0], B[1] + 0.003, B[2]], [B[0] + lx, B[1] + 0.003, B[2] + lz], [A[0] + lx, A[1] + 0.003, A[2] + lz], [1.3, 1.25, 1.15], 1);
+      wat.quad([A[0], A[1] + 0.003, A[2]], [A[0] + lx, A[1] + 0.003, A[2] + lz], [B[0] + lx, B[1] + 0.003, B[2] + lz], [B[0], B[1] + 0.003, B[2]], [1.3, 1.25, 1.15], 1);
+    });
+    var mkO = [st.p.length, shd.p.length, wat.p.length];
     // pipes: a bone-rimmed mouth, and an amber-rimmed exit
     (world.pipes || []).forEach(function (pp) {
       st.ring(pp.x, pp.z, 0.22, 0.32, 0.012, 8, COL.bone, 0.3); st.prism(pp.x, pp.z, 0.22, 0.01, 0.011, 8, COL.shadow, 1);
@@ -288,6 +323,7 @@ var GFX = (function () {
       wat.tri([c2.x + 0.02, 0.92, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 1.24, c2.z], am, 1); wat.tri([c2.x + 0.02, 1.24, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 0.92, c2.z], am, 1);
     }
 
+    if (lifted) { st.lift(mkO[0], fy, G0); shd.lift(mkO[1], fy, G0); wat.lift(mkO[2], fy, G0); bcap.lift(0, fy, G0); }
     // the holes still to come, like the rest of a real course around you: outside, the next one lies beyond this cup; inside, they run alongside like lanes
     (nbs || []).forEach(function (nw, q) {
       if (!nw) return;
@@ -435,22 +471,22 @@ var GFX = (function () {
       var g = new GB(), n = Math.max(2, Math.round((b.hi - b.lo) / 0.3)), q;
       for (q = 0; q < n; q++) g.box(b.lo + (b.hi - b.lo) * q / n, 0.06, -b.hw, b.lo + (b.hi - b.lo) * (q + 1) / n, 0.2, b.hw, q & 1 ? COL.dark : COL.bone, 0.15);
       g.prism(0, 0, 0.13, 0, 0.3, 6, COL.pole, 0, b.kind === 'flip' ? COL.amber : COL.bone);
-      var m = new THREE.Mesh(g.geo(), worldMat); m.position.set(b.x, 0, b.z); grp.add(m); hole.bars.push(m);
+      var m = new THREE.Mesh(g.geo(), worldMat); m.position.set(b.x, fy(b.x, b.z), b.z); grp.add(m); hole.bars.push(m);
     });
     // pins stand until a fast ball takes them down
-    world.pins.forEach(function (pn) { var g = new THREE.Group(); g.position.set(pn.x, 0, pn.z); g.add(new THREE.Mesh(pinGeo, worldMat)); grp.add(g); hole.pins.push({ g: g, t: -1, dx: 0, dz: 1 }); if (!pn.up) { hole.pins[hole.pins.length - 1].t = 1; } });
+    world.pins.forEach(function (pn) { var g = new THREE.Group(); g.position.set(pn.x, fy(pn.x, pn.z), pn.z); g.add(new THREE.Mesh(pinGeo, worldMat)); grp.add(g); hole.pins.push({ g: g, t: -1, dx: 0, dz: 1, y0: fy(pn.x, pn.z) }); if (!pn.up) { hole.pins[hole.pins.length - 1].t = 1; } });
     // cup: black disc that grows with prizes, amber ring, magnet ring, red flag
     var cd = new GB(); cd.prism(0, 0, 0.24, 0, 0, 10, COL.shadow, 1);
-    hole.cupDisc = mesh(cd.geo(), glowMat(1)); hole.cupDisc.position.set(cup.x, 0.009, cup.z);
+    hole.cupDisc = mesh(cd.geo(), glowMat(1)); hole.cupDisc.position.set(cup.x, 0.009 + fy(cup.x, cup.z), cup.z);
     var cr = new GB(); cr.ring(0, 0, 0.3, 0.36, 0, 10, COL.amber, 1);
-    hole.mats.cupRing = glowMat(0.6); hole.cupRing = mesh(cr.geo(), hole.mats.cupRing); hole.cupRing.position.set(cup.x, 0.01, cup.z);
+    hole.mats.cupRing = glowMat(0.6); hole.cupRing = mesh(cr.geo(), hole.mats.cupRing); hole.cupRing.position.set(cup.x, 0.01 + fy(cup.x, cup.z), cup.z);
     var mr = new GB(); mr.ring(0, 0, 0.96, 1, 0, 16, COL.bone, 1);
-    hole.mats.mag = glowMat(0.35); hole.magRing = mesh(mr.geo(), hole.mats.mag); hole.magRing.position.set(cup.x, 0.007, cup.z);
+    hole.mats.mag = glowMat(0.35); hole.magRing = mesh(mr.geo(), hole.mats.mag); hole.magRing.position.set(cup.x, 0.007 + fy(cup.x, cup.z), cup.z);
     var fg = new GB(); fg.tri([0, -0.16, 0], [0.5, 0, 0], [0, 0.16, 0], COL.red, 1); fg.tri([0, 0.16, 0], [0.5, 0, 0], [0, -0.16, 0], COL.red, 1);
-    hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08, cup.z);
+    hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08 + fy(cup.x, cup.z), cup.z);
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
-    if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
-    world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); grp.add(m); hole.tix.push(m); });
+    if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); hole.prize.userData.y0 = fy(world.prize.x, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
+    world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); m.userData.y0 = fy(t.x, t.z); grp.add(m); hole.tix.push(m); });
     skyGroup.visible = !indoor; rain.visible = !indoor;
     setPower(p, mods);
   }
@@ -481,7 +517,7 @@ var GFX = (function () {
   }
   function setAim(pts, pw) {
     var a = aimGeo.attributes.position.array, n = pts ? Math.min(AIMN, pts.length / 2) : 0;
-    for (var i = 0; i < AIMN; i++) { if (i < n) { a[i * 3] = pts[i * 2]; a[i * 3 + 1] = 0.1; a[i * 3 + 2] = pts[i * 2 + 1]; } else a[i * 3 + 1] = -999; }
+    for (var i = 0; i < AIMN; i++) { if (i < n) { a[i * 3] = pts[i * 2]; a[i * 3 + 1] = 0.1 + (hole && hole.world ? floorAt(hole.world, pts[i * 2], pts[i * 2 + 1]) : 0); a[i * 3 + 2] = pts[i * 2 + 1]; } else a[i * 3 + 1] = -999; }
     aimGeo.attributes.position.needsUpdate = true;
     if (pts) aimPts.material.color.setRGB(1, 1 - pw * 0.8, 1 - pw * 0.78);
   }
@@ -544,10 +580,10 @@ var GFX = (function () {
     hole.bars.forEach(function (m, k) { m.rotation.y = -barState(w.bars[k], s.t).a; });
     hole.pins.forEach(function (pn) {
       if (pn.t < 0) return; if (pn.t < 1) pn.t = Math.min(1, pn.t + dt * 4.5);
-      var e = 1 - (1 - pn.t) * (1 - pn.t); AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); pn.g.position.y = 0.07 * e;
+      var e = 1 - (1 - pn.t) * (1 - pn.t); AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); pn.g.position.y = (pn.y0 || 0) + 0.07 * e;
     });
-    if (hole.prize) { hole.prize.visible = !w.prize.got; hole.prize.rotation.y = time * 1.6; hole.prize.position.y = 0.5 + 0.06 * Math.sin(time * 2.4); }
-    hole.tix.forEach(function (m, k) { m.visible = !w.tickets[k].got; m.rotation.y = time * 2.5 + k; m.position.y = 0.24 + 0.04 * Math.sin(time * 3 + k); });
+    if (hole.prize) { hole.prize.visible = !w.prize.got; hole.prize.rotation.y = time * 1.6; hole.prize.position.y = (hole.prize.userData.y0 || 0) + 0.5 + 0.06 * Math.sin(time * 2.4); }
+    hole.tix.forEach(function (m, k) { m.visible = !w.tickets[k].got; m.rotation.y = time * 2.5 + k; m.position.y = (m.userData.y0 || 0) + 0.24 + 0.04 * Math.sin(time * 3 + k); });
 
     // balls
     var balls = s.balls || [];
@@ -555,8 +591,8 @@ var GFX = (function () {
       var b = balls[i], bm = ballPool[i], sm = shadowPool[i];
       if (b && b.alive && !b.sunk && !(b.delay > 0)) {
         var y = b.air > 0 && b.airT > 0 ? 2.6 * (1 - b.air / b.airT) * (b.air / b.airT) : 0;
-        bm.visible = sm.visible = true; bm.position.set(b.x, BALL_R * 1.3 + y, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
-        bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.07 + y * 0.62, 0.007, b.z - 0.05 - y * 0.46);
+        bm.visible = sm.visible = true; var by = b.y || 0, gy = floorAt(w, b.x, b.z); bm.position.set(b.x, BALL_R * 1.3 + y + by, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
+        bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.07 + (y + by - gy) * 0.62, 0.007 + gy, b.z - 0.05 - (y + by - gy) * 0.46);
         if (p >= 0.75 && Math.hypot(b.vx, b.vz) > 2.5 && Math.random() < 0.5) burst(b.x, 0.1 + y, b.z, i & 1 ? COL.amber : COL.bone, 1, 0.3, 0.3);
       } else { bm.visible = sm.visible = false; }
     }
@@ -584,8 +620,8 @@ var GFX = (function () {
       cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
     } else if (cam.mode === 'win') {
       dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
-    } else if (cam.mode === 'dive') { dl = [w.cup.x, 0, w.cup.z]; dp = [w.cup.x, 0.28, w.cup.z + 0.04];   // follow the ball down the cup
-    } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); dl = [f.x + sy * lead, airY * 0.6, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt, f.z + cy * (back - lead)]; }
+    } else if (cam.mode === 'dive') { var cyb = floorAt(w, w.cup.x, w.cup.z); dl = [w.cup.x, cyb, w.cup.z]; dp = [w.cup.x, 0.28 + cyb, w.cup.z + 0.04];   // follow the ball down the cup
+    } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); var fyb = f.y !== undefined ? f.y : floorAt(w, f.x, f.z); dl = [f.x + sy * lead, airY * 0.6 + fyb, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt + fyb, f.z + cy * (back - lead)]; }
     var kk = 1 - Math.exp(-cam.k * dt);
     for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
     if (cam.k < 6) cam.k = Math.min(6, cam.k + dt * 2.2);

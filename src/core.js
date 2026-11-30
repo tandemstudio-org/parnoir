@@ -50,6 +50,15 @@ function barState(b, t) {
    cfg: { theme, hole (0-8), d (0..1), big, tight, plain, deck (the run's seed, so pieces are dealt across the nine holes without repeats) } */
 var HL = (typeof module !== 'undefined' && typeof require === 'function') ? require('./holes.js') : { CHUNKS: CHUNKS, DECKS: DECKS, PIECES: PIECES };
 var PUSH = 6, PXV = [0, 0, 0, -1, 1], PZV = [0, -1, 1, 0, 0], CW = 7;
+/* height: a piece may lift its floor. LEV is one level; GRAV pulls a ball back down a ramp and out of the air; STEP is the lip a ball can roll over */
+var LEV = 0.25, GRAV = 16, STEP = 0.07;
+/* floor height of cell (i, j) at depth z. A ramp cell runs from lo at its tee edge (j + 1) to hi at its cup edge (j) */
+function cellFloor(w, i, j, z) {
+  if (!w.lo || i < 0 || j < 0 || i >= w.w || j >= w.h) return 0;
+  var k = j * w.w + i, a = w.lo[k], c = w.hi[k];
+  return a === c ? a : a + (c - a) * clamp(j + 1 - z, 0, 1);
+}
+function floorAt(w, x, z) { return w.lo ? cellFloor(w, Math.floor(x), Math.floor(z), z) : 0; }
 
 /* the order a run meets a place's middle pieces: easy first, with a little shuffle */
 function dealOrder(theme, deckSeed) {
@@ -76,7 +85,8 @@ function tryGen(cfg, seed, attempt) {
   var rng = mulberry32(seed), d = clamp(cfg.d, 0, 1), theme = cfg.theme || 'road', stack = pickPieces(cfg, seed, attempt || 0), i, r, c;
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H);
-  var world = { w: W, h: H, cells: cells, push: push, jump: jump, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
+  var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -99,6 +109,13 @@ function tryGen(cfg, seed, attempt) {
       else if (k === 'T') world.tee = { x: cx, z: cz };
       else if (k === 'O') world.cup = { x: cx, z: cz };
       else if (k >= '1' && k <= '4') mouths[k] = { x: cx, z: cz };
+    }
+    /* lift rows: '0'-'9' a flat floor that many levels up; 'a'-'d' a ramp rising 1-4 levels toward the cup from the floor just below it; 'A'-'D' a ramp falling */
+    if (ch.lift) for (c = 0; c < CW; c++) for (r = rows.length - 1; r >= 0; r--) {
+      var lk = ch.lift[r][mir ? CW - 1 - c : c], li = (zTop + r) * W + 1 + c, below = r < rows.length - 1 ? hi[li + W] : 0;
+      if (lk >= '0' && lk <= '9') lo[li] = hi[li] = (lk.charCodeAt(0) - 48) * LEV;
+      else if (lk >= 'a' && lk <= 'd') { lo[li] = below; hi[li] = below + (lk.charCodeAt(0) - 96) * LEV; }
+      else if (lk >= 'A' && lk <= 'D') { lo[li] = below; hi[li] = Math.max(0, below - (lk.charCodeAt(0) - 64) * LEV); }
     }
     [['1', '2'], ['3', '4']].forEach(function (pr) {
       var a = mouths[pr[0]], b = mouths[pr[1]]; if (!a || !b) return;
@@ -147,13 +164,18 @@ function bfs(w) {
   function link(to, from) { (rev[to] = rev[to] || []).push(from); }   // standing on `from` can put the ball on `to`
   (w.pipes || []).forEach(function (p) { link(Math.floor(p.oz) * W + Math.floor(p.ox), Math.floor(p.z) * W + Math.floor(p.x)); });
   if (w.jump) for (j = 3; j < H; j++) for (i = 0; i < W; i++) if (w.jump[j * W + i]) { link((j - 2) * W + i, j * W + i); link((j - 3) * W + i, j * W + i); }
+  // a ramp whose top edge drops away launches the ball: it can land one to three cells on
+  if (w.lo) for (j = 3; j < H; j++) for (i = 0; i < W; i++) { var rk = j * W + i; if (w.hi[rk] > w.lo[rk] && cellFloor(w, i, j - 1, j) < w.hi[rk] - STEP) for (n = 1; n <= 3; n++) link((j - n) * W + i, rk); }
+  // can a ball roll from cell a onto its neighbour b? Not up a step it would hit as a wall
+  function edge(k, dx, dz) { if (!w.lo) return 0; return dz < 0 ? w.hi[k] : dz > 0 ? w.lo[k] : (w.lo[k] + w.hi[k]) / 2; }
+  function rolls(a, b, dx, dz) { return edge(b, -dx, -dz) <= edge(a, dx, dz) + STEP; }
   dist[cj * W + ci] = 0; q.push(cj * W + ci);
   for (var h = 0; h < q.length; h++) {
     var k = q[h], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]]; i = k % W; j = (k - i) / W;
     for (n = 0; n < 4; n++) {
       var a = i + nb[n][0], b = j + nb[n][1];
       if (a < 0 || b < 0 || a >= W || b >= H) continue;
-      if (passable(w.cells[b * W + a]) && dist[b * W + a] > 1e8) { dist[b * W + a] = dist[k] + 1; q.push(b * W + a); }
+      if (passable(w.cells[b * W + a]) && dist[b * W + a] > 1e8 && rolls(b * W + a, k, -nb[n][0], -nb[n][1])) { dist[b * W + a] = dist[k] + 1; q.push(b * W + a); }
     }
     if (rev[k] && passable(w.cells[k])) for (n = 0; n < rev[k].length; n++) if (dist[rev[k][n]] > 1e8 && passable(w.cells[rev[k][n]])) { dist[rev[k][n]] = dist[k] + 1; q.push(rev[k][n]); }
   }
@@ -238,7 +260,8 @@ function hitBars(ctx, b) {
 function stepBall(ctx, b, dt) {
   if (!b.alive || b.sunk || b.stopped) return;
   var w = ctx.world, m = ctx.mods, cup = w.cup, R = BALL_R;
-  var air = b.air > 0, sp = Math.hypot(b.vx, b.vz), ct = cellAt(w, b.x, b.z);
+  var fly = !!b.fly, air = b.air > 0 || fly, sp = Math.hypot(b.vx, b.vz), ct = cellAt(w, b.x, b.z), slope = 0;
+  if (w.lo) { var sk = Math.floor(b.z) * w.w + Math.floor(b.x); if (b.y === undefined) b.y = floorAt(w, b.x, b.z); if (sk >= 0 && sk < w.lo.length) slope = w.hi[sk] - w.lo[sk]; }
   var dx = cup.x - b.x, dz = cup.z - b.z, dc = Math.hypot(dx, dz) || 1e-6, pulled = false, pu = 0, i, j;
   if (!air) {
     var fr = FRICTION * ((ct === T.SAND && !m.sandProof) ? 4.5 : ct === T.SLICK ? 0.35 : 1) * (ct === T.WATER ? 1.5 : 1);
@@ -250,6 +273,9 @@ function stepBall(ctx, b, dt) {
     }
     pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
     if (pu) { b.vx += PXV[pu] * PUSH * dt; b.vz += PZV[pu] * PUSH * dt; }
+    if (slope) b.vz += GRAV * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
+  } else if (fly) {
+    // off a ledge or a ramp lip: fall under gravity until the floor comes up
   } else {
     b.air -= dt;
     if (b.air <= 0) { if (ct === T.BLOCK) b.air = 0.04; else { b.air = 0; if (!ctx.ghost) ctx.events.push({ type: 'land', x: b.x, z: b.z }); } }
@@ -271,7 +297,7 @@ function stepBall(ctx, b, dt) {
   for (var pass = 0; pass < 2; pass++) {
     for (j = j0 - 1; j <= j0 + 1; j++) for (i = i0 - 1; i <= i0 + 1; i++) {
       var c = (i < 0 || j < 0 || i >= w.w || j >= w.h) ? T.VOID : w.cells[j * w.w + i];
-      if (!(c === T.VOID || (c === T.BLOCK && !air))) continue;
+      if (!(c === T.VOID || (c === T.BLOCK && !(b.air > 0) && !(fly && b.y > cellFloor(w, i, j, b.z) + 0.42)) || (w.lo && cellFloor(w, i, j, clamp(b.z, j, j + 1)) > b.y + STEP))) continue;
       var inX = b.x >= i && b.x <= i + 1, inZ = b.z >= j && b.z <= j + 1;
       if (pass === 0 ? !(inX || inZ) : (inX || inZ)) continue;
       var px = clamp(b.x, i, i + 1), pz = clamp(b.z, j, j + 1), ex = b.x - px, ez = b.z - pz, d2 = ex * ex + ez * ez;
@@ -286,6 +312,15 @@ function stepBall(ctx, b, dt) {
       b.x += nx * pen; b.z += nz * pen;
       bounce(ctx, b, nx, nz, 0, 0, 'wall');
     }
+  }
+  if (w.lo) {
+    // height: stay on the floor, leave it at a ledge or a ramp lip, fall, land
+    var fl = floorAt(w, b.x, b.z);
+    if (b.fly) {
+      b.vy -= GRAV * dt; b.y += b.vy * dt;
+      if (b.y <= fl) { b.y = fl; b.fly = false; b.vy = 0; b.vx *= 0.88; b.vz *= 0.88; air = b.air > 0; if (!ctx.ghost) ctx.events.push({ type: 'land', x: b.x, z: b.z }); }
+    } else if (fl < b.y - STEP * 0.5) { b.fly = true; air = true; }
+    else { var sl2 = w.hi[Math.floor(b.z) * w.w + Math.floor(b.x)] - w.lo[Math.floor(b.z) * w.w + Math.floor(b.x)]; b.y = fl; b.vy = -b.vz * (sl2 || 0); }
   }
   if (!air) {
     var s2 = Math.hypot(b.vx, b.vz);
@@ -333,7 +368,7 @@ function stepBall(ctx, b, dt) {
   }
   sp = Math.hypot(b.vx, b.vz);
   var cap = VMAX * 1.6; if (sp > cap) { b.vx *= cap / sp; b.vz *= cap / sp; }
-  if (pu && !air && b.air <= 0) { if (sp < 0.3) { b.stuck += dt; if (b.stuck > 0.35) { b.vx = b.vz = 0; b.stopped = true; } } else b.stuck = 0; }
+  if ((pu || slope) && !air && b.air <= 0) { if (sp < 0.3) { b.stuck += dt; if (b.stuck > 0.35) { b.vx = b.vz = 0; b.stopped = true; } } else b.stuck = 0; }
   else if (!air && sp < 0.07 && !pulled) {
     b.vx = b.vz = 0;
     if (ct === T.WATER) { b.alive = false; if (!ctx.ghost) ctx.events.push({ type: 'splash', x: b.x, z: b.z }); }

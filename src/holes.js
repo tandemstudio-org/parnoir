@@ -10,6 +10,9 @@
      'J' jump pad     '1'->'2' and '3'->'4' pipe mouth and its exit (the ball leaves heading toward the cup unless `out` says otherwise)
      'i' one pin      'I' a rack of six pins, head pin facing the tee
      't' a ticket     'T' the tee      'O' the cup
+   An optional `lift` list, the same shape as `rows`, raises the floor: '0'-'9' a flat floor that many levels up (a level is LEV in core.js),
+   'a'-'d' a ramp rising 1-4 levels toward the cup from the cell below it, 'A'-'D' a ramp falling. A ball rolls off any edge that drops away,
+   and a raised edge is a wall. Both end rows of a piece stay at level 0 so pieces still join
    d is difficulty from 0 to 1. Pieces are dealt in rising order of d across the nine holes. ===== */
 var CHUNKS = {
   /* ---- tee and cup pieces ---- */
@@ -41,6 +44,11 @@ var CHUNKS = {
   sideslope: { d: 0.55, rows: ['  ...  ', ' ..#.~ ', ' >>>>~ ', ' >>>>~ ', ' >>>>~ ', ' t...  ', '  ...  '] },
   gap: { d: 0.55, rows: ['  ...  ', ' t.... ', ' ~~~~~ ', ' ~~~~~ ', ' JJ... ', ' ..... ', '  ...  '] },
   twins: { d: 0.6, rows: ['  ...  ', ' ~.+.~ ', '  .t.  ', ' ~.+.~ ', '  ...  '] },
+  /* height: ramps up, a raised deck, and a lip that throws the ball */
+  mesa: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .t#.. ', ' ..... ', ' ~...~ ', ' ~...~ ', ' ..... ', '  ...  '],
+    lift: ['  000  ', ' 00000 ', ' 22222 ', ' 22222 ', ' 0aaa0 ', ' 0aaa0 ', ' 00000 ', '  000  '] },
+  kicker: { d: 0.5, rows: ['  ...  ', ' t.... ', ' ..... ', ' ~~~~. ', ' ~~~~. ', ' ~.... ', ' ..... ', '  ...  '],
+    lift: ['  000  ', ' 00000 ', ' 00000 ', ' 00000 ', ' 00000 ', ' 0bbb0 ', ' 00000 ', '  000  '] },   // jump the pond off the lip, or go the long way round the dry edge
   /* the bowling alley */
   lane: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' ..I.. ', ' ~===~ ', ' ~===~ ', ' ~===~ ', '  ...  '] },
   pinwall: { d: 0.35, rows: ['  ...  ', ' ..t.. ', ' iiiii ', ' ..... ', '  ...  '] },
@@ -57,7 +65,7 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
-  road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'pond', 'split', 'bumpers', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
+  road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
 };
