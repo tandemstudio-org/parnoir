@@ -15,14 +15,14 @@ var GFX = (function () {
   ].join('\n');
   var WORLD_FS = [
     'precision highp float;',
-    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol;',
+    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol; uniform float uGr;',
     'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
     'void main(){ vec3 n = normalize(vN); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
-    '  float gr = fract(sin(dot(floor(gl_FragCoord.xy * 0.7), vec2(12.9898, 78.233))) * 43758.5453);',
-    '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist + (gr - 0.5) * uLRad[i] * 0.22);',
+    '  float gr = fract(sin(dot(floor(gl_FragCoord.xy * uGr), vec2(12.9898, 78.233))) * 43758.5453);',   // one speck is about three quarters of a screen point on any display
+    '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist + (gr - 0.5) * uLRad[i] * 0.1 * smoothstep(0.82, 0.97, dist / uLRad[i]));',
     '    light += uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); }',
     '  vec3 c = clamp(vCol * mix(light, vec3(1.0), vEm), 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);',
-    '  c += (gr - 0.5) * 0.085 * (0.2 + dot(c, vec3(0.333)));',
+    '  c += (gr - 0.5) * 0.04 * (0.2 + dot(c, vec3(0.333)));',
     '  if (uWire > 0.5) c = uWireCol * (0.3 + 0.9 * max(max(c.r, c.g), c.b));',
     '  gl_FragColor = vec4(mix(c, uFogCol, vFog), 1.0); }'
   ].join('\n');
@@ -135,7 +135,7 @@ var GFX = (function () {
     for (i = 0; i < 6; i++) { lp.push(V3(0, -50, 0)); lc.push(V3(0, 0, 0)); lr.push(1); }
     shared = {
       uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr },
-      uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }, uWire: { value: 0 }, uWireCol: { value: V3(0.3, 0.7, 1) }
+      uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }, uWire: { value: 0 }, uWireCol: { value: V3(0.3, 0.7, 1) }, uGr: { value: Math.min(1, 1 / (0.75 * PR)) }
     };
     worldMat = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: WORLD_VS, fragmentShader: WORLD_FS });
 

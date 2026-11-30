@@ -404,7 +404,7 @@
     loadSave();
     // film grain: one small tile of noise, laid over the picture and nudged a few times a second
     try { var gc = document.createElement('canvas'), gx, gd, gi; gc.width = gc.height = 128; gx = gc.getContext('2d'); gd = gx.createImageData(128, 128);
-      for (gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random(); gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv > 0.5 ? 255 : 0; gd.data[gi + 3] = Math.abs(gv - 0.5) * 2 * 34; }
+      for (gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random(); gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv > 0.5 ? 255 : 0; gd.data[gi + 3] = Math.abs(gv - 0.5) * 2 * 20; }
       gx.putImageData(gd, 0, 0); $('grain').style.backgroundImage = 'url(' + gc.toDataURL() + ')'; } catch (e) { /* grain is optional */ }
     GFX.setThunder(function () { setTimeout(function () { SND.play('thunder'); }, 600 + Math.random() * 900); });
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
