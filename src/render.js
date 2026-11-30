@@ -1,0 +1,534 @@
+'use strict';
+/* ===== render: clean low-poly on three.js. Flat facets, one hard key light, lamp pools, hard cast shadows. No textures, no grain. ===== */
+var GFX = (function () {
+  var renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, worldMat, PR = 1;
+  var aspect = 0.75, hole = null, power = 0, reduced = false, sunrise = 0, flash = 0, ltT = 9, thunderCb = null, rain, rainGeo, rainSeed = [], RN = 170;
+  var ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
+  var cam = { mode: 'title', p: [0, 8, 8], l: [0, 0, 0], t: 0, k: 6 };
+  var V3 = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+
+  var WORLD_VS = [
+    'attribute vec3 aCol; attribute float aEmis; uniform float uFogNear; uniform float uFogFar;',
+    'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
+    'void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv;',
+    '  vN = mat3(modelMatrix) * normal; vWP = wp.xyz; vCol = aCol; vEm = aEmis; vFog = clamp((-mv.z - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0); }'
+  ].join('\n');
+  var WORLD_FS = [
+    'precision highp float;',
+    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6];',
+    'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
+    'void main(){ vec3 n = normalize(vN); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
+    '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist);',
+    '    light += uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); }',
+    '  vec3 c = clamp(vCol * mix(light, vec3(1.0), vEm), 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);',
+    '  gl_FragColor = vec4(mix(c, uFogCol, vFog), 1.0); }'
+  ].join('\n');
+  var GLOW_VS = [
+    'attribute vec3 aCol; uniform float uFogNear; uniform float uFogFar; varying vec3 vCol; varying float vFog;',
+    'void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vCol = aCol;',
+    '  vFog = clamp((-mv.z - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0) * 0.5; }'
+  ].join('\n');
+  var GLOW_FS = 'precision highp float; uniform vec3 uFogCol; uniform float uGlow; uniform vec3 uTint; varying vec3 vCol; varying float vFog;\nvoid main(){ gl_FragColor = vec4(mix(vCol * uTint * uGlow, uFogCol, vFog), 1.0); }';
+  var SKY_VS = 'varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  var SKY_FS = 'precision highp float; uniform vec3 uTop; uniform vec3 uBot; varying float vY;\nvoid main(){ float t = clamp((vY + 97.0) / 46.0, 0.0, 1.0); gl_FragColor = vec4(mix(uBot, uTop, pow(t, 0.7)), 1.0); }';
+
+  /* ---------- palette: black, bone white, one red, amber for light and tickets ---------- */
+  var COL = {
+    bone: [0.93, 0.9, 0.84], white: [1.08, 1.04, 0.96], red: [1.0, 0.1, 0.14], amber: [1.2, 0.78, 0.26], dark: [0.1, 0.1, 0.11], pole: [0.22, 0.22, 0.24],
+    mid: [0.5, 0.5, 0.48], shadow: [0.006, 0.006, 0.01], splash: [0.8, 0.82, 0.88]
+  };
+  /* per-place surface colours. turf has two tones; "sand" is whatever slows the ball here; "water" is whatever swallows it */
+  var PAL = {
+    road: { ground: [0.15, 0.15, 0.17], turf: [[0.5, 0.51, 0.48], [0.44, 0.45, 0.42]], sand: [0.8, 0.77, 0.69], water: [0.02, 0.025, 0.04], slick: [0.3, 0.31, 0.34], rail: COL.bone, block: [0.6, 0.6, 0.58] },
+    bowl: { ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.012, 0.012, 0.016], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
+    arcade: { ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.012, 0.012, 0.016], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
+  };
+
+  /* ---------- geometry builder: every face gets its own flat normal ---------- */
+  function GB() { this.p = []; this.n = []; this.c = []; this.e = []; }
+  GB.prototype.tri = function (a, b, c, col, em) {
+    var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+    var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) || 1, v = [a, b, c];
+    for (var i = 0; i < 3; i++) { this.p.push(v[i][0], v[i][1], v[i][2]); this.n.push(nx / l, ny / l, nz / l); this.c.push(col[0], col[1], col[2]); this.e.push(em || 0); }
+  };
+  GB.prototype.quad = function (a, b, c, d, col, em) { this.tri(a, b, c, col, em); this.tri(a, c, d, col, em); };
+  GB.prototype.flat = function (x0, z0, x1, z1, y, col, em) { this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], col, em); };
+  GB.prototype.box = function (x0, y0, z0, x1, y1, z1, col, em, topCol) {
+    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], topCol || col, em);
+    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, em);
+    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, em);
+    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, em);
+    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, em);
+  };
+  /* a prism, or a cone frustum when r1 is given (r at y0, r1 at y1) */
+  GB.prototype.prism = function (cx, cz, r, y0, y1, sides, col, em, topCol, r1) {
+    if (r1 === undefined) r1 = r;
+    for (var i = 0; i < sides; i++) {
+      var a0 = i / sides * Math.PI * 2, a1 = (i + 1) / sides * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      if (y1 > y0) this.quad([cx + c1 * r, y0, cz + s1 * r], [cx + c0 * r, y0, cz + s0 * r], [cx + c0 * r1, y1, cz + s0 * r1], [cx + c1 * r1, y1, cz + s1 * r1], col, em);
+      if (r1 > 0.001) this.tri([cx, y1, cz], [cx + c1 * r1, y1, cz + s1 * r1], [cx + c0 * r1, y1, cz + s0 * r1], topCol || col, em);
+    }
+  };
+  GB.prototype.ring = function (cx, cz, r0, r1, y, sides, col, em) {
+    for (var i = 0; i < sides; i++) {
+      var a0 = i / sides * Math.PI * 2, a1 = (i + 1) / sides * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      this.quad([cx + c0 * r1, y, cz + s0 * r1], [cx + c1 * r1, y, cz + s1 * r1], [cx + c1 * r0, y, cz + s1 * r0], [cx + c0 * r0, y, cz + s0 * r0], col, em);
+    }
+  };
+  /* hard cast shadow of a box from the key light, flattened onto the floor */
+  GB.prototype.shadow = function (x0, z0, x1, z1, h0, h1, y) {
+    var ax = 1.09 * h0, az = -0.818 * h0, bx = 1.09 * h1, bz = -0.818 * h1;
+    var P = [[x0 + ax, y, z1 + az], [x1 + ax, y, z1 + az], [x1 + bx, y, z1 + bz], [x1 + bx, y, z0 + bz], [x0 + bx, y, z0 + bz], [x0 + ax, y, z0 + az]];
+    for (var t = 1; t < 5; t++) this.tri(P[0], P[t], P[t + 1], COL.shadow, 1);
+  };
+  GB.prototype.geo = function () {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('aCol', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aEmis', new THREE.Float32BufferAttribute(this.e, 1));
+    return g;
+  };
+  /* a flat arrowhead on the floor, pointing along (dx, dz) */
+  function chev(gb, cx, cz, dx, dz, y, sz, col, em) {
+    var a = [cx + dx * sz, y, cz + dz * sz], b = [cx - dx * sz * 0.6 - dz * sz, y, cz - dz * sz * 0.6 + dx * sz], c = [cx - dx * sz * 0.6 + dz * sz, y, cz - dz * sz * 0.6 - dx * sz];
+    if ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0) gb.tri(a, c, b, col, em); else gb.tri(a, b, c, col, em);
+  }
+  function boxGeo(w, h, d, col, em, topCol) { var b = new GB(); b.box(-w / 2, -h / 2, -d / 2, w / 2, h / 2, d / 2, col, em, topCol); return b.geo(); }
+  function glowMat(glow) {
+    return new THREE.ShaderMaterial({ uniforms: { uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uFogCol: shared.uFogCol, uGlow: { value: glow }, uTint: { value: V3(1, 1, 1) } }, vertexShader: GLOW_VS, fragmentShader: GLOW_FS });
+  }
+  /* sign lettering is built from flat blocks, so it stays crisp at any size */
+  var GLYPH = {
+    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'], N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+    G: ['01110', '10001', '10000', '10111', '10001', '10001', '01110'], L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+    F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+    W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'], A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+    M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001']
+  };
+  function word(gb, s, cx, y0, z, cw, ch, col) {
+    var x0 = cx - (s.length * 6 - 1) * cw / 2;
+    for (var k = 0; k < s.length; k++) for (var row = 0; row < 7; row++) for (var c = 0; c < 5; c++) if (GLYPH[s[k]][row][c] === '1') {
+      var x = x0 + (k * 6 + c) * cw, y = y0 + (6 - row) * ch; gb.quad([x, y, z], [x + cw, y, z], [x + cw, y + ch, z], [x, y + ch, z], col, 1);
+    }
+  }
+
+  /* ---------- init ---------- */
+  function init(cv) {
+    canvas = cv;
+    reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+    PR = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(PR);
+    scene = new THREE.Scene(); scene.background = new THREE.Color(0x050507);
+    camera = new THREE.PerspectiveCamera(60, 1, 0.1, 160);
+    var lp = [], lc = [], lr = [], i;
+    for (i = 0; i < 6; i++) { lp.push(V3(0, -50, 0)); lc.push(V3(0, 0, 0)); lr.push(1); }
+    shared = {
+      uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr },
+      uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }
+    };
+    worldMat = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: WORLD_VS, fragmentShader: WORLD_FS });
+
+    // sky for outdoor places: gradient drum, a low moon and a black skyline with a few lit windows
+    skyGroup = new THREE.Group(); scene.add(skyGroup);
+    skyMat = new THREE.ShaderMaterial({ uniforms: { uTop: { value: V3(0.01, 0.01, 0.02) }, uBot: { value: V3(0.07, 0.07, 0.09) } }, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
+    var sky = new THREE.Mesh(new THREE.CylinderGeometry(120, 120, 220, 14, 1, true), skyMat); sky.position.y = 97; sky.renderOrder = -10; sky.frustumCulled = false; skyGroup.add(sky);
+    moon = new THREE.Mesh(new THREE.CircleGeometry(4.2, 9), new THREE.MeshBasicMaterial({ color: 0xe9e6df, depthWrite: false, transparent: true })); moon.position.set(-38, 34, -92); moon.lookAt(0, 0, 0); moon.renderOrder = -8; skyGroup.add(moon);
+    var r = mulberry32(3), sk = new GB(), win = new GB();
+    for (i = 0; i < 44; i++) {
+      var an = i / 44 * 6.283 + r() * 0.1, rad = 84 + r() * 10, w = 4 + r() * 8, h = 3 + r() * r() * 26, x = Math.cos(an) * rad, z = Math.sin(an) * rad; sk.box(x - w / 2, -1, z - w / 2, x + w / 2, h, z + w / 2, [0.012, 0.012, 0.018], 1);
+      for (var q = 0; q < 4; q++) if (r() < 0.4) { var wy = 0.6 + r() * Math.max(0.4, h - 1.6), d2 = w * 0.72, off = (r() - 0.5) * w * 0.6, wx = x - Math.cos(an) * d2 - Math.sin(an) * off, wz = z - Math.sin(an) * d2 + Math.cos(an) * off; win.box(wx - 0.35, wy, wz - 0.35, wx + 0.35, wy + 0.55, wz + 0.35, r() < 0.12 ? COL.red : [0.9, 0.86, 0.72], 1); }
+    }
+    var noFog = function () { var m = glowMat(1); m.uniforms.uFogNear = { value: 1e5 }; m.uniforms.uFogFar = { value: 2e5 }; return m; };
+    var m1 = new THREE.Mesh(sk.geo(), noFog()), m2 = new THREE.Mesh(win.geo(), noFog()); m1.frustumCulled = m2.frustumCulled = false; skyGroup.add(m1); skyGroup.add(m2);
+
+    // ball pool: a faceted white ball and its hard shadow
+    var bg = new THREE.IcosahedronGeometry(BALL_R, 1); if (bg.index) bg = bg.toNonIndexed(); bg.computeVertexNormals();
+    var nv = bg.attributes.position.count; bg.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(nv * 3).fill(1), 3)); bg.setAttribute('aEmis', new THREE.BufferAttribute(new Float32Array(nv).fill(0.45), 1));
+    var sh = new GB(); sh.prism(0, 0, BALL_R * 1.35, 0, 0, 8, COL.shadow, 1); var shGeo = sh.geo(), shMat = glowMat(1);
+    for (i = 0; i < MAX_BALLS; i++) {
+      var bm = new THREE.Mesh(bg, worldMat); bm.visible = false; bm.scale.setScalar(1.3); scene.add(bm); ballPool.push(bm);
+      var sm = new THREE.Mesh(shGeo, shMat); sm.visible = false; scene.add(sm); shadowPool.push(sm);
+    }
+    // one bowling pin, shared: white body, the red stripe, white head
+    var pg = new GB(); pg.prism(0, 0, 0.085, 0, 0.24, 6, [1, 1, 1], 0.3, null, 0.06); pg.prism(0, 0, 0.066, 0.24, 0.3, 6, COL.red, 0.75); pg.prism(0, 0, 0.05, 0.3, 0.44, 6, [1, 1, 1], 0.3, null, 0.04); pinGeo = pg.geo();
+    // particles, aim dots, rain
+    pPos = new Float32Array(PN * 3).fill(-999); pCol = new Float32Array(PN * 3);
+    for (i = 0; i < PN; i++) { pVel.push([0, 0, 0]); pLife.push(0); }
+    pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+    var pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 3 * PR, sizeAttenuation: false, vertexColors: true })); pts.frustumCulled = false; scene.add(pts);
+    aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(AIMN * 3).fill(-999), 3));
+    aimPts = new THREE.Points(aimGeo, new THREE.PointsMaterial({ size: 4 * PR, sizeAttenuation: false, color: 0xffffff })); aimPts.frustumCulled = false; scene.add(aimPts);
+    var rp = new Float32Array(RN * 6); for (i = 0; i < RN; i++) rainSeed.push([Math.random() * 22 - 11, Math.random() * 12, Math.random() * 22 - 13]);
+    rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+    rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xc8c8d0, transparent: true, opacity: 0.4, depthWrite: false })); rain.frustumCulled = false; scene.add(rain);
+    resize();
+  }
+  function resize() {
+    var w = canvas.clientWidth || 360, h = canvas.clientHeight || 640;
+    aspect = w / h; renderer.setSize(w, h, false); camera.aspect = aspect;
+    camera.fov = aspect < 1 ? clamp(2 * Math.atan(Math.tan(0.36) / aspect) * 180 / Math.PI, 50, 80) : 50;
+    camera.updateProjectionMatrix();
+  }
+  function disposeHole() {
+    if (!hole) return;
+    hole.group.traverse(function (o) { if (o.geometry && o.geometry !== pinGeo) o.geometry.dispose(); if (o.material && o.material !== worldMat) o.material.dispose(); });
+    scene.remove(hole.group); hole = null;
+  }
+
+  /* ---------- per-hole scene ---------- */
+  function buildHole(world, p, mods) {
+    disposeHole();
+    var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pal = PAL[theme], indoor = theme !== 'road'; scene.add(grp);
+    hole = { group: grp, world: world, indoor: indoor, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
+    var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14;
+    function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
+    function rail(x0, z0, x1, z1, h) { st.box(x0, G0, z0, x1, h, z1, pal.rail, 0); sh(x0, z0, x1, z1, 0, h); }
+    function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && cells[b * W + a] !== T.VOID; }
+    function mesh(geo, mat) { var m = new THREE.Mesh(geo, mat); if (!geo.attributes.position.count) m.visible = false; grp.add(m); return m; }
+    /* a glowing piece that switches on when the place is awake enough. mode: 0 steady, 1 flickers while off, 2 slow pulse */
+    function glow(gb, at, lo, hi, mode) { var m = glowMat(lo); mesh(gb.geo(), m); hole.wakes.push({ mat: m, at: at, lo: lo, hi: hi, mode: mode || 0 }); return m; }
+
+    // floor: wet asphalt outside, dark boards inside
+    st.flat(-22, -24, W + 22, H + 16, G0, pal.ground, 0);
+    for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
+      var t = ins(i, j) ? cells[j * W + i] : T.VOID;
+      if (t === T.VOID) {
+        var L = ins(i - 1, j), R = ins(i + 1, j), U = ins(i, j - 1), D = ins(i, j + 1), nc = (i + j) & 1 ? COL.amber : COL.white;
+        if (U) { rail(i, j, i + 1, j + th, 0.16); neon.flat(i, j + 0.05, i + 1, j + 0.09, 0.166, nc, 1); }
+        if (D) { rail(i, j + 1 - th, i + 1, j + 1, 0.16); neon.flat(i, j + 0.91, i + 1, j + 0.95, 0.166, nc, 1); }
+        var za = j + (U ? th : 0), zb = j + 1 - (D ? th : 0);
+        if (L) { rail(i, za, i + th, zb, 0.16); neon.flat(i + 0.05, za, i + 0.09, zb, 0.166, nc, 1); }
+        if (R) { rail(i + 1 - th, za, i + 1, zb, 0.16); neon.flat(i + 0.91, za, i + 0.95, zb, 0.166, nc, 1); }
+        if (!U && !L && ins(i - 1, j - 1)) rail(i, j, i + th, j + th, 0.2);
+        if (!U && !R && ins(i + 1, j - 1)) rail(i + 1 - th, j, i + 1, j + th, 0.2);
+        if (!D && !L && ins(i - 1, j + 1)) rail(i, j + 1 - th, i + th, j + 1, 0.2);
+        if (!D && !R && ins(i + 1, j + 1)) rail(i + 1 - th, j + 1 - th, i + 1, j + 1, 0.2);
+      } else if (t === T.BLOCK) {
+        st.box(i, 0, j, i + 1, 0.42, j + 1, pal.block, 0, COL.bone); sh(i, j, i + 1, j + 1, 0, 0.42);
+        st.flat(i + 0.2, j + 0.2, i + 0.8, j + 0.8, 0.423, COL.dark, 0);
+      } else if (t === T.WATER) {
+        st.flat(i, j, i + 1, j + 1, -0.05, pal.water, 0); st.box(i, G0, j, i + 1, 0, j + 0.03, pal.water, 0);
+        if (!indoor) { wat.flat(i + 0.15, j + 0.3, i + 0.6, j + 0.33, -0.045, [0.5, 0.52, 0.6], 1); wat.flat(i + 0.45, j + 0.68, i + 0.88, j + 0.71, -0.045, [0.5, 0.52, 0.6], 1); }
+      } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
+      } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
+      } else if (theme === 'bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
+      } else st.flat(i, j, i + 1, j + 1, 0, pal.turf[(i + j) & 1], 0);
+      var pu = t === T.GRASS && world.push ? world.push[j * W + i] : 0;
+      if (pu) {   // sloped floor: dark chevrons point the way the ball will be pushed, and one of them glows
+        var px = [0, 0, 0, -1, 1][pu], pz = [0, -1, 1, 0, 0][pu];
+        chev(st, i + 0.5 - px * 0.22, j + 0.5 - pz * 0.22, px, pz, 0.003, 0.2, [0.2, 0.2, 0.21], 0); chev(wat, i + 0.5 + px * 0.2, j + 0.5 + pz * 0.2, px, pz, 0.004, 0.2, [1, 1, 1], 1);
+      }
+      if (t === T.GRASS && world.jump && world.jump[j * W + i]) {   // jump pad: a raised dark plate with amber arrows
+        st.box(i + 0.08, 0, j + 0.08, i + 0.92, 0.035, j + 0.92, COL.dark, 0, [0.16, 0.16, 0.18]);
+        chev(wat, i + 0.5, j + 0.62, 0, -1, 0.04, 0.24, [3.2, 2.1, 0.7], 1); chev(wat, i + 0.5, j + 0.3, 0, -1, 0.04, 0.24, [3.2, 2.1, 0.7], 1);
+      }
+    }
+    // pipes: a bone-rimmed mouth, and an amber-rimmed exit
+    (world.pipes || []).forEach(function (pp) {
+      st.ring(pp.x, pp.z, 0.22, 0.32, 0.012, 8, COL.bone, 0.3); st.prism(pp.x, pp.z, 0.22, 0.01, 0.011, 8, COL.shadow, 1);
+      st.ring(pp.ox, pp.oz, 0.2, 0.28, 0.012, 8, COL.dark, 0); wat.ring(pp.ox, pp.oz, 0.28, 0.34, 0.013, 8, [3.2, 2.1, 0.7], 1); chev(wat, pp.ox + pp.dx * 0.5, pp.oz + pp.dz * 0.5, pp.dx, pp.dz, 0.004, 0.14, [3.2, 2.1, 0.7], 1);
+    });
+    // tee mat, bumpers, cup rim and flag pole
+    var tee = world.tee, cup = world.cup, bcap = new GB();
+    st.flat(tee.x - 0.3, tee.z - 0.18, tee.x + 0.3, tee.z + 0.18, 0.005, COL.dark, 0);
+    world.bumpers.forEach(function (b) {
+      st.prism(b.x, b.z, b.r, 0, 0.26, 8, COL.bone, 0.1, COL.dark); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.26);
+      bcap.prism(b.x, b.z, b.r * 0.55, 0.265, 0.265, 8, COL.amber, 1);
+    });
+    st.ring(cup.x, cup.z, 0.24, 0.3, 0.006, 10, COL.bone, 0.5); sh(cup.x - 0.02, cup.z - 0.02, cup.x + 0.02, cup.z + 0.02, 0, 1.25);
+    st.box(cup.x - 0.02, 0, cup.z - 0.02, cup.x + 0.02, 1.25, cup.z + 0.02, COL.bone, 0.4);
+
+    // lights: poles outside, pendants on a cord inside
+    function edgeX(row, side) { var a = -1, b = -1; for (var q = 0; q < W; q++) if (row >= 0 && row < H && cells[row * W + q] !== T.VOID) { if (a < 0) a = q; b = q; } return a < 0 ? null : (side < 0 ? a : b + 1); }
+    function addLamp(row, side) {
+      var ex = edgeX(row, side); if (ex === null) return;
+      var x = ex + side * 0.8, zz = row + 0.5, hx = x - side * 1.0, g = new GB();
+      if (indoor) { st.box(hx - 0.012, 2.72, zz - 0.012, hx + 0.012, 9, zz + 0.012, COL.pole, 0); st.prism(hx, zz, 0.3, 2.5, 2.72, 6, COL.dark, 0, null, 0.08); g.prism(hx, zz, 0.2, 2.49, 2.5, 6, [1, 1, 1], 1); sh(hx - 0.25, zz - 0.25, hx + 0.25, zz + 0.25, 2.5, 2.7); }
+      else {
+        st.box(x - 0.05, G0, zz - 0.05, x + 0.05, 2.7, zz + 0.05, COL.pole, 0); sh(x - 0.05, zz - 0.05, x + 0.05, zz + 0.05, 0, 2.7); sh(hx - 0.2, zz - 0.12, hx + 0.2, zz + 0.12, 2.5, 2.6);
+        st.box(Math.min(x, hx), 2.6, zz - 0.04, Math.max(x, hx), 2.7, zz + 0.04, COL.pole, 0); g.box(hx - 0.2, 2.5, zz - 0.12, hx + 0.2, 2.6, zz + 0.12, [1, 1, 1], 1);
+      }
+      var gm = glowMat(1); mesh(g.geo(), gm);
+      hole.lamps.push({ x: hx, z: zz, px: x, mat: gm, on: 0, flick: false, idx: hole.lamps.length });
+    }
+    var tRow = Math.floor(tee.z), cRow = Math.floor(cup.z), tSide = (tee.x - (edgeX(tRow, -1) || 0)) < ((edgeX(tRow, 1) || W) - tee.x) ? -1 : 1;
+    addLamp(tRow, tSide); addLamp(cRow, -tSide);
+    var sd = -tSide; for (j = tRow - 4; j > cRow + 2; j -= 4) { addLamp(j, sd); sd = -sd; }
+
+    // set dressing: only on open floor, never on the green
+    var placed = [];
+    function free(x, z, rad) {
+      for (var b = Math.floor(z - rad); b <= Math.floor(z + rad); b++) for (var a = Math.floor(x - rad); a <= Math.floor(x + rad); a++) if (ins(a, b)) return false;
+      for (var q = 0; q < placed.length; q++) if (Math.hypot(placed[q][0] - x, placed[q][1] - z) < placed[q][2] + rad) return false;
+      for (q = 0; q < hole.lamps.length; q++) if (Math.hypot(hole.lamps[q].px - x, hole.lamps[q].z - z) < rad + 0.2) return false;
+      return true;
+    }
+    function spot(row, side, dist, rad) {
+      for (var a = 0; a < 5; a++) {
+        var rr = row + [0, -2, 2, -4, 4][a], ex = edgeX(clamp(rr, 0, H - 1), side); if (ex === null) continue;
+        var x = ex + side * dist, z = rr + 0.5; if (free(x, z, rad)) { placed.push([x, z, rad]); return [x, z]; }
+      }
+      return null;
+    }
+    function sign(pos, text, col, at) {
+      if (!pos) return;
+      st.box(pos[0] - 0.06, G0, pos[1] - 0.06, pos[0] + 0.06, 1.7, pos[1] + 0.06, COL.pole, 0);
+      st.box(pos[0] - 1.1, 1.7, pos[1] - 0.07, pos[0] + 1.1, 2.8, pos[1] + 0.07, [0.05, 0.05, 0.06], 0);
+      sh(pos[0] - 0.06, pos[1] - 0.06, pos[0] + 0.06, pos[1] + 0.06, 0, 1.7); sh(pos[0] - 1.1, pos[1] - 0.07, pos[0] + 1.1, pos[1] + 0.07, 1.7, 2.8);
+      var g = new GB(); word(g, text, pos[0], 1.9, pos[1] + 0.075, 0.08, 0.1, col); glow(g, at, 0.07, 1.2, 1);
+      hole.lamps.push({ x: pos[0], z: pos[1] + 1.2, px: pos[0], y: 1.6, at: at, col: col, rad: 4.2, sign: true, on: 0 });
+    }
+    function backWall() { var z = -3.2; st.box(-22, G0, z - 0.4, W + 22, 5, z, [0.2, 0.2, 0.22], 0); st.box(-22, 1.1, z, W + 22, 1.16, z + 0.03, COL.bone, 0); return z; }
+    var s, g2, mid = Math.floor((tRow + cRow) / 2);
+
+    if (theme === 'road') {
+      for (i = 0; i < 6; i++) st.flat(-9 + i * 2.2, H + 3, -8.88 + i * 2.2, H + 6, -0.135, [0.4, 0.4, 0.38], 0);
+      // prize shack with light through the blinds, and a vending machine
+      s = spot(tRow, -tSide, 3.2, 1.9);
+      if (s) {
+        st.box(s[0] - 1.3, G0, s[1] - 0.8, s[0] + 1.3, 1.6, s[1] + 0.8, [0.34, 0.34, 0.36], 0); sh(s[0] - 1.45, s[1] - 0.95, s[0] + 1.45, s[1] + 0.95, 0, 1.72);
+        st.box(s[0] - 1.45, 1.6, s[1] - 0.95, s[0] + 1.45, 1.72, s[1] + 0.95, COL.dark, 0);
+        for (k = 0; k < 7; k++) st.quad([s[0] - 1.4 + k * 0.4, 1.15, s[1] + 1.45], [s[0] - 1.0 + k * 0.4, 1.15, s[1] + 1.45], [s[0] - 1.0 + k * 0.4, 1.6, s[1] + 0.8], [s[0] - 1.4 + k * 0.4, 1.6, s[1] + 0.8], k & 1 ? COL.dark : COL.bone, 0);
+        g2 = new GB(); var bl = new GB();
+        for (k = 0; k < 5; k++) {
+          g2.quad([s[0] - 0.9, 0.58 + k * 0.13, s[1] + 0.81], [s[0] + 0.9, 0.58 + k * 0.13, s[1] + 0.81], [s[0] + 0.9, 0.65 + k * 0.13, s[1] + 0.81], [s[0] - 0.9, 0.65 + k * 0.13, s[1] + 0.81], COL.amber, 1);
+          var z0 = s[1] + 1.1 + k * 0.55, f0 = (z0 - s[1] - 0.95) / 2.75, f1 = (z0 + 0.3 - s[1] - 0.95) / 2.75;
+          bl.quad([s[0] - 0.9 + 0.3 * f1, -0.13, z0 + 0.3], [s[0] + 0.9 + 0.7 * f1, -0.13, z0 + 0.3], [s[0] + 0.9 + 0.7 * f0, -0.13, z0], [s[0] - 0.9 + 0.3 * f0, -0.13, z0], [0.5, 0.36, 0.16], 1);
+        }
+        glow(g2, 0, 1, 1, 0); glow(bl, 0, 0.75, 0.75, 0);
+        var vx = s[0] - tSide * 1.85, vz = s[1] + 0.2;
+        if (free(vx, vz, 0.5)) {
+          st.box(vx - 0.38, G0, vz - 0.3, vx + 0.38, 1.45, vz + 0.3, [0.2, 0.2, 0.22], 0); sh(vx - 0.38, vz - 0.3, vx + 0.38, vz + 0.3, 0, 1.45);
+          g2 = new GB(); for (k = 0; k < 4; k++) g2.quad([vx - 0.3, 0.25 + k * 0.28, vz + 0.31], [vx + 0.12, 0.25 + k * 0.28, vz + 0.31], [vx + 0.12, 0.47 + k * 0.28, vz + 0.31], [vx - 0.3, 0.47 + k * 0.28, vz + 0.31], COL.bone, 1);
+          glow(g2, 0.5, 0.1, 1, 1);
+        }
+      }
+      sign(spot(tRow - 2, tSide, 2.3, 1.2), 'OPEN', COL.red, 0.25);
+      sign(spot(cRow + 1, tSide, 2.4, 1.2), 'GOLF', COL.white, 0.75);
+      // string lights, lamp to lamp
+      var chain = hole.lamps.filter(function (l) { return !l.sign; }).sort(function (a, b) { return b.z - a.z; }), sl = new GB();
+      for (i = 0; i + 1 < chain.length; i++) for (k = 1; k < 9; k++) {
+        var f = k / 9, bx = chain[i].px + (chain[i + 1].px - chain[i].px) * f, bz = chain[i].z + (chain[i + 1].z - chain[i].z) * f, by = 2.62 - 0.55 * Math.sin(Math.PI * f);
+        sl.box(bx - 0.04, by - 0.04, bz - 0.04, bx + 0.04, by + 0.04, bz + 0.04, k & 1 ? COL.white : COL.amber, 1);
+      }
+      glow(sl, 0.5, 0.07, 1.1, 2);
+      // the dinosaur
+      var dSide = r() < 0.5 ? -1 : 1, dp = spot(mid, dSide, 2.7, 1.7) || spot(mid, -dSide, 2.7, 1.7);
+      if (dp) {
+        var dg = new THREE.Group(); dg.position.set(dp[0], G0, dp[1]); grp.add(dg);
+        var facing = (W / 2 - dp[0]) > 0 ? 0 : Math.PI; dg.rotation.y = facing + (r() - 0.5) * 0.6;
+        sh(dp[0] - 0.6, dp[1] - 0.3, dp[0] + 0.6, dp[1] + 0.3, 0, 0.75); sh(dp[0] - 0.9, dp[1] - 0.4, dp[0] + 0.9, dp[1] + 0.4, 0.6, 1.5);
+        if (facing) sh(dp[0] - 1.5, dp[1] - 0.25, dp[0] - 0.5, dp[1] + 0.25, 1.4, 2.5); else sh(dp[0] + 0.5, dp[1] - 0.25, dp[0] + 1.5, dp[1] + 0.25, 1.4, 2.5);
+        var skin = [0.46, 0.47, 0.45], belly = [0.7, 0.69, 0.64];
+        var part = function (par, w, h, d, x, y, z, rz, col) { var m = new THREE.Mesh(boxGeo(w, h, d, col || skin, 0), worldMat); m.position.set(x, y, z); m.rotation.z = rz || 0; par.add(m); return m; };
+        part(dg, 1.5, 0.8, 0.7, 0, 1.1, 0); part(dg, 1.3, 0.2, 0.6, 0, 0.72, 0, 0, belly);
+        part(dg, 0.28, 0.75, 0.24, 0.45, 0.37, 0.2); part(dg, 0.28, 0.75, 0.24, 0.45, 0.37, -0.2); part(dg, 0.28, 0.75, 0.24, -0.45, 0.37, 0.2); part(dg, 0.28, 0.75, 0.24, -0.45, 0.37, -0.2);
+        part(dg, 1.1, 0.34, 0.34, -1.15, 0.98, 0, 0.32); part(dg, 0.6, 0.2, 0.2, -1.85, 0.68, 0, 0.5);
+        for (i = 0; i < 3; i++) part(dg, 0.26, 0.24, 0.1, -0.45 + i * 0.45, 1.6, 0, 0.78, COL.bone);
+        var neck = new THREE.Group(); neck.position.set(0.62, 1.3, 0); dg.add(neck); part(neck, 0.36, 1.05, 0.36, 0.18, 0.45, 0, -0.35);
+        var head = new THREE.Group(); head.position.set(0.42, 1.02, 0); neck.add(head); part(head, 0.72, 0.34, 0.42, 0.18, 0, 0); part(head, 0.5, 0.1, 0.36, 0.26, -0.24, 0, 0, belly);
+        var em = glowMat(0.05), eye = new THREE.Mesh(boxGeo(0.09, 0.09, 0.46, COL.amber, 1), em); eye.position.set(0.2, 0.06, 0); head.add(eye);
+        hole.wakes.push({ mat: em, at: 0.75, lo: 0.05, hi: 1.3, mode: 0 }); hole.dino = { neck: neck, head: head, ph: r() * 6 };
+      }
+      for (i = 0; i < 4; i++) { var cp = spot(Math.floor(r() * H), r() < 0.5 ? -1 : 1, 1.4 + r() * 2.5, 0.35); if (cp) { st.box(cp[0] - 0.16, G0, cp[1] - 0.16, cp[0] + 0.16, -0.1, cp[1] + 0.16, COL.dark, 0); st.prism(cp[0], cp[1], 0.11, -0.1, 0.34, 5, COL.bone, 0, null, 0.03); } }
+    } else if (theme === 'bowl') {
+      var wz = backWall();
+      sign(spot(tRow - 2, tSide, 2.3, 1.2), 'BOWL', COL.amber, 0.5);
+      // the pinsetter: a dark machine with a sweep bar that starts to move
+      s = spot(cRow + 1, -tSide, 2.6, 1.4) || spot(cRow + 1, tSide, 2.6, 1.4);
+      if (s) {
+        st.box(s[0] - 1.1, 0.9, s[1] - 0.6, s[0] + 1.1, 1.9, s[1] + 0.6, [0.2, 0.2, 0.22], 0); st.box(s[0] - 1.1, G0, s[1] - 0.6, s[0] - 0.95, 0.9, s[1] + 0.6, COL.pole, 0); st.box(s[0] + 0.95, G0, s[1] - 0.6, s[0] + 1.1, 0.9, s[1] + 0.6, COL.pole, 0);
+        sh(s[0] - 1.1, s[1] - 0.6, s[0] + 1.1, s[1] + 0.6, 0.9, 1.9); st.flat(s[0] - 0.95, s[1] - 0.6, s[0] + 0.95, s[1] + 0.6, G0 + 0.01, pal.turf[0], 0);
+        var bar = new THREE.Mesh(boxGeo(1.8, 0.14, 0.1, COL.bone, 0.2), worldMat); bar.position.set(s[0], 0.75, s[1] + 0.45); grp.add(bar);
+        for (k = 0; k < 4; k++) { var pm = new THREE.Mesh(pinGeo, worldMat); pm.position.set(s[0] - 0.5 + k * 0.33, G0, s[1] + (k & 1 ? 0.1 : -0.15)); grp.add(pm); }
+        g2 = new GB(); g2.box(s[0] + 0.7, 1.6, s[1] + 0.6, s[0] + 0.86, 1.72, s[1] + 0.62, COL.amber, 1); glow(g2, 0.75, 0.08, 1.3, 2);
+        hole.setter = { bar: bar, ph: r() * 6 };
+      }
+      // ball return, and a row of seats bolted to the floor
+      s = spot(tRow, -tSide, 2.2, 1.0);
+      if (s) {
+        st.box(s[0] - 0.8, G0, s[1] - 0.3, s[0] + 0.8, 0.35, s[1] + 0.3, [0.24, 0.24, 0.26], 0, COL.pole); sh(s[0] - 0.8, s[1] - 0.3, s[0] + 0.8, s[1] + 0.3, 0, 0.35);
+        for (k = 0; k < 3; k++) st.prism(s[0] - 0.45 + k * 0.45, s[1], 0.17, 0.35, 0.62, 6, [[0.16, 0.16, 0.18], COL.bone, [0.4, 0.4, 0.42]][k], 0.05, null, 0.11);
+      }
+      for (i = 0; i < 3; i++) { s = spot(mid + (i - 1) * 3, i & 1 ? tSide : -tSide, 2.0, 0.8); if (s) for (k = 0; k < 3; k++) { st.box(s[0] - 0.2, G0, s[1] - 0.6 + k * 0.42, s[0] + 0.2, 0.3, s[1] - 0.24 + k * 0.42, [0.3, 0.3, 0.32], 0, COL.bone); sh(s[0] - 0.2, s[1] - 0.6 + k * 0.42, s[0] + 0.2, s[1] - 0.24 + k * 0.42, 0, 0.3); } }
+      for (i = 0; i < 9; i++) st.box(-6 + i * 2.6, 0.3, wz, -4.6 + i * 2.6, 0.9, wz + 0.02, [0.03, 0.03, 0.04], 0);
+    } else {
+      backWall();
+      // the row of cabinets. They boot in two waves, and one screen in the row is red
+      var scrA = new GB(), scrB = new GB(), scrR = new GB(), nCab = 0;
+      for (j = tRow + 1; j >= cRow - 1; j -= 2) for (k = -1; k <= 1; k += 2) {
+        s = spot(j, k, 1.5, 0.6); if (!s) continue;
+        var cx = s[0], cz = s[1], gbS = nCab === 2 ? scrR : (nCab & 1 ? scrB : scrA), sc = nCab === 2 ? COL.red : (nCab % 3 ? COL.bone : COL.amber); nCab++;
+        st.box(cx - 0.36, G0, cz - 0.34, cx + 0.36, 1.75, cz + 0.34, [0.16, 0.16, 0.18], 0, COL.pole); sh(cx - 0.36, cz - 0.34, cx + 0.36, cz + 0.34, 0, 1.75);
+        st.box(cx - 0.36, 0.7, cz + 0.34, cx + 0.36, 0.82, cz + 0.6, [0.3, 0.3, 0.32], 0); st.box(cx - 0.36, 1.55, cz + 0.34, cx + 0.36, 1.75, cz + 0.42, COL.bone, 0.1);
+        gbS.quad([cx - 0.27, 0.95, cz + 0.345], [cx + 0.27, 0.95, cz + 0.345], [cx + 0.27, 1.45, cz + 0.345], [cx - 0.27, 1.45, cz + 0.345], sc, 1);
+        gbS.flat(cx - 0.3, cz + 0.75, cx + 0.3, cz + 1.5, G0 + 0.004, [sc[0] * 0.16, sc[1] * 0.16, sc[2] * 0.16], 1);
+      }
+      glow(scrA, 0.5, 0.04, 1, 1); glow(scrB, 0.5, 0.04, 0.9, 2); glow(scrR, 0.75, 0.04, 1.1, 1);
+      sign(spot(tRow - 2, tSide, 2.5, 1.2) || spot(mid, -tSide, 2.5, 1.2), 'GAME', COL.amber, 0.75);
+      for (i = 0; i < 3; i++) { s = spot(Math.floor(r() * H), r() < 0.5 ? -1 : 1, 2.6 + r() * 1.5, 0.4); if (s) { st.prism(s[0], s[1], 0.2, G0, 0.5, 6, [0.24, 0.24, 0.26], 0, COL.bone); st.prism(s[0], s[1], 0.05, G0, 0.2, 5, COL.pole, 0); } }
+    }
+
+    mesh(st.geo(), worldMat);
+    hole.mats.shadow = glowMat(1); hole.mats.shadow.polygonOffset = true; hole.mats.shadow.polygonOffsetFactor = -2; hole.mats.shadow.polygonOffsetUnits = -2; mesh(shd.geo(), hole.mats.shadow);
+    glow(neon, 1, 0, 0.95, 2); hole.neonW = hole.wakes[hole.wakes.length - 1];
+    hole.mats.wat = glowMat(0.3); mesh(wat.geo(), hole.mats.wat);
+    hole.mats.bcap = glowMat(0.5); mesh(bcap.geo(), hole.mats.bcap);
+    // sweepers and flippers: striped arms that turn on a hub
+    world.bars.forEach(function (b) {
+      var g = new GB(), n = Math.max(2, Math.round((b.hi - b.lo) / 0.3)), q;
+      for (q = 0; q < n; q++) g.box(b.lo + (b.hi - b.lo) * q / n, 0.06, -b.hw, b.lo + (b.hi - b.lo) * (q + 1) / n, 0.2, b.hw, q & 1 ? COL.dark : COL.bone, 0.15);
+      g.prism(0, 0, 0.13, 0, 0.3, 6, COL.pole, 0, b.kind === 'flip' ? COL.amber : COL.bone);
+      var m = new THREE.Mesh(g.geo(), worldMat); m.position.set(b.x, 0, b.z); grp.add(m); hole.bars.push(m);
+    });
+    // pins stand until a fast ball takes them down
+    world.pins.forEach(function (pn) { var g = new THREE.Group(); g.position.set(pn.x, 0, pn.z); g.add(new THREE.Mesh(pinGeo, worldMat)); grp.add(g); hole.pins.push({ g: g, t: -1, dx: 0, dz: 1 }); if (!pn.up) { hole.pins[hole.pins.length - 1].t = 1; } });
+    // cup: black disc that grows with prizes, amber ring, magnet ring, red flag
+    var cd = new GB(); cd.prism(0, 0, 0.24, 0, 0, 10, COL.shadow, 1);
+    hole.cupDisc = mesh(cd.geo(), glowMat(1)); hole.cupDisc.position.set(cup.x, 0.009, cup.z);
+    var cr = new GB(); cr.ring(0, 0, 0.3, 0.36, 0, 10, COL.amber, 1);
+    hole.mats.cupRing = glowMat(0.6); hole.cupRing = mesh(cr.geo(), hole.mats.cupRing); hole.cupRing.position.set(cup.x, 0.01, cup.z);
+    var mr = new GB(); mr.ring(0, 0, 0.96, 1, 0, 16, COL.bone, 1);
+    hole.mats.mag = glowMat(0.35); hole.magRing = mesh(mr.geo(), hole.mats.mag); hole.magRing.position.set(cup.x, 0.007, cup.z);
+    var fg = new GB(); fg.tri([0, -0.16, 0], [0.5, 0, 0], [0, 0.16, 0], COL.red, 1); fg.tri([0, 0.16, 0], [0.5, 0, 0], [0, -0.16, 0], COL.red, 1);
+    hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08, cup.z);
+    var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
+    world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); grp.add(m); hole.tix.push(m); });
+    skyGroup.visible = !indoor; rain.visible = !indoor;
+    setPower(p, mods);
+  }
+
+  function setPower(p, mods) {
+    power = p;
+    if (!hole) return;
+    hole.lamps.forEach(function (l) {
+      if (l.sign) l.on = p >= l.at ? 1 : 0;
+      else if (l.idx === 0) { l.on = 1; l.flick = p < 0.25; }
+      else if (l.idx === 1) l.on = 1;
+      else l.on = p >= 0.25 ? 1 : 0;
+    });
+    if (mods) {
+      hole.cupDisc.scale.set(mods.cupR / 0.24, 1, mods.cupR / 0.24); hole.cupRing.scale.set(mods.cupR / 0.24, 1, mods.cupR / 0.24);
+      hole.magRing.visible = mods.magnetR > 0; hole.magRing.scale.set(mods.magnetR || 1, 1, mods.magnetR || 1);
+    }
+  }
+  function knockPin(i, dx, dz) { var pn = hole && hole.pins[i]; if (pn && pn.t < 0) { pn.t = 0; pn.dx = dx; pn.dz = dz; } }
+
+  /* ---------- particles and aim line ---------- */
+  function burst(x, y, z, col, n, spd, up) {
+    for (var i = 0; i < n; i++) {
+      var k = pNext; pNext = (pNext + 1) % PN; var a = Math.random() * 6.283, s = spd * (0.4 + Math.random() * 0.6);
+      pPos[k * 3] = x; pPos[k * 3 + 1] = y; pPos[k * 3 + 2] = z; pVel[k] = [Math.cos(a) * s, up * (0.5 + Math.random() * 0.7), Math.sin(a) * s]; pLife[k] = 0.45 + Math.random() * 0.4;
+      pCol[k * 3] = Math.min(1, col[0]); pCol[k * 3 + 1] = Math.min(1, col[1]); pCol[k * 3 + 2] = Math.min(1, col[2]);
+    }
+  }
+  function setAim(pts, pw) {
+    var a = aimGeo.attributes.position.array, n = pts ? Math.min(AIMN, pts.length / 2) : 0;
+    for (var i = 0; i < AIMN; i++) { if (i < n) { a[i * 3] = pts[i * 2]; a[i * 3 + 1] = 0.1; a[i * 3 + 2] = pts[i * 2 + 1]; } else a[i * 3 + 1] = -999; }
+    aimGeo.attributes.position.needsUpdate = true;
+    if (pts) aimPts.material.color.setRGB(1, 1 - pw * 0.8, 1 - pw * 0.78);
+  }
+
+  /* ---------- frame ---------- */
+  var AX = new THREE.Vector3();
+  function update(dt, time, s) {
+    if (!hole) return;
+    var w = hole.world, p = power, i, day = sunrise, indoor = hole.indoor;
+    // mood: lightning outside, then light levels
+    if (!reduced && !indoor && day < 0.05) { ltT -= dt; if (ltT <= 0) { ltT = 22 + Math.random() * 24; flash = 1; if (thunderCb) thunderCb(); } }
+    flash *= Math.exp(-dt * 3.2);
+    var fla = indoor ? 0 : flash * 0.5, am = (indoor ? 0.085 : 0.075) * (1 + 0.5 * p) + 0.5 * day + fla, ky = (indoor ? 0.34 : 0.46) + 0.1 * p + 0.5 * day + fla;
+    shared.uAmb.value.set(am + 0.05 * day, am, am * 1.12 - 0.03 * day); shared.uKey.value.set(ky + 0.1 * day, ky, ky * 1.06 - 0.1 * day);
+    var fc = shared.uFogCol.value; fc.setRGB(0.012 + 0.75 * day + fla * 0.1, 0.012 + 0.52 * day + fla * 0.1, 0.018 + 0.42 * day + fla * 0.12);
+    skyMat.uniforms.uTop.value.set(0.008 + 0.25 * day + fla * 0.2, 0.008 + 0.4 * day + fla * 0.2, 0.014 + 0.6 * day + fla * 0.24);
+    skyMat.uniforms.uBot.value.set(0.06 + 0.03 * p + 0.9 * day + fla * 0.3, 0.06 + 0.03 * p + 0.5 * day + fla * 0.3, 0.075 + 0.03 * p + 0.3 * day + fla * 0.34);
+    shared.uFogFar.value = 36 + 8 * p + 30 * day; moon.material.opacity = 0.7 * (1 - day * 0.85);
+    if (indoor) scene.background.copy(fc); else { var tp = skyMat.uniforms.uTop.value; scene.background.setRGB(tp.x, tp.y, tp.z); }
+    if (!indoor) {
+      var ra = rainGeo.attributes.position.array;
+      for (i = 0; i < RN; i++) { var rs = rainSeed[i], ry = ((rs[1] - time * 13) % 12 + 12) % 12, rx = cam.l[0] + rs[0] + ry * 0.12, rz = cam.l[2] + rs[2]; ra[i * 6] = rx; ra[i * 6 + 1] = ry; ra[i * 6 + 2] = rz; ra[i * 6 + 3] = rx + 0.07; ra[i * 6 + 4] = ry + 0.6; ra[i * 6 + 5] = rz; }
+      rainGeo.attributes.position.needsUpdate = true; rain.material.opacity = 0.4 * (1 - day);
+      if (Math.random() < dt * 22 * (1 - day)) burst(cam.l[0] + (Math.random() - 0.5) * 10, 0.02, cam.l[2] + (Math.random() - 0.5) * 12 - 1, COL.splash, 1, 0.5, 1.1);
+    }
+    // lamps and lit signs -> the nearest five light slots; the sixth is the cup
+    var fl = Math.sin(time * 23) + Math.sin(time * 37.3) + Math.sin(time * 3.1), lit = [];
+    hole.lamps.forEach(function (l) {
+      var k = l.on * ((l.flick && !reduced && fl > 1.5) ? 0.12 : 1) * (1 - day); l.k = k;
+      if (l.mat) l.mat.uniforms.uGlow.value = 0.1 + k * 1.15;
+      if (k > 0.01) lit.push(l);
+    });
+    lit.sort(function (a, b) { return Math.hypot(a.x - cam.l[0], a.z - cam.l[2]) - Math.hypot(b.x - cam.l[0], b.z - cam.l[2]); });
+    for (i = 0; i < 5; i++) {
+      var L = lit[i];
+      if (L) { var lc = L.col || COL.white, lk = L.k * (L.sign ? 0.6 : 1); shared.uLPos.value[i].set(L.x, L.y || 2.5, L.z); shared.uLCol.value[i].set(lc[0] * lk, lc[1] * lk, lc[2] * lk); shared.uLRad.value[i] = L.rad || 6.5; }
+      else { shared.uLCol.value[i].set(0, 0, 0); shared.uLRad.value[i] = 1; }
+    }
+    var pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    shared.uLPos.value[5].set(w.cup.x, 0.7, w.cup.z); shared.uLCol.value[5].set(1.0, 0.7, 0.28).multiplyScalar((0.55 + 0.3 * pulse) * (1 - day)); shared.uLRad.value[5] = 2.4;
+    hole.mats.cupRing.uniforms.uGlow.value = 0.5 + 0.5 * pulse;
+    hole.flag.rotation.y = Math.sin(time * 2.2) * 0.25;
+    // everything that wakes
+    hole.wakes.forEach(function (k) {
+      var on = p >= k.at, v = on ? k.hi : k.lo;
+      if (!reduced) { if (!on && k.mode === 1 && fl < -1.9) v = k.hi * 0.5; if (on && k.mode === 1 && p < k.at + 0.2 && fl > 1.7) v = k.hi * 0.3; if (on && k.mode === 2) v = k.hi * (0.86 + 0.14 * Math.sin(time * 3 + k.at * 9)); }
+      k.mat.uniforms.uGlow.value = v * (k.lo === k.hi ? 1 - day : 1);
+    });
+    hole.mats.bcap.uniforms.uGlow.value = 0.45 + 0.55 * pulse * (0.3 + p);
+    hole.mats.tix.uniforms.uGlow.value = 0.85 + 0.3 * pulse;
+    hole.mats.wat.uniforms.uGlow.value = indoor ? 0.22 : 0.2 + 0.2 * (0.5 + 0.5 * Math.sin(time * 1.7));
+    var awake = clamp((p - 0.75) * 6, 0, 1);
+    if (hole.dino) { hole.dino.neck.rotation.z = awake * Math.sin(time * 1.4 + hole.dino.ph) * 0.16; hole.dino.head.rotation.y = awake * Math.sin(time * 0.9 + hole.dino.ph) * 0.5; }
+    if (hole.setter) hole.setter.bar.position.y = 0.75 - awake * 0.55 * (0.5 + 0.5 * Math.sin(time * 1.1 + hole.setter.ph));
+    hole.bars.forEach(function (m, k) { m.rotation.y = -barState(w.bars[k], s.t).a; });
+    hole.pins.forEach(function (pn) {
+      if (pn.t < 0) return; if (pn.t < 1) pn.t = Math.min(1, pn.t + dt * 4.5);
+      var e = 1 - (1 - pn.t) * (1 - pn.t); AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); pn.g.position.y = 0.07 * e;
+    });
+    hole.tix.forEach(function (m, k) { m.visible = !w.tickets[k].got; m.rotation.y = time * 2.5 + k; m.position.y = 0.24 + 0.04 * Math.sin(time * 3 + k); });
+
+    // balls
+    var balls = s.balls || [];
+    for (i = 0; i < MAX_BALLS; i++) {
+      var b = balls[i], bm = ballPool[i], sm = shadowPool[i];
+      if (b && b.alive && !b.sunk && !(b.delay > 0)) {
+        var y = b.air > 0 && b.airT > 0 ? 2.6 * (1 - b.air / b.airT) * (b.air / b.airT) : 0;
+        bm.visible = sm.visible = true; bm.position.set(b.x, BALL_R * 1.3 + y, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
+        bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.1 + y * 1.09, 0.007, b.z - 0.07 - y * 0.818);
+        if (p >= 0.75 && Math.hypot(b.vx, b.vz) > 2.5 && Math.random() < 0.5) burst(b.x, 0.1 + y, b.z, i & 1 ? COL.amber : COL.bone, 1, 0.3, 0.3);
+      } else { bm.visible = sm.visible = false; }
+    }
+    for (i = 0; i < PN; i++) if (pLife[i] > 0) {
+      pLife[i] -= dt; var v = pVel[i]; v[1] -= 6 * dt;
+      pPos[i * 3] += v[0] * dt; pPos[i * 3 + 1] += v[1] * dt; pPos[i * 3 + 2] += v[2] * dt;
+      if (pPos[i * 3 + 1] < 0.02) { pPos[i * 3 + 1] = 0.02; v[1] *= -0.4; }
+      if (pLife[i] <= 0) pPos[i * 3 + 1] = -999;
+    }
+    pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+
+    // camera
+    var f = s.focus || w.tee, portrait = aspect < 1, back = portrait ? 8.2 : 6.8, hgt = portrait ? 8.8 : 7.4, lead = portrait ? 2.3 : 1.2, dp, dl;
+    if (cam.mode === 'map') {
+      var vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * aspect), hh = Math.max((w.h / 2 + 1.6) / Math.tan(vf), (w.w / 2 + 1.2) / Math.tan(hf));
+      dl = [w.w / 2, 0, w.h / 2]; dp = [w.w / 2, hh, w.h / 2 + hh * 0.2];
+    } else if (cam.mode === 'title') {
+      cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
+    } else if (cam.mode === 'win') {
+      dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
+    } else { dl = [f.x, 0, f.z - lead]; dp = [f.x, hgt, f.z - lead + back]; }
+    var kk = 1 - Math.exp(-cam.k * dt);
+    for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
+    if (cam.k < 6) cam.k = Math.min(6, cam.k + dt * 2.2);
+    camera.position.set(cam.p[0], cam.p[1], cam.p[2]); camera.lookAt(cam.l[0], cam.l[1], cam.l[2]);
+    skyGroup.position.set(cam.p[0], 0, cam.p[2]);
+    renderer.render(scene, camera);
+  }
+  /* open each hole at street level, then crane up into the play view */
+  function introShot(world) {
+    var t = world.tee;
+    if (reduced) { cam.k = 60; return; }
+    cam.p = [t.x + 2.5, 1.6, t.z + 6.5]; cam.l = [world.cup.x, 1.4, world.cup.z]; cam.k = 0.6;
+  }
+  function setMode(m) { cam.mode = m; if (m === 'win') cam.k = 0.7; }
+
+  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, setMode: setMode, setSunrise: function (v) { sunrise = v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+})();

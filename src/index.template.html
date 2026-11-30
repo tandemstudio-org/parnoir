@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<meta name="description" content="Par Noir. Roguelike mini golf at night. Every hole has an angle.">
+<title>Par Noir</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c" aria-label="A mini golf hole at night. Drag back and let go to putt."></canvas>
+  <div id="vig"></div>
+
+  <div id="hud" hidden>
+    <div class="row">
+      <div class="pair">
+        <div class="stat"><b id="h-par">2</b><small>PAR</small></div>
+        <div class="stat"><b id="h-str">0</b><small>STROKES</small></div>
+      </div>
+      <div class="pair">
+        <div class="stat right amber"><b><i class="tk"></i><span id="h-tix">0</span></b><small>TICKETS</small></div>
+        <div class="stat right" id="h-spare-w"><b id="h-spare" class="pips"></b><small>SPARE</small></div>
+      </div>
+    </div>
+    <ol id="track" aria-label="Progress through the nine holes"></ol>
+    <div id="slug"></div>
+    <div id="toast" role="status"></div>
+    <div id="pwr"><div id="pwr-fill"></div></div>
+    <div id="hint" hidden><i></i><span>DRAG BACK. LET GO.</span></div>
+    <div class="row end">
+      <div class="stack">
+        <button class="btn abil" id="b-boost" hidden>BOOST</button>
+        <button class="btn abil" id="b-hop" hidden>HOP</button>
+        <button class="btn abil" id="b-brake" hidden>BRAKE</button>
+      </div>
+      <div class="stack col">
+        <button class="btn sm" id="b-snd">SOUND ON</button>
+        <button class="btn sm" id="b-bag">BAG</button>
+        <button class="btn sm" id="b-map">MAP</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="stamp" hidden>
+    <div id="st-name">PAR</div>
+    <div id="st-sub"></div>
+    <ul id="st-lines"></ul>
+    <p id="st-line"></p>
+    <small>TAP TO GO ON</small>
+  </div>
+
+  <section class="ov" id="ov-title">
+    <p class="kicker" id="t-slug">EXT. ROADSIDE PUTT-PUTT - NIGHT</p>
+    <h1 class="mark">PAR NOIR</h1>
+    <p class="voice">The course closed at midnight. I came anyway.</p>
+    <p class="fine">Nine holes a night. Every stroke over par costs a spare. Run dry and the lights go out.</p>
+    <div class="bar">
+      <button class="btn go" id="b-play">PLAY</button>
+      <button class="btn" id="b-book">PRIZE BOOK</button>
+    </div>
+  </section>
+
+  <section class="ov" id="ov-courses" hidden>
+    <p class="kicker">PICK A PLACE</p>
+    <div id="courses"></div>
+    <div class="bar">
+      <button class="btn" id="b-back">BACK</button>
+      <button class="btn ghost" id="b-openall">UNLOCK ALL (PLAYTEST)</button>
+    </div>
+  </section>
+
+  <section class="ov" id="ov-shop" hidden>
+    <div class="head">
+      <div><p class="kicker">INT. PRIZE COUNTER - NIGHT</p><h2>TAKE ONE. OR PASS.</h2></div>
+      <div class="purse"><i class="tk"></i><span id="shop-tix">0</span></div>
+    </div>
+    <div id="offers"></div>
+    <p class="voice" id="shop-note"></p>
+    <div class="bar">
+      <button class="btn" id="b-pass">PASS</button>
+      <button class="btn" id="b-reroll">REROLL</button>
+      <button class="btn go" id="b-take" disabled>TAKE IT</button>
+    </div>
+  </section>
+
+  <section class="ov" id="ov-end" hidden>
+    <p class="kicker" id="end-slug"></p>
+    <h2 class="mark" id="end-title">LIGHTS OUT</h2>
+    <p class="voice" id="end-sub"></p>
+    <ul class="ledger" id="end-stats"></ul>
+    <p class="fine" id="end-news"></p>
+    <div class="bar">
+      <button class="btn go" id="b-again">PLAY AGAIN</button>
+      <button class="btn" id="b-home">TITLE</button>
+    </div>
+  </section>
+
+  <section class="ov sheet" id="ov-bag" hidden>
+    <div class="head"><h2 id="bag-title">YOUR BAG</h2><button class="btn sm" id="b-bagx">CLOSE</button></div>
+    <div id="bag-list"></div>
+  </section>
+
+  <div id="cut"><small>CUT TO:</small><b id="cut-text"></b></div>
+  <div id="fatal" hidden></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*JS*/
+</script>
+</body>
+</html>

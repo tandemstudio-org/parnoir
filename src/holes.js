@@ -1,0 +1,67 @@
+'use strict';
+/* ===== holes: hand-drawn set pieces. A hole is a tee piece, one to four middle pieces and a cup piece, stacked bottom to top.
+   Every piece is 7 columns wide. Rows are listed far end first (toward the cup). The ball enters at the bottom row and leaves by the top row,
+   and column 3 (the middle) must be open floor on both of those rows so any two pieces join.
+
+   Legend
+     ' ' nothing      '.' floor        '#' block         '~' water / gutter / drain     ':' sand / carpet     '=' oil (slick)
+     '^' 'v' '<' '>'  sloped floor that pushes the ball that way ('^' is toward the cup)
+     'b' bumper       'o' small peg    '+' sweeper hub   'L' 'R' flipper hinged on the left / right edge of its cell
+     'J' jump pad     '1'->'2' and '3'->'4' pipe mouth and its exit (the ball leaves heading toward the cup unless `out` says otherwise)
+     'i' one pin      'I' a rack of six pins, head pin facing the tee
+     't' a ticket     'T' the tee      'O' the cup
+   d is difficulty from 0 to 1. Pieces are dealt in rising order of d across the nine holes. ===== */
+var CHUNKS = {
+  /* ---- tee and cup pieces ---- */
+  tee: { kind: 'tee', d: 0, rows: ['  ...  ', '  .T.  ', '  ...  '] },
+  teeSide: { kind: 'tee', d: 0.2, rows: [' ..... ', ' .T... ', ' ..... '] },
+  cupOpen: { kind: 'cup', d: 0, rows: ['  ...  ', '  .O.  ', '  ...  '] },
+  cupFunnel: { kind: 'cup', d: 0.1, rows: [' >>v<< ', ' >>O<< ', ' >>^<< ', '  ...  '] },
+  cupCorner: { kind: 'cup', d: 0.2, rows: [' ..... ', ' .O#.. ', ' ..#.. ', '  ...  '] },
+  cupPins: { kind: 'cup', d: 0.3, rows: ['  i.i  ', '  .O.  ', ' i...i ', '  ...  '] },
+  cupGuard: { kind: 'cup', d: 0.4, rows: ['  ...  ', ' b.O.b ', ' ..b.. ', '  ...  '] },
+  cupBehind: { kind: 'cup', d: 0.45, rows: [' ..... ', ' .#O#. ', ' .###. ', ' ..... ', '  ...  '] },
+  cupIsland: { kind: 'cup', d: 0.55, rows: [' ~...~ ', ' ~O..~ ', ' ~~~.~ ', '  ...  '] },
+  cupMound: { kind: 'cup', d: 0.65, rows: [' <^^^> ', ' <<O>> ', ' <vvv> ', '  ...  '] },
+
+  /* ---- middle pieces ---- */
+  open: { d: 0, rows: ['  ...  ', '  ...  ', '  ...  '] },
+  funnel: { d: 0.1, rows: ['   .   ', ' >>.<< ', ' >>.<< ', ' ..t.. '] },
+  ricochet: { d: 0.2, rows: ['  ...  ', ' .t### ', ' ..... ', ' ###.. ', '  ...  '] },
+  needle: { d: 0.3, rows: ['  ...  ', ' ..t.. ', ' ###.# ', ' ~...~ ', '  ...  '] },
+  sweeper: { d: 0.3, rows: ['  ...  ', ' .t... ', ' .+.## ', ' ..... ', '  ...  '] },
+  hill: { d: 0.3, rows: ['  ...  ', ' ^^#^^ ', ' vv#vv ', ' vvvvv ', ' ..t.. ', '  ...  '] },
+  sandtrap: { d: 0.3, rows: ['  ...  ', ' ..::: ', ' .:#:: ', ' .::t: ', ' ....: ', '  ...  '] },
+  sbend: { d: 0.35, rows: ['  ...  ', '.....  ', '.t#### ', '.......', ' ####.t', '  .....'] },
+  pipe: { d: 0.35, rows: ['  ...  ', ' ..2.. ', ' ##### ', ' ..... ', ' 1...t ', '  ...  '] },
+  pond: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .~~~. ', ' .~~~t ', ' ..... ', '  ...  '] },
+  split: { d: 0.4, rows: ['  ...  ', ' ..... ', ' :##.~ ', ' :##t~ ', ' :##.~ ', ' ..... ', '  ...  '] },
+  bumpers: { d: 0.4, rows: ['  ...  ', ' .b.b. ', ' ..... ', ' t.b.t ', ' ..... ', '  ...  '] },
+  island: { d: 0.5, rows: ['  ...  ', ' t.... ', ' ~~~.~ ', ' ~~~.~ ', ' J.... ', '  ...  '] },
+  sideslope: { d: 0.55, rows: ['  ...  ', ' ..#.~ ', ' >>>>~ ', ' >>>>~ ', ' >>>>~ ', ' t...  ', '  ...  '] },
+  gap: { d: 0.55, rows: ['  ...  ', ' t.... ', ' ~~~~~ ', ' ~~~~~ ', ' JJ... ', ' ..... ', '  ...  '] },
+  twins: { d: 0.6, rows: ['  ...  ', ' ~.+.~ ', '  .t.  ', ' ~.+.~ ', '  ...  '] },
+  /* the bowling alley */
+  lane: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' ..I.. ', ' ~===~ ', ' ~===~ ', ' ~===~ ', '  ...  '] },
+  pinwall: { d: 0.35, rows: ['  ...  ', ' ..t.. ', ' iiiii ', ' ..... ', '  ...  '] },
+  seventen: { d: 0.45, rows: ['  ...  ', ' it#ti ', ' ..=.. ', ' ~.=.~ ', '  ...  '] },
+  ballreturn: { d: 0.45, rows: ['  ...  ', ' .2..t ', ' ~~~~~ ', ' ..... ', ' ...1. ', '  ...  '] },
+  oilbend: { d: 0.5, rows: ['  ...  ', ' .t#== ', ' ..#=~ ', ' ..=== ', '  ...  '] },
+  doublerack: { d: 0.6, rows: ['  ...  ', ' .I.I. ', ' ~=~=~ ', ' ~=~=~ ', ' ..... ', '  ...  '] },
+  /* the arcade */
+  plinko: { d: 0.4, rows: ['  ...  ', ' o.o.o ', ' .o.o. ', ' o.t.o ', ' ..... ', '  ...  '] },
+  drain: { d: 0.5, rows: ['  ...  ', ' b...b ', ' ..~.. ', ' tb~b. ', ' ..... ', '  ...  '] },
+  flippers: { d: 0.55, rows: ['  ...  ', ' t.b.. ', ' #L.R# ', ' ~...~ ', '  ...  '] },
+  warp: { d: 0.5, rows: ['  ...  ', ' 2...t ', ' ##### ', ' b...b ', ' ..1.. ', ' ..... ', '  ...  '], out: { 2: [1, -1] } },
+  gauntlet: { d: 0.7, rows: ['  ...  ', ' #L.R# ', ' ..... ', ' o.b.o ', ' ..... ', ' #L.R# ', '  ...  '] }
+};
+/* which pieces each place deals from */
+var DECKS = {
+  road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'pond', 'split', 'bumpers', 'island', 'sideslope', 'gap', 'twins'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
+  bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
+  arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
+};
+/* how many middle pieces each of the nine holes gets */
+var PIECES = [1, 1, 2, 2, 2, 2, 3, 3, 4];
+
+if (typeof module !== 'undefined') module.exports = { CHUNKS: CHUNKS, DECKS: DECKS, PIECES: PIECES };

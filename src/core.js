@@ -1,0 +1,371 @@
+'use strict';
+/* ===== core: rng, course generation, ball physics, par bot (no DOM, no three) ===== */
+var T = { VOID: 0, GRASS: 1, SAND: 2, WATER: 3, BLOCK: 4, SLICK: 5 };
+var BALL_R = 0.12, FRICTION = 3.0, VMAX = 10, REST = 0.78, MAX_BALLS = 32, PIN_R = 0.1;
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function passable(t) { return t === T.GRASS || t === T.SAND || t === T.SLICK; }
+
+function baseMods() {
+  return {
+    cupR: 0.24, capture: 4.2, magnetR: 0, magnetK: 0, maxPower: 1, rubber: 0, homing: 0,
+    skipper: false, sandProof: false, tilt: 0, split: 0, twin: 0, printer: 0, pinball: 0,
+    encore: 0, jackpot: 0, laser: 0, boost: 0, hop: 0, brake: 0, coupon: 0
+  };
+}
+function newBall(x, z, vx, vz, m) {
+  return {
+    x: x, z: z, vx: vx, vz: vz, alive: true, sunk: false, stopped: false, air: 0, airT: 0,
+    banks: 0, stuck: 0, cool: 0, splits: m ? m.split : 0, rubber: m ? m.rubber : 0, inWater: false, delay: 0, spin: 0, gp: null
+  };
+}
+function cellAt(w, x, z) {
+  var i = Math.floor(x), j = Math.floor(z);
+  if (i < 0 || j < 0 || i >= w.w || j >= w.h) return T.VOID;
+  return w.cells[j * w.w + i];
+}
+
+/* a bar is either a windmill sweeper that spins, or a pinball flipper that snaps from a0 to a1 and eases back */
+var BS = { a: 0, w: 0 };
+function barState(b, t) {
+  if (b.kind === 'flip') {
+    var P = b.period, u = ((t + b.off) % P + P) % P, d = b.a1 - b.a0;
+    if (u < 0.1) { BS.a = b.a0 + d * (u / 0.1); BS.w = d / 0.1; }
+    else if (u < 0.35) { BS.a = b.a1; BS.w = 0; }
+    else if (u < 0.95) { BS.a = b.a1 - d * ((u - 0.35) / 0.6); BS.w = -d / 0.6; }
+    else { BS.a = b.a0; BS.w = 0; }
+  } else { BS.a = b.phase + b.speed * t; BS.w = b.speed; }
+  return BS;
+}
+
+/* ---------- generation: stack hand-drawn set pieces (see holes.js) ----------
+   cfg: { theme, hole (0-8), d (0..1), big, tight, plain, deck (the run's seed, so pieces are dealt across the nine holes without repeats) } */
+var HL = (typeof module !== 'undefined' && typeof require === 'function') ? require('./holes.js') : { CHUNKS: CHUNKS, DECKS: DECKS, PIECES: PIECES };
+var PUSH = 6, PXV = [0, 0, 0, -1, 1], PZV = [0, -1, 1, 0, 0], CW = 7;
+
+/* the order a run meets a place's middle pieces: easy first, with a little shuffle */
+function dealOrder(theme, deckSeed) {
+  var rng = mulberry32((deckSeed ^ 0x51ed) | 0), mids = HL.DECKS[theme].mids.map(function (n) { return { n: n, k: HL.CHUNKS[n].d + rng() * 0.3 }; });
+  mids.sort(function (x, y) { return x.k - y.k; });
+  return mids.map(function (m) { return m.n; });
+}
+function pickPieces(cfg, seed, attempt) {
+  if (cfg.pieces) return cfg.pieces.slice();
+  if (cfg.plain) return ['tee', 'open', 'cupOpen'];
+  var theme = cfg.theme || 'road', rng = mulberry32((seed ^ 0x2c1b) | 0), order = dealOrder(theme, cfg.deck === undefined ? seed : cfg.deck);
+  var n = HL.PIECES[cfg.hole] || 2, start = attempt * 3, i, out = [cfg.hole > 1 && rng() < 0.5 ? 'teeSide' : 'tee'], d = clamp(cfg.d, 0, 1), cup = 'cupOpen', best = 1e9;
+  for (i = 0; i < cfg.hole; i++) start += HL.PIECES[i];
+  for (i = 0; i < n; i++) out.push(order[(start + i) % order.length]);
+  HL.DECKS[theme].cups.forEach(function (c) { var sc = Math.abs(HL.CHUNKS[c].d - d * 0.8) + rng() * 0.25; if (sc < best) { best = sc; cup = c; } });
+  out.push(cup); return out;
+}
+function genCourse(cfg, seed) {
+  for (var a = 0; a < 14; a++) { var w = tryGen(cfg, (seed + a * 7919) | 0, a); if (w) return w; }
+  return tryGen({ theme: cfg.theme, hole: 0, d: 0, plain: true }, 12345, 0);
+}
+/* build a world from a bottom-to-top list of piece names. Returns null if the cup cannot be reached or the par bot needs more than 7 */
+function tryGen(cfg, seed, attempt) {
+  var rng = mulberry32(seed), d = clamp(cfg.d, 0, 1), theme = cfg.theme || 'road', stack = pickPieces(cfg, seed, attempt || 0), i, r, c;
+  var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
+  var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H);
+  var world = { w: W, h: H, cells: cells, push: push, jump: jump, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
+  var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 };
+  for (var q = 0; q < stack.length; q++) {
+    var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
+    zTop -= rows.length;
+    for (r = 0; r < rows.length; r++) for (c = 0; c < CW; c++) {
+      var k = rows[r][mir ? CW - 1 - c : c]; if (mir && SW[k]) k = SW[k];
+      if (k === ' ' || k === undefined) continue;
+      var gi = 1 + c, gj = zTop + r, id = gj * W + gi, cx = gi + 0.5, cz = gj + 0.5;
+      cells[id] = k === '#' ? T.BLOCK : k === '~' ? T.WATER : k === ':' ? T.SAND : k === '=' ? T.SLICK : T.GRASS;
+      if (PU[k]) push[id] = PU[k];
+      else if (k === 'J') jump[id] = 1;
+      else if (k === 'b') world.bumpers.push({ x: cx, z: cz, r: 0.3 });
+      else if (k === 'o') world.bumpers.push({ x: cx, z: cz, r: 0.14 });
+      else if (k === '+') world.bars.push({ kind: 'spin', x: cx, z: cz, lo: -1.2, hi: 1.2, hw: 0.08, phase: rng() * 6.28, speed: (rng() < 0.5 ? -1 : 1) * (1.1 + 0.9 * d) });
+      else if (k === 'L') world.bars.push({ kind: 'flip', x: gi + 0.05, z: cz, lo: 0, hi: 1.15, hw: 0.09, a0: -0.5, a1: 0.45, period: 2.6, off: off });
+      else if (k === 'R') world.bars.push({ kind: 'flip', x: gi + 0.95, z: cz, lo: 0, hi: 1.15, hw: 0.09, a0: Math.PI + 0.5, a1: Math.PI - 0.45, period: 2.6, off: off });
+      else if (k === 'i') { if (rack < 0) rack = world.racks++; world.pins.push({ x: cx, z: cz, up: true, rack: rack }); }
+      else if (k === 'I') { var rk = world.racks++; for (var row = 0; row < 3; row++) for (var e = 0; e <= row; e++) world.pins.push({ x: cx + (e - row / 2) * 0.32, z: cz + 0.3 - 0.3 * row, up: true, rack: rk }); }
+      else if (k === 't') world.tickets.push({ x: cx, z: cz, got: false });
+      else if (k === 'T') world.tee = { x: cx, z: cz };
+      else if (k === 'O') world.cup = { x: cx, z: cz };
+      else if (k >= '1' && k <= '4') mouths[k] = { x: cx, z: cz };
+    }
+    [['1', '2'], ['3', '4']].forEach(function (pr) {
+      var a = mouths[pr[0]], b = mouths[pr[1]]; if (!a || !b) return;
+      var o = (ch.out && ch.out[pr[1]]) || [0, -1], ox = o[0] * (mir ? -1 : 1), oz = o[1], ol = Math.hypot(ox, oz) || 1;
+      world.pipes.push({ x: a.x, z: a.z, ox: b.x, oz: b.z, dx: ox / ol, dz: oz / ol });
+    });
+  }
+  if (!world.tee || !world.cup) return null;
+  world.dist = bfs(world);
+  if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8) return null;
+  // a few loose tickets on top of the ones the pieces place on their risky lines
+  var nT = 3 + (world.big ? 2 : 0), tries = 0;
+  while (world.tickets.length < nT && tries++ < 200) {
+    var ti = Math.floor(rng() * W), tj = Math.floor(rng() * H), tid = tj * W + ti;
+    if (cells[tid] !== T.GRASS || push[tid] || jump[tid] || world.dist[tid] > 1e8) continue;
+    var tx = ti + 0.3 + rng() * 0.4, tz = tj + 0.3 + rng() * 0.4, ok = Math.hypot(tx - world.tee.x, tz - world.tee.z) > 0.9 && Math.hypot(tx - world.cup.x, tz - world.cup.z) > 0.7;
+    world.tickets.forEach(function (t) { if (Math.hypot(t.x - tx, t.z - tz) < 1.1) ok = false; });
+    world.bumpers.forEach(function (b) { if (Math.hypot(b.x - tx, b.z - tz) < b.r + 0.3) ok = false; });
+    world.pins.forEach(function (p) { if (Math.hypot(p.x - tx, p.z - tz) < 0.35) ok = false; });
+    world.pipes.forEach(function (p) { if (Math.hypot(p.x - tx, p.z - tz) < 0.6 || Math.hypot(p.ox - tx, p.oz - tz) < 0.6) ok = false; });
+    if (ok) world.tickets.push({ x: tx, z: tz, got: false });
+  }
+  var bot = botPlay(world);
+  if (bot > 7) return null;
+  world.bot = bot;
+  world.par = clamp(bot + (cfg.tight ? 0 : 1), 2, 7);
+  return world;
+}
+
+function bfs(w) {
+  var W = w.w, H = w.h, dist = new Float32Array(W * H).fill(1e9), q = [], ci = Math.floor(w.cup.x), cj = Math.floor(w.cup.z), rev = {}, n, i, j;
+  function link(to, from) { (rev[to] = rev[to] || []).push(from); }   // standing on `from` can put the ball on `to`
+  (w.pipes || []).forEach(function (p) { link(Math.floor(p.oz) * W + Math.floor(p.ox), Math.floor(p.z) * W + Math.floor(p.x)); });
+  if (w.jump) for (j = 3; j < H; j++) for (i = 0; i < W; i++) if (w.jump[j * W + i]) { link((j - 2) * W + i, j * W + i); link((j - 3) * W + i, j * W + i); }
+  dist[cj * W + ci] = 0; q.push(cj * W + ci);
+  for (var h = 0; h < q.length; h++) {
+    var k = q[h], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]]; i = k % W; j = (k - i) / W;
+    for (n = 0; n < 4; n++) {
+      var a = i + nb[n][0], b = j + nb[n][1];
+      if (a < 0 || b < 0 || a >= W || b >= H) continue;
+      if (passable(w.cells[b * W + a]) && dist[b * W + a] > 1e8) { dist[b * W + a] = dist[k] + 1; q.push(b * W + a); }
+    }
+    if (rev[k] && passable(w.cells[k])) for (n = 0; n < rev[k].length; n++) if (dist[rev[k][n]] > 1e8 && passable(w.cells[rev[k][n]])) { dist[rev[k][n]] = dist[k] + 1; q.push(rev[k][n]); }
+  }
+  return dist;
+}
+
+/* geodesic-ish distance from a point to the cup */
+function fieldAt(w, x, z) {
+  var i = Math.floor(x), j = Math.floor(z), ci = Math.floor(w.cup.x), cj = Math.floor(w.cup.z), best = 1e9;
+  for (var b = j - 1; b <= j + 1; b++) for (var a = i - 1; a <= i + 1; a++) {
+    if (a < 0 || b < 0 || a >= w.w || b >= w.h) continue;
+    if (Math.abs(a - i) + Math.abs(b - j) > 1) continue;
+    var dd = w.dist[b * w.w + a]; if (dd > 1e8) continue;
+    var v = (a === ci && b === cj) ? Math.hypot(x - w.cup.x, z - w.cup.z) : dd + Math.hypot(x - (a + 0.5), z - (b + 0.5));
+    if (v < best) best = v;
+  }
+  return best;
+}
+
+/* ---------- physics ---------- */
+function bounce(ctx, b, nx, nz, svx, svz, kind) {
+  var m = ctx.mods, rvx = b.vx - svx, rvz = b.vz - svz, vn = rvx * nx + rvz * nz;
+  if (vn >= 0) return;
+  var hard = -vn > 0.6, e = kind === 'bumper' ? 1 : kind === 'pinb' ? 0.5 : REST;
+  if (kind === 'wall' && hard && b.rubber > 0) { e = 1.15; b.rubber--; }
+  rvx -= (1 + e) * vn * nx; rvz -= (1 + e) * vn * nz;
+  b.vx = rvx + svx; b.vz = rvz + svz;
+  var s = Math.hypot(b.vx, b.vz);
+  if (kind === 'bumper') {
+    var k = Math.min(VMAX * 1.3, Math.max(s * 1.05, 4.5 + m.pinball * 1.5));
+    if (s > 1e-6) { b.vx *= k / s; b.vz *= k / s; s = k; }
+  }
+  if (!hard) return;
+  if (ctx.ghost) { if (kind === 'wall') b.banks++; return; }
+  ctx.events.push({ type: kind === 'wall' ? 'bank' : kind, x: b.x, z: b.z, s: -vn });
+  if (kind !== 'wall') return;
+  b.banks++;
+  var cup = ctx.world.cup, tx = cup.x - b.x, tz = cup.z - b.z, tl = Math.hypot(tx, tz) || 1;
+  function steer(dx, dz) {
+    var l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    var dn = dx * nx + dz * nz;
+    if (dn < 0.12) { dx += nx * (0.12 - dn); dz += nz * (0.12 - dn); l = Math.hypot(dx, dz); dx /= l; dz /= l; }
+    return [dx, dz];
+  }
+  if (m.homing > 0 && s > 0.1) {
+    var f = Math.min(0.75, 0.25 * m.homing);
+    var hd = steer(b.vx / s * (1 - f) + tx / tl * f, b.vz / s * (1 - f) + tz / tl * f);
+    b.vx = hd[0] * s; b.vz = hd[1] * s;
+  }
+  if (b.splits > 0 && ctx.count() < MAX_BALLS && s > 0.5) {
+    b.splits--;
+    var ca = Math.cos(0.24), sa = Math.sin(0.24), ux = b.vx / s, uz = b.vz / s;
+    var d1 = steer(ux * ca - uz * sa, ux * sa + uz * ca), d2 = steer(ux * ca + uz * sa, -ux * sa + uz * ca);
+    var nb = newBall(b.x, b.z, d2[0] * s, d2[1] * s, null);
+    nb.splits = b.splits; nb.rubber = b.rubber; nb.banks = b.banks;
+    b.vx = d1[0] * s; b.vz = d1[1] * s;
+    ctx.newBalls.push(nb);
+    ctx.events.push({ type: 'split', x: b.x, z: b.z });
+  }
+}
+
+function stepBall(ctx, b, dt) {
+  if (!b.alive || b.sunk || b.stopped) return;
+  var w = ctx.world, m = ctx.mods, cup = w.cup, R = BALL_R;
+  var air = b.air > 0, sp = Math.hypot(b.vx, b.vz), ct = cellAt(w, b.x, b.z);
+  var dx = cup.x - b.x, dz = cup.z - b.z, dc = Math.hypot(dx, dz) || 1e-6, pulled = false, pu = 0, i, j;
+  if (!air) {
+    var fr = FRICTION * ((ct === T.SAND && !m.sandProof) ? 4.5 : ct === T.SLICK ? 0.35 : 1) * (ct === T.WATER ? 1.5 : 1);
+    if (sp > 0) { var ns = Math.max(0, sp - fr * dt); b.vx *= ns / sp; b.vz *= ns / sp; sp = ns; }
+    if (m.tilt > 0 && sp > 0.05) { b.vx += dx / dc * m.tilt * dt; b.vz += dz / dc * m.tilt * dt; }
+    if (m.magnetR > 0 && dc < m.magnetR) {
+      var k = m.magnetK * (1 - dc / m.magnetR);
+      if (sp > 0.05 || k > fr) { b.vx += dx / dc * k * dt; b.vz += dz / dc * k * dt; pulled = k > fr; }
+    }
+    pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
+    if (pu) { b.vx += PXV[pu] * PUSH * dt; b.vz += PZV[pu] * PUSH * dt; }
+  } else {
+    b.air -= dt;
+    if (b.air <= 0) { if (ct === T.BLOCK) b.air = 0.04; else { b.air = 0; if (!ctx.ghost) ctx.events.push({ type: 'land', x: b.x, z: b.z }); } }
+    air = b.air > 0;
+  }
+  b.x += b.vx * dt; b.z += b.vz * dt;
+
+  if (!air) {
+    dx = cup.x - b.x; dz = cup.z - b.z; dc = Math.hypot(dx, dz) || 1e-6;
+    if (dc < m.cupR) {
+      sp = Math.hypot(b.vx, b.vz);
+      if (sp < m.capture) { b.sunk = true; b.vx = b.vz = 0; if (!ctx.ghost) ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks }); return; }
+      b.vx += dx / dc * 14 * dt; b.vz += dz / dc * 14 * dt; b.vx *= 1 - 2.5 * dt; b.vz *= 1 - 2.5 * dt;
+    }
+  }
+  // grid: face contacts first, then corners (avoids seam snags)
+  var i0 = Math.floor(b.x), j0 = Math.floor(b.z);
+  for (var pass = 0; pass < 2; pass++) {
+    for (j = j0 - 1; j <= j0 + 1; j++) for (i = i0 - 1; i <= i0 + 1; i++) {
+      var c = (i < 0 || j < 0 || i >= w.w || j >= w.h) ? T.VOID : w.cells[j * w.w + i];
+      if (!(c === T.VOID || (c === T.BLOCK && !air))) continue;
+      var inX = b.x >= i && b.x <= i + 1, inZ = b.z >= j && b.z <= j + 1;
+      if (pass === 0 ? !(inX || inZ) : (inX || inZ)) continue;
+      var px = clamp(b.x, i, i + 1), pz = clamp(b.z, j, j + 1), ex = b.x - px, ez = b.z - pz, d2 = ex * ex + ez * ez;
+      if (d2 >= R * R) continue;
+      var nx, nz, pen;
+      if (d2 > 1e-12) { var dd = Math.sqrt(d2); nx = ex / dd; nz = ez / dd; pen = R - dd; }
+      else {
+        var l = b.x - i, r = i + 1 - b.x, u = b.z - j, dn = j + 1 - b.z, mn = Math.min(l, r, u, dn);
+        if (mn === l) { nx = -1; nz = 0; pen = l + R; } else if (mn === r) { nx = 1; nz = 0; pen = r + R; }
+        else if (mn === u) { nx = 0; nz = -1; pen = u + R; } else { nx = 0; nz = 1; pen = dn + R; }
+      }
+      b.x += nx * pen; b.z += nz * pen;
+      bounce(ctx, b, nx, nz, 0, 0, 'wall');
+    }
+  }
+  if (!air) {
+    var s2 = Math.hypot(b.vx, b.vz);
+    if (b.cool > 0) b.cool -= dt;
+    else if (w.pipes) for (i = 0; i < w.pipes.length; i++) {
+      var pp = w.pipes[i]; if (Math.abs(b.x - pp.x) > 0.3 || Math.abs(b.z - pp.z) > 0.3 || Math.hypot(b.x - pp.x, b.z - pp.z) > 0.3) continue;
+      if (!ctx.ghost) ctx.events.push({ type: 'pipe', x: pp.x, z: pp.z, ox: pp.ox, oz: pp.oz });
+      s2 = clamp(s2 * 0.85, 3.2, 6.5); b.x = pp.ox; b.z = pp.oz; b.vx = pp.dx * s2; b.vz = pp.dz * s2; b.cool = 0.4; break;
+    }
+    if (w.jump && s2 > 2.5 && w.jump[Math.floor(b.z) * w.w + Math.floor(b.x)]) { b.air = b.airT = 0.5; if (!ctx.ghost) ctx.events.push({ type: 'jump', x: b.x, z: b.z }); }
+    for (i = 0; i < w.bumpers.length; i++) {
+      var u2 = w.bumpers[i], bx = b.x - u2.x, bz = b.z - u2.z, bd = Math.hypot(bx, bz);
+      if (bd < u2.r + R && bd > 1e-6) {
+        b.x += bx / bd * (u2.r + R - bd); b.z += bz / bd * (u2.r + R - bd);
+        bounce(ctx, b, bx / bd, bz / bd, 0, 0, 'bumper');
+      }
+    }
+    for (i = 0; i < w.bars.length; i++) {
+      var ba = w.bars[i], rx = b.x - ba.x, rz = b.z - ba.z, reach = Math.max(-ba.lo, ba.hi) + R + 0.1;
+      if (rx * rx + rz * rz > reach * reach) continue;
+      var st = barState(ba, ctx.t), ca = Math.cos(st.a), sa = Math.sin(st.a), om = st.w;
+      var lx = rx * ca + rz * sa, lz = -rx * sa + rz * ca;
+      var qx = clamp(lx, ba.lo, ba.hi), qz = clamp(lz, -ba.hw, ba.hw), fx = lx - qx, fz = lz - qz, fd = Math.hypot(fx, fz);
+      if (fd >= R) continue;
+      var nlx, nlz, pn;
+      if (fd > 1e-6) { nlx = fx / fd; nlz = fz / fd; pn = R - fd; } else { nlx = 0; nlz = lz >= 0 ? 1 : -1; pn = R + ba.hw - Math.abs(lz); }
+      var wnx = nlx * ca - nlz * sa, wnz = nlx * sa + nlz * ca;
+      b.x += wnx * pn; b.z += wnz * pn;
+      bounce(ctx, b, wnx, wnz, -om * rz, om * rx, 'bar');
+    }
+    var pins = w.pins;
+    for (i = 0; i < pins.length; i++) {
+      var pin = pins[i]; if (!pin.up) continue;
+      var gx = b.x - pin.x, gz = b.z - pin.z; if (gx > 0.3 || gx < -0.3 || gz > 0.3 || gz < -0.3) continue;
+      var gd = Math.hypot(gx, gz); if (gd >= PIN_R + R || gd < 1e-6) continue;
+      var gnx = gx / gd, gnz = gz / gd, gvn = b.vx * gnx + b.vz * gnz; if (gvn >= 0) continue;
+      var gs = Math.hypot(b.vx, b.vz);
+      if (gs > 2.0) {
+        // fast enough: the pin goes down and the ball carries on a little slower
+        if (ctx.ghost) { if (!b.gp) b.gp = {}; if (b.gp[i]) continue; b.gp[i] = 1; }
+        else { pin.up = false; ctx.events.push({ type: 'pin', i: i, x: pin.x, z: pin.z, dx: b.vx / gs, dz: b.vz / gs, rack: pin.rack }); }
+        b.vx -= 0.4 * gvn * gnx; b.vz -= 0.4 * gvn * gnz; b.vx *= 0.9; b.vz *= 0.9;
+      } else { b.x += gnx * (PIN_R + R - gd); b.z += gnz * (PIN_R + R - gd); bounce(ctx, b, gnx, gnz, 0, 0, 'pinb'); }
+    }
+  }
+  ct = cellAt(w, b.x, b.z);
+  if (!air && ct === T.WATER) {
+    if (m.skipper) { if (!b.inWater) { b.inWater = true; if (!ctx.ghost) ctx.events.push({ type: 'skip', x: b.x, z: b.z }); } }
+    else { b.alive = false; if (!ctx.ghost) ctx.events.push({ type: 'splash', x: b.x, z: b.z }); return; }
+  } else b.inWater = false;
+  if (!ctx.ghost) {
+    for (i = 0; i < w.tickets.length; i++) {
+      var tk = w.tickets[i];
+      if (!tk.got && Math.abs(tk.x - b.x) < 0.36 && Math.abs(tk.z - b.z) < 0.36) { tk.got = true; ctx.events.push({ type: 'ticket', x: tk.x, z: tk.z }); }
+    }
+  }
+  sp = Math.hypot(b.vx, b.vz);
+  var cap = VMAX * 1.6; if (sp > cap) { b.vx *= cap / sp; b.vz *= cap / sp; }
+  if (pu && !air && b.air <= 0) { if (sp < 0.3) { b.stuck += dt; if (b.stuck > 0.35) { b.vx = b.vz = 0; b.stopped = true; } } else b.stuck = 0; }
+  else if (!air && sp < 0.07 && !pulled) {
+    b.vx = b.vz = 0;
+    if (ct === T.WATER) { b.alive = false; if (!ctx.ghost) ctx.events.push({ type: 'splash', x: b.x, z: b.z }); }
+    else b.stopped = true;
+  }
+}
+
+function shotSpeed(power, m) { return VMAX * m.maxPower * Math.pow(clamp(power, 0, 1), 1.3); }
+
+/* simulate one ghost ball; returns end state (and optional path points) */
+function simShot(world, mods, x, z, ang, power, t0, path, maxBanks) {
+  var ctx = { world: world, mods: mods, t: t0, events: [], ghost: true, newBalls: [], count: function () { return 99; } };
+  var v = shotSpeed(power, mods), b = newBall(x, z, Math.cos(ang) * v, Math.sin(ang) * v, null), dt = 1 / 120, n = 0;
+  b.rubber = mods.rubber;
+  while (!b.stopped && !b.sunk && b.alive && n++ < 1600) {
+    stepBall(ctx, b, dt); ctx.t += dt;
+    if (path && n % 3 === 0) path.push(b.x, b.z);
+    if (maxBanks !== undefined && b.banks > maxBanks) break;
+  }
+  return b;
+}
+
+var BOT_MODS = baseMods();
+/* "careful human" bot: picks the shot that still works when aim and power are a little off */
+function botBest(world, x, z, t0, mods) {
+  var cands = [], powers = [0.3, 0.45, 0.6, 0.75, 0.9, 1], a, p, here = fieldAt(world, x, z);
+  function score(b) { return b.sunk ? 0 : (!b.alive ? here + 0.8 : fieldAt(world, b.x, b.z) + 0.25); }
+  for (a = 0; a < 36; a++) for (p = 0; p < powers.length; p++) {
+    var ang = a / 36 * Math.PI * 2, b = simShot(world, mods, x, z, ang, powers[p], t0);
+    cands.push({ ang: ang, power: powers[p], end: b, score: score(b) });
+  }
+  cands.sort(function (u, v) { return u.score - v.score; });
+  var top = cands.slice(0, 10), n = top.length, i;
+  for (i = 0; i < n; i++) for (a = -2; a <= 2; a++) if (a) {
+    var c = top[i], e = simShot(world, mods, x, z, c.ang + a * 0.03, c.power, t0);
+    top.push({ ang: c.ang + a * 0.03, power: c.power, end: e, score: score(e) });
+  }
+  var best = null, bs = 1e9;
+  for (i = 0; i < top.length; i++) {
+    var t = top[i], tot = t.score * 2, k = 2;
+    var offs = [[0.045, 1], [-0.045, 1], [0, 1.08], [0, 0.92]];
+    for (a = 0; a < 4; a++) { tot += score(simShot(world, mods, x, z, t.ang + offs[a][0], clamp(t.power * offs[a][1], 0.05, 1), t0)); k++; }
+    t.robust = tot / k;
+    if (t.robust < bs) { bs = t.robust; best = t; }
+  }
+  return best;
+}
+function botPlay(world) {
+  var x = world.tee.x, z = world.tee.z, t = 0;
+  for (var s = 1; s <= 8; s++) {
+    var r = botBest(world, x, z, t, BOT_MODS);
+    if (r.end.sunk) return s;
+    if (r.end.alive) { x = r.end.x; z = r.end.z; }
+    t += 3;
+  }
+  return 9;
+}
+
+if (typeof module !== 'undefined') module.exports = { T: T, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };

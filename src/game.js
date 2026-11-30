@@ -1,0 +1,403 @@
+'use strict';
+/* ===== game: run state, input, HUD, and the staged flow between holes (result stamp -> film cut -> prize pick) ===== */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var STEP = 1 / 240, SPARE0 = 4, SPARE_MAX = 6, SAVE_KEY = 'parnoir.save';
+  var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, openAll: false };
+  var cv, slugT = 0, toastT = 0;
+  /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
+  var ICON = {
+    magnet: '<path d="M6 4v9a6 6 0 0 0 12 0V4h-4v9a2 2 0 0 1-4 0V4z"/><path class="a" d="M6 7h4M14 7h4"/>',
+    wide: '<ellipse cx="12" cy="13" rx="9" ry="4"/><path class="a" d="M3 6h18M3 6l3-2M3 6l3 2M21 6l-3-2M21 6l-3 2"/>',
+    deep: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v10a7 3 0 0 0 14 0V7"/><path class="a" d="M12 11v7M12 18l-2-2M12 18l2-2"/>',
+    wedge: '<path d="M3 19h18L3 8z"/><circle class="af" cx="15" cy="9" r="2.5"/>',
+    laser: '<path stroke-dasharray="2 2.5" d="M3 19L12 6l9 10"/><path class="a" d="M2 5h20"/>',
+    swing: '<path d="M17 3L8 16"/><path class="f" d="M8 16l-5 4h8z"/><path class="a" d="M14 19h7M16 16h5"/>',
+    brake: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path class="a" d="M8 12h8"/>',
+    mull: '<circle cx="12" cy="12" r="9"/><path class="a" d="M12 7v10M7 12h10"/>',
+    skipper: '<circle class="f" cx="12" cy="7" r="3"/><path d="M2 16q2.5-3 5 0t5 0t5 0t5 0"/><path class="a" d="M5 20q2-2 4 0M14 20q2-2 4 0"/>',
+    jackpot: '<path class="a" d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7L12 17.4 5.8 21.1l1.6-7L2 9.3l7.1-.7z"/>',
+    homing: '<path d="M4 20V5h16"/><path class="a" d="M6 18C8 10 12 9 16 9M16 9l-3-2M16 9l-3 2"/><circle class="f" cx="19" cy="9" r="2"/>',
+    printer: '<path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path class="a" d="M9 7v12"/>',
+    rubber: '<path d="M3 3v18M21 3v18"/><path class="a" d="M3 12l3-4 3 8 3-8 3 8 3-8 3 4"/>',
+    pinball: '<circle cx="12" cy="12" r="9"/><circle class="af" cx="12" cy="12" r="4"/>',
+    coupon: '<path d="M5 19L19 5"/><circle class="a" cx="7" cy="7" r="3"/><circle class="a" cx="17" cy="17" r="3"/>',
+    boost: '<path d="M3 5l7 7-7 7"/><path class="a" d="M11 5l7 7-7 7"/>',
+    hop: '<path stroke-dasharray="2 2.5" d="M3 19Q12 -4 21 19"/><circle class="af" cx="12" cy="8" r="3"/>',
+    encore: '<circle cx="9" cy="12" r="6"/><circle class="a" cx="15" cy="12" r="6"/>',
+    twin: '<circle class="f" cx="7" cy="12" r="4.5"/><circle class="af" cx="17" cy="12" r="4.5"/>',
+    split: '<path d="M12 21v-9"/><path class="a" d="M12 12L5 4M12 12l7-8"/><circle class="f" cx="12" cy="21" r="1.6"/>',
+    tilt: '<path d="M2 17L22 10"/><circle class="af" cx="9" cy="10.5" r="3"/><path d="M19 15v5M5 19v2"/>'
+  };
+  function icon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[id] || '') + '</svg>'; }
+  function later(fn, ms) { var t = setTimeout(fn, ms / (G.speed || 1)); G.timers.push(t); return t; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  /* ---------- save: unlocks and records live on this device ---------- */
+  function loadSave() {
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+  }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
+  function checkUnlocks() {
+    var out = [];
+    UPGRADES.forEach(function (u) { if (u.how && !S.unlocked[u.id] && u.need(S)) { S.unlocked[u.id] = true; out.push(u.name); } });
+    if (out.length && G.run) G.run.news = G.run.news.concat(out);
+    return out;
+  }
+  function courseOpen(c) { return !c.need || S.openAll || (S.reached[c.need] || 0) >= 5; }
+
+  function power() { return G.run ? Math.min(1, upgradeCount(G.run.owned) / WAKE_AT) : 0; }
+  function show(id) { ['ov-title', 'ov-courses', 'ov-shop', 'ov-end'].forEach(function (k) { $(k).hidden = k !== id; }); $('hud').hidden = !!id; $('stamp').hidden = true; }
+  function slug(s) { $('slug').textContent = s; $('slug').className = 'on'; slugT = 3.2; }
+  function toast(s, long) { $('toast').textContent = s; $('toast').className = 'on'; toastT = long ? 7 : 4.6; }
+  function restBall(p) { var b = newBall(p.x, p.z, 0, 0, null); b.stopped = true; return b; }
+  function scoreName(strokes, diff, picked) {
+    if (picked) return 'PICKED UP';
+    if (strokes === 1) return 'HOLE IN ONE';
+    return diff <= -3 ? 'ALBATROSS' : diff === -2 ? 'EAGLE' : diff === -1 ? 'BIRDIE' : diff === 0 ? 'PAR' : diff === 1 ? 'BOGEY' : diff === 2 ? 'DOUBLE BOGEY' : 'TRIPLE BOGEY';
+  }
+  function resultLine(strokes, diff, picked) {
+    if (picked) return 'I picked up and walked. Nobody saw. Everybody knew.';
+    if (strokes === 1) return 'One swing. For once, the city paid up.';
+    return diff < 0 ? 'Under par. I didn\'t trust it.' : diff === 0 ? 'Par. In this town, that counts as a win.' : diff === 1 ? 'A bogey. They always collect.' : 'It got ugly out there.';
+  }
+  /* a black card between scenes. It also hides the moment the next hole is built */
+  function cut(text, fn) {
+    $('cut-text').textContent = text; $('cut').className = 'on'; SND.play('click');
+    later(function () { fn(); later(function () { $('cut').className = ''; }, 420); }, 260);
+  }
+
+  /* ---------- run and hole lifecycle ---------- */
+  function newRun(courseId, saved) {
+    G.run = saved || { course: courseId, seed: (Math.random() * 2147483647) | 0, hole: 0, spare: SPARE0, tickets: 0, owned: {}, strokes: 0, aces: 0, earned: 0, lost: 0, news: [] };
+    if (!G.run.news) G.run.news = [];
+    G.sun = 0; GFX.setSunrise(0);
+    startHole();
+  }
+  function startHole() {
+    var r = G.run, c = COURSE_BY_ID[r.course] || COURSES[0]; r.mods = computeMods(r.owned);
+    var cfg = holeCfg(c, r.hole, r.seed); if (G.pieces) { cfg.pieces = G.pieces; cfg.plain = false; }   // G.pieces: QA hook to build one exact stack of set pieces
+    var w = genCourse(cfg, holeSeed(r.seed, r.hole)), p = power(), i;
+    var h = G.h = { world: w, par: w.par, strokes: 0, balls: [], pending: [], phase: 'aim', pos: { x: w.tee.x, z: w.tee.z }, origin: { x: w.tee.x, z: w.tee.z }, t: 0, printer: 0, pin: 0, brakes: r.mods.brake, boosts: 0, hops: 0, sunk: 0, strokeT: 0, sinkT: 0, gain: 0, banks: 0, pinTick: 0, rackTotal: [], rackSwing: [], strikes: 0, sinkBanks: 0 };
+    for (i = 0; i < w.pins.length; i++) h.rackTotal[w.pins[i].rack] = (h.rackTotal[w.pins[i].rack] || 0) + 1;
+    h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
+    h.balls = [restBall(h.pos)];
+    GFX.buildHole(w, p, r.mods); GFX.setMode('play'); GFX.introShot(w); SND.setPower(p); SND.setRain(c.indoor ? 0.12 : 1);
+    $('b-map').textContent = 'MAP';
+    G.screen = 'play'; show(null); hud(); track();
+    slug(c.slug + '  ·  HOLE ' + (r.hole + 1) + '  ·  PAR ' + w.par);
+    if (r.spot) { toast(r.spot, true); r.spot = null; r.wake = null; }
+    else if (r.wake) { toast(r.wake); r.wake = null; }
+    else if (r.hole === 0) toast(c.open);
+    else if (r.hole === 6) toast('The last three. The house tightens par.');
+    else if (r.hole === HOLES - 1) toast('The big one. Everything this place has, in one hole.');
+    else toast(c.lines[(r.seed + r.hole * 7) % c.lines.length]);
+    $('hint').hidden = !(r.hole === 0 && !S.reached.road);
+  }
+  function track() {
+    var r = G.run, html = '';
+    for (var i = 0; i < HOLES; i++) html += '<li class="' + (i < r.hole ? 'done' : i === r.hole ? 'cur' : '') + (i % 2 === 1 && i < HOLES - 1 ? ' stop' : '') + '"></li>';
+    $('track').innerHTML = html;
+  }
+
+  function shoot(ang, pw) {
+    var h = G.h, m = G.run.mods, v = shotSpeed(pw, m);
+    h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
+    h.strokeT = 0; h.sinkT = 0; h.printer = 0; h.pin = 0; h.boosts = m.boost; h.hops = m.hop; h.banks = 0; h.rackSwing = [];
+    h.balls = [newBall(h.pos.x, h.pos.z, Math.cos(ang) * v, Math.sin(ang) * v, m)];
+    for (var k = 1; k <= m.twin; k++) {
+      var a = ang + (k % 2 ? 1 : -1) * 0.03 * Math.ceil(k / 2), b = newBall(h.pos.x, h.pos.z, Math.cos(a) * v, Math.sin(a) * v, m);
+      b.delay = 0.16 * k; h.pending.push(b);
+    }
+    SND.play('putt', pw); $('hint').hidden = true; hud();
+  }
+  function stepOnce() {
+    var h = G.h, i; h.t += STEP;
+    if (!h.ctx) return;
+    h.ctx.t = h.t;
+    if (h.phase !== 'rolling') return;
+    h.strokeT += STEP;
+    for (i = h.pending.length - 1; i >= 0; i--) { h.pending[i].delay -= STEP; if (h.pending[i].delay <= 0) { h.balls.push(h.pending[i]); h.pending.splice(i, 1); } }
+    for (i = 0; i < h.balls.length; i++) stepBall(h.ctx, h.balls[i], STEP);
+    if (h.ctx.newBalls.length) { for (i = 0; i < h.ctx.newBalls.length; i++) if (h.balls.length < MAX_BALLS) h.balls.push(h.ctx.newBalls[i]); h.ctx.newBalls.length = 0; }
+  }
+  function earn(n) { G.run.tickets += n; G.run.earned += n; G.h.gain += n; hudTix(true); }
+  function events() {
+    var h = G.h, m = G.run.mods, ev = h.ctx.events, C = GFX.COL;
+    for (var i = 0; i < ev.length; i++) {
+      var e = ev[i];
+      if (e.type === 'bank') { SND.play('bank', e.s); GFX.burst(e.x, 0.1, e.z, C.bone, 2, 1.2, 1); if (++h.banks >= 6) S.flags.walls6 = true; if (m.printer && h.printer < 3 * m.printer) { h.printer++; earn(1); GFX.burst(e.x, 0.2, e.z, C.amber, 3, 1, 2.5); } }
+      else if (e.type === 'bumper') { SND.play('bumper'); S.stats.bump++; GFX.burst(e.x, 0.2, e.z, C.amber, 6, 2, 2); if (m.pinball && h.pin < 4 * m.pinball) { h.pin++; earn(1); } }
+      else if (e.type === 'bar') SND.play('bar');
+      else if (e.type === 'pin') {
+        GFX.knockPin(e.i, e.dx, e.dz); SND.play('pin'); S.stats.pins++; GFX.burst(e.x, 0.3, e.z, C.bone, 4, 1.6, 2.5);
+        if (++h.pinTick % 3 === 0) earn(1);
+        h.rackSwing[e.rack] = (h.rackSwing[e.rack] || 0) + 1;
+        if (h.rackSwing[e.rack] === h.rackTotal[e.rack]) { h.strikes++; S.flags.strike = true; earn(2); SND.play('strike'); GFX.burst(e.x, 0.4, e.z, C.red, 26, 3, 5); toast('STRIKE. The pins paid out.'); }
+      }
+      else if (e.type === 'splash') { SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
+      else if (e.type === 'skip') { SND.play('skip'); GFX.burst(e.x, 0.05, e.z, C.splash, 5, 1.2, 2); }
+      else if (e.type === 'ticket') { SND.play('ticket'); GFX.burst(e.x, 0.25, e.z, C.amber, 9, 1.6, 3); earn(1); }
+      else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
+      else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
+      else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
+      else if (e.type === 'land') GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1);
+      else if (e.type === 'sink') {
+        h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
+        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; } else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
+      }
+    }
+    ev.length = 0;
+  }
+  function checkEnd(dt) {
+    var h = G.h; if (h.phase !== 'rolling') return;
+    if (h.sinkT > 0) h.sinkT += dt;
+    var moving = h.pending.length > 0;
+    for (var i = 0; i < h.balls.length; i++) { var b = h.balls[i]; if (b.alive && !b.sunk && !b.stopped) moving = true; }
+    if (!moving || h.strokeT > 14 || h.sinkT > 2.2) endStroke();
+  }
+  function endStroke() {
+    var h = G.h;
+    if (h.sunk > 0) return holeDone(false);
+    var best = null, bf = 1e9;
+    h.balls.forEach(function (b) {
+      if (!b.alive || b.sunk || !passable(cellAt(h.world, b.x, b.z))) return;
+      var f = fieldAt(h.world, b.x, b.z); if (f < bf) { bf = f; best = b; }
+    });
+    if (best) h.pos = { x: best.x, z: best.z };
+    else { h.pos = { x: h.origin.x, z: h.origin.z }; toast(h.world.theme === 'road' ? 'In the drink. Back to where I stood.' : 'Gone. Back to where I stood.'); }
+    h.pending = []; h.balls = [restBall(h.pos)];
+    if (h.strokes >= h.par + 4) return holeDone(true);
+    h.phase = 'aim'; hud();
+  }
+
+  /* ---------- beat 1: the result, stamped over the scene ---------- */
+  function holeDone(picked) {
+    var h = G.h, r = G.run, m = r.mods, s = picked ? h.par + 4 : h.strokes, diff = s - h.par, lines = [], gain = 0, spareD = 0;
+    h.phase = 'done'; h.balls = [];
+    if (!picked) {
+      gain += 2; lines.push(['SUNK IT', '+2']);
+      if (diff < 0) { gain += -diff * 2; spareD += 1; S.stats.under++; lines.push(['UNDER PAR', '+' + (-diff * 2)]); }
+      if (h.strokes === 1) { gain += 3; r.aces++; S.flags.ace = true; lines.push(['HOLE-IN-ONE', '+3']); if (m.jackpot) { gain += 6 * m.jackpot; spareD += m.jackpot; lines.push(['JACKPOT', '+' + 6 * m.jackpot]); } SND.play('ace'); }
+      if (h.world.big) { gain += 4; lines.push(['THE BIG ONE', '+4']); }
+    }
+    if (h.gain) lines.push(['ON THE GREEN', '+' + h.gain]);
+    if (diff > 0) { spareD -= diff; r.lost += diff; }
+    r.tickets += gain; r.earned += gain;
+    var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
+    var dead = r.spare < 0, last = r.hole === HOLES - 1;
+    if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
+    var fresh = checkUnlocks(); save();
+    $('st-name').textContent = scoreName(s, diff, picked);
+    $('st-sub').textContent = (diff === 0 ? 'EVEN' : (diff > 0 ? '+' + diff : '' + diff)) + '  ·  ' + s + (s === 1 ? ' STROKE' : ' STROKES') + ' ON A PAR ' + h.par;
+    var html = lines.map(function (l, i) { return '<li style="animation-delay:' + (0.3 + i * 0.12) + 's"><span>' + l[0] + '</span><b>' + l[1] + '</b></li>'; }).join('');
+    if (r.spare !== before) html += '<li class="' + (r.spare < before ? 'bad' : '') + '" style="animation-delay:' + (0.3 + lines.length * 0.12) + 's"><span>SPARE STROKES</span><b>' + (r.spare > before ? '+' : '') + (r.spare - before) + '</b></li>';
+    fresh.forEach(function (n) { html += '<li class="new" style="animation-delay:.9s"><span>NEW AT THE COUNTER</span><b>' + esc(n.toUpperCase()) + '</b></li>'; });
+    $('st-lines').innerHTML = html; $('st-line').textContent = resultLine(s, diff, picked);
+    G.screen = 'stamp'; hud(); $('hud').hidden = true; $('stamp').hidden = false;
+    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : (r.hole % 2 === 1 ? openShop : nextHole);
+    G.stampT = later(afterStamp, 2600 + lines.length * 250 + fresh.length * 900);
+  }
+  function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
+  /* ---------- beat 2: cut to the next hole ---------- */
+  function nextHole() {
+    var r = G.run, c = COURSE_BY_ID[r.course];
+    cut(c.slug + '  ·  HOLE ' + (r.hole + 2), function () { r.hole++; startHole(); });
+  }
+
+  /* ---------- beat 3: the prize counter. One prize a visit, or none ---------- */
+  function deal() { var r = G.run; r.offers = rollOffers(r.owned, r.shopRng, 3, S.unlocked); r.sel = -1; }
+  function openShop() {
+    var r = G.run; G.screen = 'shop'; r.shopRng = mulberry32(((r.seed ^ 0x9e3779) + r.hole * 7717) | 0); r.rerolls = 0; r.took = -1;
+    deal(); $('shop-note').textContent = ''; GFX.setMode('title'); renderShop(); show('ov-shop');
+  }
+  function renderShop() {
+    var r = G.run, html = '', i;
+    $('shop-tix').textContent = r.tickets;
+    for (i = 0; i < r.offers.length; i++) {
+      var u = UP_BY_ID[r.offers[i]], n = r.owned[u.id] || 0, took = r.took === i, price = priceOf(u, r.owned, r.mods), can = r.took < 0 && r.tickets >= price;
+      html += '<button class="card' + (took ? ' took' : r.took >= 0 ? ' out' : can ? '' : ' no') + (r.sel === i && r.took < 0 ? ' sel' : '') + '" data-pick="' + i + '"' + (r.took >= 0 ? ' disabled' : '') + ' aria-pressed="' + (r.sel === i) + '">' + icon(u.id) +
+        '<span class="c-name">' + esc(u.name) + '</span><span class="c-rar">' + RAR[u.rar] + '</span><span class="c-desc">' + esc(u.desc(took ? n : n + 1)) + '</span>' +
+        '<span class="c-foot"><span>' + (took ? 'TAKEN' : u.consumable ? 'USED AT ONCE' : n ? 'YOU HAVE ' + n + ' OF ' + u.max : 'NEW') + '</span><span class="c-price">' + (took ? '' : '<i class="tk"></i>' + price) + '</span></span></button>';
+    }
+    $('offers').innerHTML = html;
+    var rc = 3 + 2 * r.rerolls, su = r.sel >= 0 ? UP_BY_ID[r.offers[r.sel]] : null, sp = su ? priceOf(su, r.owned, r.mods) : 0;
+    $('b-reroll').textContent = 'REROLL · ' + rc; $('b-reroll').disabled = r.took >= 0 || r.tickets < rc; $('b-pass').disabled = r.took >= 0;
+    $('b-take').textContent = su ? (r.tickets >= sp ? 'TAKE IT · ' + sp : 'NEED ' + sp) : 'PICK A PRIZE'; $('b-take').disabled = r.took >= 0 || !su || r.tickets < sp;
+  }
+  function pick(i) { var r = G.run; if (G.screen !== 'shop' || r.took >= 0 || !r.offers[i]) return; r.sel = r.sel === i ? -1 : i; SND.play('click'); renderShop(); }
+  function take() {
+    var r = G.run, u = r.sel >= 0 ? UP_BY_ID[r.offers[r.sel]] : null; if (G.screen !== 'shop' || !u || r.took >= 0) return;
+    var price = priceOf(u, r.owned, r.mods); if (r.tickets < price) { SND.play('deny'); return; }
+    var p0 = power(), c = COURSE_BY_ID[r.course]; r.tickets -= price; r.owned[u.id] = (r.owned[u.id] || 0) + 1; r.took = r.sel;
+    if (u.id === 'mull') r.spare = Math.min(SPARE_MAX, r.spare + 2);
+    r.mods = computeMods(r.owned);
+    var p1 = power(), st = Math.floor(p1 * 4 + 0.001) > Math.floor(p0 * 4 + 0.001) ? c.stages[Math.floor(p1 * 4 + 0.001) - 1] : null;
+    GFX.setPower(p1, r.mods); SND.setPower(p1); SND.play('buy');
+    if (st) { r.wake = st; SND.play('wake'); }
+    if (!S.seen[u.id] && !u.consumable) { S.seen[u.id] = 1; r.spot = 'New in the bag: ' + u.name + '. ' + u.desc(1); }
+    $('shop-note').textContent = st || 'It went in the bag.'; renderShop(); later(leaveShop, 1500);
+  }
+  function reroll() {
+    var r = G.run, c = 3 + 2 * r.rerolls; if (G.screen !== 'shop' || r.took >= 0) return; if (r.tickets < c) { SND.play('deny'); return; }
+    r.tickets -= c; r.rerolls++; deal(); SND.play('click'); renderShop();
+  }
+  function leaveShop() { var r = G.run; if (G.screen !== 'shop') return; G.screen = 'between'; if (r.tickets >= 12) S.flags.rich = true; checkUnlocks(); save(); nextHole(); }
+
+  /* ---------- end of a run, title, course select, bag and prize book ---------- */
+  function endRun(won) {
+    var r = G.run, c = COURSE_BY_ID[r.course], nxt = COURSES[COURSES.indexOf(c) + 1]; G.screen = won ? 'win' : 'over';
+    if (won) { GFX.setMode('win'); SND.play('win'); SND.setPower(0.25); SND.setRain(0); }
+    else { GFX.setMode('title'); GFX.setPower(0, r.mods); SND.setPower(0); SND.play('over'); }
+    $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
+    $('end-title').textContent = won ? 'CASE CLOSED' : 'LIGHTS OUT';
+    $('end-sub').textContent = won ? (c.indoor ? 'Nine holes down. Somebody upstairs hit the house lights.' : 'Nine holes down. The rain quit. Somewhere east, the sky started to turn.') : 'Out of spare strokes on hole ' + (r.hole + 1) + ' of ' + HOLES + '. The night didn\'t care.';
+    $('end-stats').innerHTML = '<li><span>Strokes</span><b>' + r.strokes + '</b></li><li><span>Holes-in-one</span><b>' + r.aces + '</b></li><li><span>Tickets won</span><b>' + r.earned + '</b></li><li><span>Prizes taken</span><b>' + upgradeCount(r.owned) + '</b></li>';
+    var news = [];
+    if (r.news.length) news.push('New at the prize counter: ' + r.news.join(', ') + '.');
+    if (nxt && courseOpen(nxt) && (S.reached[c.id] || 0) >= 5 ) { news.push(nxt.name + ' is open.'); }
+    if (won && S.best[c.id] === r.strokes) news.push('Best night here: ' + r.strokes + ' strokes.');
+    $('end-news').textContent = news.join(' '); show('ov-end');
+  }
+  function backdrop() {
+    var w = genCourse(holeCfg(COURSES[0], 6), 20261130);
+    G.run = null; G.h = { world: w, t: 0, balls: [], phase: 'demo' };
+    GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setPower(0); SND.setRain(1);
+  }
+  function title() { G.screen = 'title'; if (!G.h || G.h.phase !== 'demo') backdrop(); show('ov-title'); }
+  function courses() {
+    G.screen = 'courses'; if (!G.h || G.h.phase !== 'demo') backdrop();
+    $('courses').innerHTML = COURSES.map(function (c, i) {
+      var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, cl = S.cleared[c.id] || 0, re = S.reached[c.id] || 0;
+      return '<button class="card place' + (open ? '' : ' lock') + '" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '><span class="c-name">' + esc(c.name) + '</span><span class="c-rar">' + (i + 1) + ' OF ' + COURSES.length + '</span>' +
+        '<span class="c-desc">' + esc(open ? c.blurb : 'Locked. Finish hole 5 at ' + need.name + '.') + '</span><span class="c-foot"><span>' + esc(c.slug) + '</span><span>' + (cl ? 'CLOSED ' + cl + 'x · BEST ' + S.best[c.id] : re ? 'REACHED HOLE ' + re : open ? 'NEW' : '') + '</span></span></button>';
+    }).join('');
+    $('b-openall').hidden = S.openAll; show('ov-courses');
+  }
+  function bag(book) {
+    var r = G.run, list = UPGRADES.filter(function (u) { return book || (r && r.owned[u.id] && !u.consumable); });
+    $('bag-title').textContent = book ? 'THE PRIZE BOOK' : 'YOUR BAG';
+    $('bag-list').innerHTML = list.length ? list.map(function (u) {
+      var open = isOpen(u, S.unlocked), n = r ? r.owned[u.id] || 0 : 0;
+      return '<div class="card flat' + (open ? '' : ' lock') + '">' + icon(u.id) + '<span class="c-name">' + esc(u.name) + '</span><span class="c-rar">' + (book ? RAR[u.rar] : 'x' + n) + '</span><span class="c-desc">' + esc(open ? u.desc(Math.max(1, n)) : 'Locked. ' + u.how) + '</span></div>';
+    }).join('') : '<p class="voice">Nothing in the bag yet. The counter opens after every second hole.</p>';
+    $('ov-bag').hidden = false; $('ov-bag').scrollTop = 0;
+  }
+
+  /* ---------- HUD ---------- */
+  function hudTix(pop) { var el = $('h-tix'); el.textContent = G.run.tickets; if (pop) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+  function hud() {
+    var r = G.run, h = G.h, m = r.mods, pips = ''; if (!r) return;
+    $('h-par').textContent = h.par; $('h-str').textContent = h.strokes;
+    for (var i = 0; i < Math.max(r.spare, 0); i++) pips += '<i></i>';
+    $('h-spare').innerHTML = pips || '0'; $('h-spare').setAttribute('aria-label', Math.max(r.spare, 0) + ' spare strokes'); $('h-spare-w').className = 'stat right' + (r.spare <= 1 ? ' low' : '');
+    hudTix(false);
+    var roll = h.phase === 'rolling';
+    function ab(id, own, left, label) { var b = $(id); b.hidden = !own; b.disabled = !roll || left <= 0; b.textContent = label + ' ' + Math.max(0, left); }
+    ab('b-boost', m.boost, roll ? h.boosts : m.boost, 'BOOST'); ab('b-hop', m.hop, roll ? h.hops : m.hop, 'HOP'); ab('b-brake', m.brake, h.brakes, 'BRAKE');
+  }
+  function moving(fn) { var any = false; G.h.balls.forEach(function (b) { if (b.alive && !b.sunk && !b.stopped && !(b.air > 0) && Math.hypot(b.vx, b.vz) > 0.05) { fn(b); any = true; } }); return any; }
+  function ability(kind) {
+    var h = G.h; if (G.screen !== 'play' || !h || h.phase !== 'rolling') return;
+    if (kind === 'boost' && h.boosts > 0 && moving(function (b) { var s = Math.hypot(b.vx, b.vz), k = Math.min(VMAX * 1.5, Math.max(s * 1.7, 4.5)) / s; b.vx *= k; b.vz *= k; GFX.burst(b.x, 0.1, b.z, GFX.COL.amber, 6, 2, 1.5); })) { h.boosts--; SND.play('boost'); }
+    if (kind === 'hop' && h.hops > 0 && moving(function (b) { b.air = b.airT = 0.5; })) { h.hops--; SND.play('hop'); }
+    if (kind === 'brake' && h.brakes > 0 && moving(function (b) { b.vx = b.vz = 0; GFX.burst(b.x, 0.05, b.z, GFX.COL.bone, 4, 1, 0.5); })) { h.brakes--; SND.play('brake'); }
+    hud();
+  }
+
+  /* ---------- aiming ---------- */
+  function aimPreview() {
+    var d = G.drag, h = G.h, m = G.run.mods, path = [], pts = [], i;
+    if (!d || !d.live) { GFX.setAim(null); $('pwr').className = ''; return; }
+    simShot(h.world, m, h.pos.x, h.pos.z, d.ang, d.pw, h.t, path, m.laser);
+    var lx = h.pos.x, lz = h.pos.z, acc = 0, total = 0, maxLen = m.laser ? 80 : 3.4;
+    for (i = 0; i < path.length; i += 2) {
+      var seg = Math.hypot(path[i] - lx, path[i + 1] - lz); acc += seg; total += seg; lx = path[i]; lz = path[i + 1];
+      if (acc >= 0.2) { acc = 0; pts.push(lx, lz); }
+      if (total > maxLen) break;
+    }
+    GFX.setAim(pts, d.pw);
+    $('pwr').className = 'on'; $('pwr-fill').style.height = Math.round(d.pw * 100) + '%';
+  }
+  function onDown(e) {
+    SND.init();
+    if (G.screen !== 'play' || !G.h || G.h.phase !== 'aim' || G.drag) return;
+    G.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ang: 0, pw: 0, live: false };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not fatal */ }
+  }
+  function onMove(e) {
+    var d = G.drag; if (!d || e.pointerId !== d.id) return;
+    var dx = e.clientX - d.x, dy = e.clientY - d.y, len = Math.hypot(dx, dy), ref = Math.min(cv.clientWidth, cv.clientHeight) * 0.4;
+    d.pw = clamp((len - 8) / ref, 0, 1); d.ang = Math.atan2(-dy, -dx); d.live = len > 10;
+  }
+  function onUp(e) {
+    var d = G.drag; if (!d || e.pointerId !== d.id) return;
+    G.drag = null; GFX.setAim(null); $('pwr').className = '';
+    if (e.type !== 'pointercancel' && d.live && d.pw > 0.04 && G.screen === 'play' && G.h.phase === 'aim') shoot(d.ang, d.pw);
+  }
+  function focus() {
+    var h = G.h, w = h.world;
+    if (G.screen === 'shop' || G.screen === 'over' || G.screen === 'win') return { x: w.cup.x, z: w.cup.z + 5 };
+    if (G.screen === 'stamp' || G.screen === 'between') return w.cup;
+    if (G.screen !== 'play') return w.tee;
+    if (h.phase === 'rolling') {
+      var best = null, bd = 1e9;
+      h.balls.forEach(function (b) { if (b.alive && !b.sunk) { var d = Math.hypot(b.x - w.cup.x, b.z - w.cup.z) + (b.stopped ? 50 : 0); if (d < bd) { bd = d; best = b; } } });
+      return best || w.cup;
+    }
+    if (h.phase === 'done') return w.cup;
+    var dx = w.cup.x - h.pos.x, dz = w.cup.z - h.pos.z, dl = Math.hypot(dx, dz) || 1, k = Math.min(2, dl * 0.25) / dl, f = { x: h.pos.x + dx * k, z: h.pos.z + dz * k };
+    if (G.drag && G.drag.live) { f.x += Math.cos(G.drag.ang) * G.drag.pw * 1.6; f.z += Math.sin(G.drag.ang) * G.drag.pw * 1.6; }
+    return f;
+  }
+
+  /* ---------- loop ---------- */
+  function frame(now) {
+    var dt = Math.min(0.05, ((now - G.last) / 1000) || 0) * (G.speed || 1); G.last = now; G.time += dt;
+    if (G.h) {
+      G.acc += dt; var n = 0;
+      while (G.acc >= STEP && n++ < 24 * (G.speed || 1)) { stepOnce(); G.acc -= STEP; }
+      if (G.acc > STEP) G.acc = 0;
+      if (G.h.ctx && G.screen === 'play') { events(); checkEnd(dt); if (G.drag) aimPreview(); }
+      if (G.screen === 'win') { G.sun = Math.min(1, G.sun + dt / 6); GFX.setSunrise(G.sun); }
+      GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
+    }
+    if (slugT > 0) { slugT -= dt; if (slugT <= 0) $('slug').className = ''; }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').className = ''; }
+    requestAnimationFrame(frame);
+  }
+
+  function boot(data) {
+    cv = $('c');
+    if (typeof THREE === 'undefined') { $('fatal').hidden = false; $('fatal').textContent = 'The 3D library did not load. Check your connection and reload.'; return; }
+    try { GFX.init(cv); } catch (e) { $('fatal').hidden = false; $('fatal').textContent = 'This game needs WebGL, and this browser would not start it. Try another browser.'; return; }
+    loadSave();
+    GFX.setThunder(function () { setTimeout(function () { SND.play('thunder'); }, 600 + Math.random() * 900); });
+    cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
+    window.addEventListener('resize', GFX.resize);
+    document.addEventListener('visibilitychange', function () { SND.pause(document.hidden); });
+    function tap(id, fn) { $(id).addEventListener('click', function () { SND.init(); fn(); }); }
+    tap('b-play', function () { SND.play('click'); courses(); }); tap('b-back', function () { SND.play('click'); title(); });
+    tap('b-book', function () { SND.play('click'); bag(true); }); tap('b-bag', function () { bag(false); }); tap('b-bagx', function () { $('ov-bag').hidden = true; });
+    tap('b-openall', function () { S.openAll = true; save(); courses(); });
+    tap('b-again', function () { SND.play('click'); courses(); }); tap('b-home', function () { SND.play('click'); title(); });
+    tap('b-take', take); tap('b-pass', function () { SND.play('click'); leaveShop(); }); tap('b-reroll', reroll);
+    $('offers').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-pick]') : null; if (b) pick(+b.getAttribute('data-pick')); });
+    $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; cut(c.slug, function () { newRun(c.id, null); }); });
+    $('stamp').addEventListener('click', afterStamp);
+    tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
+    tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').textContent = m ? 'MAP' : 'CLOSE MAP'; });
+    tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').textContent = SND.isMuted() ? 'SOUND OFF' : 'SOUND ON'; });
+    window.addEventListener('keydown', function (e) { if (e.key === ' ') { if (G.screen === 'stamp') afterStamp(); else ability('boost'); e.preventDefault(); } else if (e.key === 'h') ability('hop'); else if (e.key === 'b') ability('brake'); else if (e.key === 'm' && G.screen === 'play') $('b-map').click(); });
+    if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();
+    requestAnimationFrame(function (t) { G.last = t; frame(t); });
+  }
+  window.AH = { G: G, S: S, startHole: startHole, newRun: newRun, endRun: endRun, shoot: shoot, afterStamp: afterStamp, save: save };
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () {
+    var r = G.run; if (!r || G.screen !== 'play') return {};
+    return { run: { course: r.course, seed: r.seed, hole: r.hole, spare: r.spare, tickets: r.tickets, owned: r.owned, strokes: r.strokes, aces: r.aces, earned: r.earned, lost: r.lost, news: r.news } };
+  });
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+})();

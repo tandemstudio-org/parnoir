@@ -1,0 +1,11 @@
+{
+  "name": "parnoir",
+  "private": true,
+  "description": "Par Noir. Roguelike mini golf at night.",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/gen.js pieces && node test/gen.js",
+    "qa": "node build.js && python3 test/qa.py look"
+  },
+  "devDependencies": { "three": "0.128.0" }
+}
