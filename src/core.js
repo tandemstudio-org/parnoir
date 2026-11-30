@@ -109,6 +109,20 @@ function tryGen(cfg, seed, attempt) {
   if (!world.tee || !world.cup) return null;
   world.dist = bfs(world);
   if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8) return null;
+  // prize holes get a second, smaller cup off the main line near the far end. The par bot ignores it
+  if (cfg.cup2) {
+    var best2 = null, bs2 = -1;
+    for (var cj = 1; cj < H - 1; cj++) for (var ci = 1; ci < W - 1; ci++) {
+      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || jump[cid] || dd < 3 || dd > 7) continue;
+      var x2 = ci + 0.5, z2 = cj + 0.5, okc = true;
+      world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x2, b.z - z2) < b.r + 0.5) okc = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.5) okc = false; });
+      world.pipes.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.9 || Math.hypot(p.ox - x2, p.oz - z2) < 0.9) okc = false; });
+      var sc2 = Math.hypot(x2 - world.tee.x, z2 - world.tee.z) + Math.abs(x2 - world.cup.x) * 0.8 + rng() * 0.5; if (okc && sc2 > bs2) { bs2 = sc2; best2 = { x: x2, z: z2, r: 0.2 }; }
+    }
+    world.cup2 = best2;
+  }
+  // a prize on the green takes the place of one of the tickets the pieces put on their risky lines
+  if (cfg.pick && world.tickets.length) { var tk0 = world.tickets.shift(); world.prize = { x: tk0.x, z: tk0.z, got: false }; }
   // a few loose tickets on top of the ones the pieces place on their risky lines
   var nT = 3 + (world.big ? 2 : 0), tries = 0;
   while (world.tickets.length < nT && tries++ < 200) {
@@ -250,6 +264,7 @@ function stepBall(ctx, b, dt) {
       if (sp < m.capture) { b.sunk = true; b.vx = b.vz = 0; if (!ctx.ghost) ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks }); return; }
       b.vx += dx / dc * 14 * dt; b.vz += dz / dc * 14 * dt; b.vx *= 1 - 2.5 * dt; b.vz *= 1 - 2.5 * dt;
     }
+    if (!ctx.ghost && w.cup2 && Math.abs(b.x - w.cup2.x) < 0.3 && Math.hypot(b.x - w.cup2.x, b.z - w.cup2.z) < w.cup2.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, alt: true }); return; }
   }
   // grid: face contacts first, then corners (avoids seam snags)
   var i0 = Math.floor(b.x), j0 = Math.floor(b.z);
@@ -310,6 +325,7 @@ function stepBall(ctx, b, dt) {
     else { b.alive = false; if (!ctx.ghost) ctx.events.push({ type: 'splash', x: b.x, z: b.z }); return; }
   } else b.inWater = false;
   if (!ctx.ghost) {
+    if (w.prize && !w.prize.got && Math.abs(w.prize.x - b.x) < 0.4 && Math.abs(w.prize.z - b.z) < 0.4) { w.prize.got = true; ctx.events.push({ type: 'prize', x: w.prize.x, z: w.prize.z }); }
     for (i = 0; i < w.tickets.length; i++) {
       var tk = w.tickets[i];
       if (!tk.got && Math.abs(tk.x - b.x) < 0.36 && Math.abs(tk.z - b.z) < 0.36) { tk.got = true; ctx.events.push({ type: 'ticket', x: tk.x, z: tk.z }); }

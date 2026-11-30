@@ -55,6 +55,10 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 #slug.on { opacity: 1; }
 #toast { margin: 8px auto 0; max-width: 30em; text-align: center; font: italic 15px/1.4 var(--mono); color: var(--ink); opacity: 0; transition: opacity .5s; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
 #toast.on { opacity: 1; }
+#legend { position: absolute; left: 16px; right: 16px; top: 204px; max-width: 30em; display: flex; flex-direction: column; gap: 4px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#legend.on { opacity: 1; }
+#legend p { font: 11.5px/1.35 var(--mono); background: rgba(8, 8, 10, .8); border: 1px solid var(--line); padding: 5px 8px; }
+#legend b { letter-spacing: .12em; color: var(--amber); margin-right: 4px; }
 #pwr { position: absolute; right: 18px; top: 38%; width: 10px; height: 24%; border: 1px solid var(--ink); background: rgba(0, 0, 0, .5); opacity: 0; display: flex; align-items: flex-end; }
 #pwr.on { opacity: 1; }
 #pwr-fill { width: 100%; background: var(--ink); }

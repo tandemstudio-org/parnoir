@@ -4,7 +4,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
-  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, openAll: false };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, seenHaz: {}, openAll: false };
   var cv, slugT = 0, toastT = 0;
   /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
   var ICON = {
@@ -36,7 +36,7 @@
 
   /* ---------- save: unlocks and records live on this device ---------- */
   function loadSave() {
-    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
   function checkUnlocks() {
@@ -77,6 +77,24 @@
     later(function () { fn(); later(function () { $('cut').className = ''; }, 380); }, hold || 320);
   }
 
+  /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
+  var HAZ = [
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET' }, 'Slows the ball hard.'],
+    ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL' }, 'The ball barely slows down.'],
+    ['slope', function (w) { return any(w.push); }, { road: 'SLOPE' }, 'Pushes the ball the way the arrows point.'],
+    ['jump', function (w) { return any(w.jump); }, { road: 'JUMP PAD' }, 'Hit it fast and the ball flies over what comes next.'],
+    ['pipe', function (w) { return w.pipes.length; }, { road: 'PIPE' }, 'In at the dark mouth, out at the amber one.'],
+    ['spin', function (w) { return w.bars.some(function (b) { return b.kind === 'spin'; }); }, { road: 'SWEEPER' }, 'Turns on its own and knocks the ball away, even while you aim.'],
+    ['flip', function (w) { return w.bars.some(function (b) { return b.kind === 'flip'; }); }, { road: 'FLIPPERS' }, 'They snap on a timer. Wait for the gap.'],
+    ['bumper', function (w) { return w.bumpers.length; }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
+    ['pins', function (w) { return w.pins.length; }, { road: 'PINS' }, 'A fast ball knocks them down for tickets. A slow one bounces off.']
+  ], legT = 0;
+  function has(w, t) { for (var i = 0; i < w.cells.length; i++) if (w.cells[i] === t) return true; return false; }
+  function any(a) { if (a) for (var i = 0; i < a.length; i++) if (a[i]) return true; return false; }
+  function hazards(w) { return HAZ.filter(function (h) { return h[1](w); }).map(function (h) { return { key: h[0], name: h[2][w.theme] || h[2].road, text: h[3] }; }); }
+  function legend(items, secs) { $('legend').innerHTML = items.map(function (h) { return '<p><b>' + h.name + '</b> ' + esc(h.text) + '</p>'; }).join(''); $('legend').className = items.length ? 'on' : ''; legT = secs; }
+
   /* ---------- run and hole lifecycle ---------- */
   function newRun(courseId, saved) {
     G.run = saved || { course: courseId, seed: (Math.random() * 2147483647) | 0, hole: 0, spare: SPARE0, tickets: 0, owned: {}, strokes: 0, aces: 0, earned: 0, lost: 0, news: [] };
@@ -102,6 +120,13 @@
     else if (r.hole === HOLES - 1) toast('The big one. Everything this place has, in one hole.');
     else toast(c.lines[(r.seed + r.hole * 7) % c.lines.length]);
     $('hint').hidden = !(r.hole === 0 && !S.reached.road);
+    // prizes are on the hole now: one behind each flag on a two-cup hole, or one sitting on the green
+    var orng = mulberry32(((r.seed ^ 0x9e3779) + r.hole * 7717) | 0), note = [], say = function (id) { var u = UP_BY_ID[id]; return u.name + '. ' + u.desc((r.owned[id] || 0) + 1); };
+    if (w.cup2) { var of = rollOffers(r.owned, orng, 2, S.unlocked).sort(function (a, b) { return UP_BY_ID[a].rar - UP_BY_ID[b].rar; }); h.prizeA = of[0]; h.prizeB = of[1] || of[0]; if (h.prizeA) note.push({ name: 'RED FLAG', text: say(h.prizeA) }, { name: 'AMBER FLAG', text: say(h.prizeB) }); }
+    if (w.prize && !w.prize.got) { h.pick = rollOffers(r.owned, orng, 1, S.unlocked)[0]; if (h.pick) note.push({ name: 'ON THE GREEN', text: say(h.pick) }); }
+    h.note = note;
+    var fresh = hazards(w).filter(function (z) { return !S.seenHaz[z.key]; }).slice(0, 2);   // first meeting: say what it is and what it does
+    fresh.forEach(function (z) { S.seenHaz[z.key] = 1; }); legend(note.concat(fresh), note.length + fresh.length ? 9 : 0); if (fresh.length) save();
   }
   function track() {
     var r = G.run, html = '';
@@ -118,7 +143,7 @@
       var a = ang + (k % 2 ? 1 : -1) * 0.03 * Math.ceil(k / 2), b = newBall(h.pos.x, h.pos.z, Math.cos(a) * v, Math.sin(a) * v, m);
       b.delay = 0.16 * k; h.pending.push(b);
     }
-    SND.play('putt', pw); $('hint').hidden = true; hud();
+    SND.play('putt', pw); $('hint').hidden = true; if (legT > 0 && legT < 900) legT = Math.min(legT, 2.5); hud();
   }
   function stepOnce() {
     var h = G.h, i; h.t += STEP;
@@ -155,10 +180,11 @@
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
       else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
+      else if (e.type === 'prize') { var pu = grant(h.pick); GFX.burst(e.x, 0.5, e.z, C.amber, 24, 2.4, 4); if (pu) { toast('On the green: ' + pu.name + '. ' + pu.desc(G.run.owned[pu.id]), true); hud(); } }
       else if (e.type === 'land') { SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
-        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; } else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
+        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; h.alt = !!e.alt; } else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
       }
     }
     ev.length = 0;
@@ -185,6 +211,15 @@
     h.phase = 'aim'; hud();
   }
 
+  /* a prize won on the hole goes straight into the bag: no counter, no price */
+  function grant(id) {
+    var r = G.run, u = UP_BY_ID[id], c = COURSE_BY_ID[r.course]; if (!u) return null;
+    var p0 = power(); r.owned[u.id] = (r.owned[u.id] || 0) + 1; if (u.id === 'mull') r.spare = Math.min(SPARE_MAX, r.spare + 2);
+    r.mods = computeMods(r.owned); if (G.h && G.h.ctx) G.h.ctx.mods = r.mods;
+    var p1 = power(); if (Math.floor(p1 * 4 + 0.001) > Math.floor(p0 * 4 + 0.001)) { r.wake = c.stages[Math.floor(p1 * 4 + 0.001) - 1]; SND.play('wake'); }
+    GFX.setPower(p1, r.mods); SND.setPower(mpower()); SND.play('buy'); S.seen[u.id] = 1; return u;
+  }
+
   /* ---------- beat 1: the result, stamped over the scene ---------- */
   function holeDone(picked) {
     var h = G.h, r = G.run, m = r.mods, s = picked ? h.par + 4 : h.strokes, diff = s - h.par, lines = [], gain = 0, spareD = 0;
@@ -202,15 +237,17 @@
     var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
     var dead = r.spare < 0, last = r.hole === HOLES - 1;
     if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
+    var won = !picked && h.prizeA ? grant(h.alt ? h.prizeB : h.prizeA) : null;   // the cup you sank decides the prize
     var fresh = checkUnlocks(); save();
     $('st-name').textContent = scoreName(s, diff, picked);
     $('st-sub').textContent = (diff === 0 ? 'EVEN' : (diff > 0 ? '+' + diff : '' + diff)) + '  ·  ' + s + (s === 1 ? ' STROKE' : ' STROKES') + ' ON A PAR ' + h.par;
     var html = lines.map(function (l, i) { return '<li style="animation-delay:' + (0.3 + i * 0.12) + 's"><span>' + l[0] + '</span><b>' + l[1] + '</b></li>'; }).join('');
     if (r.spare !== before) html += '<li class="' + (r.spare < before ? 'bad' : '') + '" style="animation-delay:' + (0.3 + lines.length * 0.12) + 's"><span>SPARE STROKES</span><b>' + (r.spare > before ? '+' : '') + (r.spare - before) + '</b></li>';
-    fresh.forEach(function (n) { html += '<li class="new" style="animation-delay:.9s"><span>NEW AT THE COUNTER</span><b>' + esc(n.toUpperCase()) + '</b></li>'; });
-    $('st-lines').innerHTML = html; $('st-line').textContent = resultLine(s, diff, picked);
+    if (won) html += '<li class="new" style="animation-delay:.7s"><span>BEHIND THE ' + (h.alt ? 'AMBER' : 'RED') + ' FLAG</span><b>' + esc(won.name.toUpperCase()) + '</b></li>';
+    fresh.forEach(function (n) { html += '<li class="new" style="animation-delay:.9s"><span>NEW PRIZE UNLOCKED</span><b>' + esc(n.toUpperCase()) + '</b></li>'; });
+    $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
     G.screen = 'stamp'; hud(); $('hud').hidden = true; $('stamp').hidden = false;
-    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : (r.hole % 2 === 1 ? openShop : nextHole);
+    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;   // the prize counter screen is retired; openShop and its helpers below are no longer reached
     G.stampT = later(afterStamp, 2600 + lines.length * 250 + fresh.length * 900);
   }
   function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
@@ -271,7 +308,7 @@
     $('end-sub').textContent = won ? (c.indoor ? 'Nine holes down. Somebody upstairs hit the house lights.' : 'Nine holes down. The rain quit. Somewhere east, the sky started to turn.') : 'Out of spare strokes on hole ' + (r.hole + 1) + ' of ' + HOLES + '. The night didn\'t care.';
     $('end-stats').innerHTML = '<li><span>Strokes</span><b>' + r.strokes + '</b></li><li><span>Holes-in-one</span><b>' + r.aces + '</b></li><li><span>Tickets won</span><b>' + r.earned + '</b></li><li><span>Prizes taken</span><b>' + upgradeCount(r.owned) + '</b></li>';
     var news = [];
-    if (r.news.length) news.push('New at the prize counter: ' + r.news.join(', ') + '.');
+    if (r.news.length) news.push('New prizes unlocked: ' + r.news.join(', ') + '.');
     if (nxt && courseOpen(nxt) && (S.reached[c.id] || 0) >= 5 ) { news.push(nxt.name + ' is open.'); }
     if (won && S.best[c.id] === r.strokes) news.push('Best night here: ' + r.strokes + ' strokes.');
     $('end-news').textContent = news.join(' '); show('ov-end');
@@ -297,7 +334,7 @@
     $('bag-list').innerHTML = list.length ? list.map(function (u) {
       var open = isOpen(u, S.unlocked), n = r ? r.owned[u.id] || 0 : 0;
       return '<div class="card flat' + (open ? '' : ' lock') + '">' + icon(u.id) + '<span class="c-name">' + esc(u.name) + '</span><span class="c-rar">' + (book ? RAR[u.rar] : 'x' + n) + '</span><span class="c-desc">' + esc(open ? u.desc(Math.max(1, n)) : 'Locked. ' + u.how) + '</span></div>';
-    }).join('') : '<p class="voice">Nothing in the bag yet. The counter opens after every second hole.</p>';
+    }).join('') : '<p class="voice">Nothing in the bag yet. Prizes wait behind the flags on every second hole, and now and then on the green.</p>';
     $('ov-bag').hidden = false; $('ov-bag').scrollTop = 0;
   }
 
@@ -340,6 +377,7 @@
   function onDown(e) {
     SND.init();
     if (G.screen !== 'play' || !G.h || G.h.phase !== 'aim' || G.drag) return;
+    if (legT > 0 && legT < 900) legT = 0.01;   // the notes clear the moment you start to aim
     G.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ang: 0, pw: 0, live: false };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not fatal */ }
   }
@@ -393,6 +431,7 @@
       GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
     }
     if (slugT > 0) { slugT -= dt; if (slugT <= 0) $('slug').className = ''; }
+    if (legT > 0 && legT < 900) { legT -= dt; if (legT <= 0) $('legend').className = ''; }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').className = ''; }
     requestAnimationFrame(frame);
   }
@@ -420,7 +459,7 @@
     $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; cut(c.slug, function () { newRun(c.id, null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
-    tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').textContent = m ? 'MAP' : 'CLOSE MAP'; });
+    tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').textContent = m ? 'MAP' : 'CLOSE MAP'; legend(m ? [] : (G.h.note || []).concat(hazards(G.h.world)), m ? 0 : 999); });
     tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').textContent = SND.isMuted() ? 'SOUND OFF' : 'SOUND ON'; });
     window.addEventListener('keydown', function (e) { if (e.key === ' ') { if (G.screen === 'stamp') afterStamp(); else ability('boost'); e.preventDefault(); } else if (e.key === 'h') ability('hop'); else if (e.key === 'b') ability('brake'); else if (e.key === 'm' && G.screen === 'play') $('b-map').click(); });
     if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();

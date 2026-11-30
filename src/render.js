@@ -248,9 +248,11 @@ var GFX = (function () {
       } else if (t === T.WATER) {
         // water, gutter or drain: its own colour, a bright rim wherever it meets floor, and ripples or grate bars that glow
         st.flat(i, j, i + 1, j + 1, -0.05, pal.water, indoor ? 0.25 : 0.5); st.box(i, G0, j, i + 1, 0, j + 0.03, pal.water, 0);
-        var wet = function (a, b) { return ins(a, b) && cells[b * W + a] === T.WATER; }, rim = [1.5, 1.6, 1.8];
-        if (ins(i, j - 1) && !wet(i, j - 1)) wat.flat(i, j, i + 1, j + 0.05, 0.004, rim, 1); if (ins(i, j + 1) && !wet(i, j + 1)) wat.flat(i, j + 0.95, i + 1, j + 1, 0.004, rim, 1);
-        if (ins(i - 1, j) && !wet(i - 1, j)) wat.flat(i, j, i + 0.05, j + 1, 0.004, rim, 1); if (ins(i + 1, j) && !wet(i + 1, j)) wat.flat(i + 0.95, j, i + 1, j + 1, 0.004, rim, 1);
+        var wet = function (a, b) { return ins(a, b) && cells[b * W + a] === T.WATER; };
+        // every edge where the ball can fall in gets a dashed amber caution line, the same in every place
+        var cau = [3.2, 2.1, 0.7], dash = function (x0, z0, x1, z1) { for (var q = 0; q < 5; q += 2) wat.flat(x0 + (x1 - x0 > 0.5 ? q * 0.2 : 0), z0 + (z1 - z0 > 0.5 ? q * 0.2 : 0), x1 - x0 > 0.5 ? x0 + q * 0.2 + 0.2 : x1, z1 - z0 > 0.5 ? z0 + q * 0.2 + 0.2 : z1, 0.004, cau, 1); };
+        if (ins(i, j - 1) && !wet(i, j - 1)) dash(i, j, i + 1, j + 0.07); if (ins(i, j + 1) && !wet(i, j + 1)) dash(i, j + 0.93, i + 1, j + 1);
+        if (ins(i - 1, j) && !wet(i - 1, j)) dash(i, j, i + 0.07, j + 1); if (ins(i + 1, j) && !wet(i + 1, j)) dash(i + 0.93, j, i + 1, j + 1);
         if (indoor) for (k = 0; k < 3; k++) wat.flat(i + 0.12, j + 0.2 + k * 0.28, i + 0.88, j + 0.26 + k * 0.28, -0.045, [0.7, 0.7, 0.72], 1);
         else { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
@@ -281,6 +283,10 @@ var GFX = (function () {
     });
     st.ring(cup.x, cup.z, 0.24, 0.3, 0.006, 10, COL.bone, 0.5); sh(cup.x - 0.02, cup.z - 0.02, cup.x + 0.02, cup.z + 0.02, 0, 1.25);
     st.box(cup.x - 0.02, 0, cup.z - 0.02, cup.x + 0.02, 1.25, cup.z + 0.02, COL.bone, 0.4);
+    if (world.cup2) {   // the second cup: smaller, ringed and flagged in amber
+      var c2 = world.cup2, am = [3.2, 2.1, 0.7]; st.prism(c2.x, c2.z, c2.r, 0.008, 0.009, 10, COL.shadow, 1); wat.ring(c2.x, c2.z, c2.r, c2.r + 0.07, 0.01, 10, am, 1); st.box(c2.x - 0.02, 0, c2.z - 0.02, c2.x + 0.02, 1.25, c2.z + 0.02, COL.bone, 0.4);
+      wat.tri([c2.x + 0.02, 0.92, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 1.24, c2.z], am, 1); wat.tri([c2.x + 0.02, 1.24, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 0.92, c2.z], am, 1);
+    }
 
     // the holes still to come, like the rest of a real course around you: outside, the next one lies beyond this cup; inside, they run alongside like lanes
     (nbs || []).forEach(function (nw, q) {
@@ -443,6 +449,7 @@ var GFX = (function () {
     var fg = new GB(); fg.tri([0, -0.16, 0], [0.5, 0, 0], [0, 0.16, 0], COL.red, 1); fg.tri([0, 0.16, 0], [0.5, 0, 0], [0, -0.16, 0], COL.red, 1);
     hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08, cup.z);
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
+    if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); grp.add(m); hole.tix.push(m); });
     skyGroup.visible = !indoor; rain.visible = !indoor;
     setPower(p, mods);
@@ -539,6 +546,7 @@ var GFX = (function () {
       if (pn.t < 0) return; if (pn.t < 1) pn.t = Math.min(1, pn.t + dt * 4.5);
       var e = 1 - (1 - pn.t) * (1 - pn.t); AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); pn.g.position.y = 0.07 * e;
     });
+    if (hole.prize) { hole.prize.visible = !w.prize.got; hole.prize.rotation.y = time * 1.6; hole.prize.position.y = 0.5 + 0.06 * Math.sin(time * 2.4); }
     hole.tix.forEach(function (m, k) { m.visible = !w.tickets[k].got; m.rotation.y = time * 2.5 + k; m.position.y = 0.24 + 0.04 * Math.sin(time * 3 + k); });
 
     // balls

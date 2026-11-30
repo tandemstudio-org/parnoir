@@ -67,6 +67,10 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 #slug.on { opacity: 1; }
 #toast { margin: 8px auto 0; max-width: 30em; text-align: center; font: italic 15px/1.4 var(--mono); color: var(--ink); opacity: 0; transition: opacity .5s; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
 #toast.on { opacity: 1; }
+#legend { position: absolute; left: 16px; right: 16px; top: 204px; max-width: 30em; display: flex; flex-direction: column; gap: 4px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#legend.on { opacity: 1; }
+#legend p { font: 11.5px/1.35 var(--mono); background: rgba(8, 8, 10, .8); border: 1px solid var(--line); padding: 5px 8px; }
+#legend b { letter-spacing: .12em; color: var(--amber); margin-right: 4px; }
 #pwr { position: absolute; right: 18px; top: 38%; width: 10px; height: 24%; border: 1px solid var(--ink); background: rgba(0, 0, 0, .5); opacity: 0; display: flex; align-items: flex-end; }
 #pwr.on { opacity: 1; }
 #pwr-fill { width: 100%; background: var(--ink); }
@@ -162,6 +166,7 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
     <ol id="track" aria-label="Progress through the nine holes"></ol>
     <div id="slug"></div>
     <div id="toast" role="status"></div>
+    <div id="legend"></div>
     <div id="pwr"><div id="pwr-fill"></div></div>
     <div id="hint" hidden><i></i><span>DRAG BACK. LET GO.</span></div>
     <div class="row end">
@@ -420,6 +425,20 @@ function tryGen(cfg, seed, attempt) {
   if (!world.tee || !world.cup) return null;
   world.dist = bfs(world);
   if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8) return null;
+  // prize holes get a second, smaller cup off the main line near the far end. The par bot ignores it
+  if (cfg.cup2) {
+    var best2 = null, bs2 = -1;
+    for (var cj = 1; cj < H - 1; cj++) for (var ci = 1; ci < W - 1; ci++) {
+      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || jump[cid] || dd < 3 || dd > 7) continue;
+      var x2 = ci + 0.5, z2 = cj + 0.5, okc = true;
+      world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x2, b.z - z2) < b.r + 0.5) okc = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.5) okc = false; });
+      world.pipes.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.9 || Math.hypot(p.ox - x2, p.oz - z2) < 0.9) okc = false; });
+      var sc2 = Math.hypot(x2 - world.tee.x, z2 - world.tee.z) + Math.abs(x2 - world.cup.x) * 0.8 + rng() * 0.5; if (okc && sc2 > bs2) { bs2 = sc2; best2 = { x: x2, z: z2, r: 0.2 }; }
+    }
+    world.cup2 = best2;
+  }
+  // a prize on the green takes the place of one of the tickets the pieces put on their risky lines
+  if (cfg.pick && world.tickets.length) { var tk0 = world.tickets.shift(); world.prize = { x: tk0.x, z: tk0.z, got: false }; }
   // a few loose tickets on top of the ones the pieces place on their risky lines
   var nT = 3 + (world.big ? 2 : 0), tries = 0;
   while (world.tickets.length < nT && tries++ < 200) {
@@ -561,6 +580,7 @@ function stepBall(ctx, b, dt) {
       if (sp < m.capture) { b.sunk = true; b.vx = b.vz = 0; if (!ctx.ghost) ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks }); return; }
       b.vx += dx / dc * 14 * dt; b.vz += dz / dc * 14 * dt; b.vx *= 1 - 2.5 * dt; b.vz *= 1 - 2.5 * dt;
     }
+    if (!ctx.ghost && w.cup2 && Math.abs(b.x - w.cup2.x) < 0.3 && Math.hypot(b.x - w.cup2.x, b.z - w.cup2.z) < w.cup2.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, alt: true }); return; }
   }
   // grid: face contacts first, then corners (avoids seam snags)
   var i0 = Math.floor(b.x), j0 = Math.floor(b.z);
@@ -621,6 +641,7 @@ function stepBall(ctx, b, dt) {
     else { b.alive = false; if (!ctx.ghost) ctx.events.push({ type: 'splash', x: b.x, z: b.z }); return; }
   } else b.inWater = false;
   if (!ctx.ghost) {
+    if (w.prize && !w.prize.got && Math.abs(w.prize.x - b.x) < 0.4 && Math.abs(w.prize.z - b.z) < 0.4) { w.prize.got = true; ctx.events.push({ type: 'prize', x: w.prize.x, z: w.prize.z }); }
     for (i = 0; i < w.tickets.length; i++) {
       var tk = w.tickets[i];
       if (!tk.got && Math.abs(tk.x - b.x) < 0.36 && Math.abs(tk.z - b.z) < 0.36) { tk.got = true; ctx.events.push({ type: 'ticket', x: tk.x, z: tk.z }); }
@@ -721,7 +742,7 @@ var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; })
 
 /* what the generator is asked for on hole h (0-based) of a course */
 function holeCfg(c, h, deck) {
-  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1 };
+  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, pick: h === 2 || h === 6 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
@@ -744,7 +765,6 @@ var UPGRADES = [
   { id: 'printer', name: 'Ticket Printer', max: 2, rar: 2, how: 'Hit 6 walls with one swing.', need: function (S) { return !!S.flags.walls6; }, desc: function (n) { return 'Wall hits print tickets: up to ' + 3 * n + ' a swing.'; }, apply: function (m, n) { m.printer = n; } },
   { id: 'rubber', name: 'Rubber Rails', max: 3, rar: 2, how: 'Finish 5 holes under par.', need: function (S) { return S.stats.under >= 5; }, desc: function (n) { return 'The first ' + (1 + 2 * n) + ' wall hits speed a ball up instead of slowing it.'; }, apply: function (m, n) { m.rubber = 1 + 2 * n; } },
   { id: 'pinball', name: 'Pinball Wizard', max: 2, rar: 2, how: 'Hit 15 bumpers.', need: function (S) { return S.stats.bump >= 15; }, desc: function () { return 'Bumpers pay a ticket a hit and kick harder.'; }, apply: function (m, n) { m.pinball = n; } },
-  { id: 'coupon', name: 'Coupon Book', max: 2, rar: 2, how: 'Leave the prize counter holding 12 tickets or more.', need: function (S) { return !!S.flags.rich; }, desc: function () { return 'Everything at the counter costs 2 tickets less.'; }, apply: function (m, n) { m.coupon = n; } },
   { id: 'boost', name: 'Afterburner', max: 3, rar: 2, how: 'Close the case at Roadside Putt-Putt.', need: function (S) { return S.cleared.road > 0; }, desc: function (n) { return 'BOOST button: re-kick rolling balls, ' + n + ' time' + (n > 1 ? 's' : '') + ' a swing.'; }, apply: function (m, n) { m.boost = n; } },
   { id: 'hop', name: 'Pogo Ball', max: 3, rar: 2, how: 'Close the case at The Bowling Alley.', need: function (S) { return S.cleared.bowl > 0; }, desc: function (n) { return 'HOP button: jump over anything, ' + n + ' time' + (n > 1 ? 's' : '') + ' a swing.'; }, apply: function (m, n) { m.hop = n; } },
   { id: 'encore', name: 'Encore', max: 2, rar: 2, how: 'Bowl a strike: clear a whole rack of pins with one swing.', need: function (S) { return !!S.flags.strike; }, desc: function (n) { return 'Every extra ball that drops in the cup pays ' + 3 * n + ' tickets.'; }, apply: function (m, n) { m.encore = n; } },
@@ -1031,9 +1051,11 @@ var GFX = (function () {
       } else if (t === T.WATER) {
         // water, gutter or drain: its own colour, a bright rim wherever it meets floor, and ripples or grate bars that glow
         st.flat(i, j, i + 1, j + 1, -0.05, pal.water, indoor ? 0.25 : 0.5); st.box(i, G0, j, i + 1, 0, j + 0.03, pal.water, 0);
-        var wet = function (a, b) { return ins(a, b) && cells[b * W + a] === T.WATER; }, rim = [1.5, 1.6, 1.8];
-        if (ins(i, j - 1) && !wet(i, j - 1)) wat.flat(i, j, i + 1, j + 0.05, 0.004, rim, 1); if (ins(i, j + 1) && !wet(i, j + 1)) wat.flat(i, j + 0.95, i + 1, j + 1, 0.004, rim, 1);
-        if (ins(i - 1, j) && !wet(i - 1, j)) wat.flat(i, j, i + 0.05, j + 1, 0.004, rim, 1); if (ins(i + 1, j) && !wet(i + 1, j)) wat.flat(i + 0.95, j, i + 1, j + 1, 0.004, rim, 1);
+        var wet = function (a, b) { return ins(a, b) && cells[b * W + a] === T.WATER; };
+        // every edge where the ball can fall in gets a dashed amber caution line, the same in every place
+        var cau = [3.2, 2.1, 0.7], dash = function (x0, z0, x1, z1) { for (var q = 0; q < 5; q += 2) wat.flat(x0 + (x1 - x0 > 0.5 ? q * 0.2 : 0), z0 + (z1 - z0 > 0.5 ? q * 0.2 : 0), x1 - x0 > 0.5 ? x0 + q * 0.2 + 0.2 : x1, z1 - z0 > 0.5 ? z0 + q * 0.2 + 0.2 : z1, 0.004, cau, 1); };
+        if (ins(i, j - 1) && !wet(i, j - 1)) dash(i, j, i + 1, j + 0.07); if (ins(i, j + 1) && !wet(i, j + 1)) dash(i, j + 0.93, i + 1, j + 1);
+        if (ins(i - 1, j) && !wet(i - 1, j)) dash(i, j, i + 0.07, j + 1); if (ins(i + 1, j) && !wet(i + 1, j)) dash(i + 0.93, j, i + 1, j + 1);
         if (indoor) for (k = 0; k < 3; k++) wat.flat(i + 0.12, j + 0.2 + k * 0.28, i + 0.88, j + 0.26 + k * 0.28, -0.045, [0.7, 0.7, 0.72], 1);
         else { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
@@ -1064,6 +1086,10 @@ var GFX = (function () {
     });
     st.ring(cup.x, cup.z, 0.24, 0.3, 0.006, 10, COL.bone, 0.5); sh(cup.x - 0.02, cup.z - 0.02, cup.x + 0.02, cup.z + 0.02, 0, 1.25);
     st.box(cup.x - 0.02, 0, cup.z - 0.02, cup.x + 0.02, 1.25, cup.z + 0.02, COL.bone, 0.4);
+    if (world.cup2) {   // the second cup: smaller, ringed and flagged in amber
+      var c2 = world.cup2, am = [3.2, 2.1, 0.7]; st.prism(c2.x, c2.z, c2.r, 0.008, 0.009, 10, COL.shadow, 1); wat.ring(c2.x, c2.z, c2.r, c2.r + 0.07, 0.01, 10, am, 1); st.box(c2.x - 0.02, 0, c2.z - 0.02, c2.x + 0.02, 1.25, c2.z + 0.02, COL.bone, 0.4);
+      wat.tri([c2.x + 0.02, 0.92, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 1.24, c2.z], am, 1); wat.tri([c2.x + 0.02, 1.24, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 0.92, c2.z], am, 1);
+    }
 
     // the holes still to come, like the rest of a real course around you: outside, the next one lies beyond this cup; inside, they run alongside like lanes
     (nbs || []).forEach(function (nw, q) {
@@ -1226,6 +1252,7 @@ var GFX = (function () {
     var fg = new GB(); fg.tri([0, -0.16, 0], [0.5, 0, 0], [0, 0.16, 0], COL.red, 1); fg.tri([0, 0.16, 0], [0.5, 0, 0], [0, -0.16, 0], COL.red, 1);
     hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08, cup.z);
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
+    if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); grp.add(m); hole.tix.push(m); });
     skyGroup.visible = !indoor; rain.visible = !indoor;
     setPower(p, mods);
@@ -1322,6 +1349,7 @@ var GFX = (function () {
       if (pn.t < 0) return; if (pn.t < 1) pn.t = Math.min(1, pn.t + dt * 4.5);
       var e = 1 - (1 - pn.t) * (1 - pn.t); AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); pn.g.position.y = 0.07 * e;
     });
+    if (hole.prize) { hole.prize.visible = !w.prize.got; hole.prize.rotation.y = time * 1.6; hole.prize.position.y = 0.5 + 0.06 * Math.sin(time * 2.4); }
     hole.tix.forEach(function (m, k) { m.visible = !w.tickets[k].got; m.rotation.y = time * 2.5 + k; m.position.y = 0.24 + 0.04 * Math.sin(time * 3 + k); });
 
     // balls
@@ -1389,19 +1417,21 @@ var GFX = (function () {
    leans on the drone. The track is re-seeded for every hole and re-deals its patterns every sixteen bars, so it never plays the same way twice.
    Every played hit snaps to the next thirty-second note and echoes for two bars at most. ===== */
 var SND = (function () {
-  var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, L = {};
+  var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
   var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
-  /* one style per place. filt: low-pass on each layer. send: reverb amount per layer */
+  /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
+     filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
   var STYLES = {
-    road: { kind: 'lofi', bpm: 74, swing: 0.3, drunk: 1, roots: [50, 48, 53, 45], progs: [[0, 5, 2, 6], [0, 3, 6, 2], [5, 6, 0, 0], [3, 6, 2, 5]], toneLo: 1100, toneHi: 5600, pump: 0,
+    road: { kind: 'lofi', flavor: 'rhodes', bpm: 72, swing: 0.3, drunk: 1, roots: [50, 48, 53, 45], progs: [[0, 5, 2, 6], [0, 3, 6, 2], [5, 6, 0, 0], [3, 6, 2, 5]], toneLo: 1100, toneHi: 5600, pump: 0,
       filt: { drone: 900, chords: 2600, bass: 420, drums: 5200, arp: 2400, lead: 2600 } },
-    bowl: { kind: 'synth', bpm: 98, swing: 0.1, drunk: 0.4, roots: [45, 52, 47, 50], progs: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 2, 6, 5], [5, 6, 0, 2]], toneLo: 1000, toneHi: 9000, pump: 1,
-      filt: { drone: 900, chords: 2600, bass: 700, drums: 9000, arp: 3400, lead: 3000 } },
-    arcade: { kind: 'chip', bpm: 112, swing: 0.16, drunk: 0.55, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 8000, pump: 1,
-      filt: { drone: 900, chords: 2600, bass: 900, drums: 8000, arp: 3600, lead: 3400 } }
+    bowl: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.28, drunk: 0.9, roots: [45, 52, 47, 50], progs: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 2, 6, 5], [5, 6, 0, 2]], toneLo: 1000, toneHi: 6000, pump: 0,
+      filt: { drone: 900, chords: 2800, bass: 460, drums: 5600, arp: 2600, lead: 2800 } },
+    arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
+      filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
+  var TRIM = { drone: 0.7, chords: 0.58, bass: 0.9, drums: 1.4, arp: 0.78, lead: 0.85 };   // where each layer sits in the mix: drums forward, pads back
   var SEND = { drone: 0.5, chords: 0.35, bass: 0, drums: 0.14, arp: 0.3, lead: 0.4 };
   var ARPS = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 5], [0, 1, 2, 4, 2, 1, 0, 3], [4, 2, 1, 0, 2, 1, 3, 2]];
   var KP = [[0, 4, 8, 12], [0, 7, 10], [0, 6, 10], [0, 3, 10], [0, 10, 11], [0, 7, 9, 14]];   // kick patterns: four on the floor, then five broken ones
@@ -1429,12 +1459,18 @@ var SND = (function () {
     pump = ac.createGain(); pump.connect(tone);
     ['drone', 'chords', 'bass', 'drums', 'arp', 'lead'].forEach(function (n) {
       var g = ac.createGain(), f = ac.createBiquadFilter(), s = ac.createGain(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 2000; f.Q.value = 0.5; s.gain.value = SEND[n];
-      g.connect(f); f.connect(n === 'drums' || n === 'lead' ? tone : pump); f.connect(s); s.connect(rev);
+      if (n === 'drums') {   // a second, overdriven path for the kit. How much of it you hear changes every sixteen bars
+        gritDry = ac.createGain(); gritWet = ac.createGain(); gritWet.gain.value = 0; var pre = ac.createGain(), sh = ac.createWaveShaper(), gl = ac.createBiquadFilter(), cv = new Float32Array(513), ci;
+        for (ci = 0; ci < 513; ci++) cv[ci] = Math.tanh((ci / 256 - 1) * 3); pre.gain.value = 3.5; sh.curve = cv; gl.type = 'bandpass'; gl.frequency.value = 1400; gl.Q.value = 0.5;   // the crunch lives in the mids, so it adds bite without adding boom or fizz
+        g.connect(gritDry); gritDry.connect(f); g.connect(pre); pre.connect(sh); sh.connect(gl); gl.connect(gritWet); gritWet.connect(f);
+      } else g.connect(f);
+      if (n === 'chords') { ebbG = ac.createGain(); f.connect(ebbG); ebbG.connect(pump); } else f.connect(n === 'drums' || n === 'lead' ? tone : pump);   // the pads swell and recede on their own slow cycle
+      f.connect(s); s.connect(rev);
       if (n === 'lead' || n === 'arp') { var e = ac.createGain(); e.gain.value = n === 'lead' ? 0.3 : 0.22; f.connect(e); e.connect(dly); }
       L[n] = { g: g, f: f, on: false };
     });
     // the played kit (hits the ball makes), a shimmer send for oil, and one pitch-bend source the drone listens to
-    perc = ac.createGain(); perc.gain.value = 0.7; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
+    perc = ac.createGain(); perc.gain.value = 0.85; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
     shim = ac.createGain(); shim.gain.value = 0; L.chords.f.connect(shim); shim.connect(dly);
     bend = ac.createConstantSource(); bend.offset.value = 0; bend.start();
     sfx = ac.createGain(); sfx.gain.value = 0.5; sfx.connect(comp); var ss = ac.createGain(); ss.gain.value = 0.22; sfx.connect(ss); ss.connect(rev);
@@ -1465,10 +1501,10 @@ var SND = (function () {
   }
   /* electric piano: soft sine with a bell partial and a little tape wobble */
   function keys(m, t, dur, vel, dest) { var o = osc('sine', m, t, dur, dest, 0.085 * vel, 0.008, Math.min(1.2, dur * 0.6)); wow.connect(o.detune); osc('sine', m + 12, t, dur * 0.6, dest, 0.04 * vel, 0.004, 0.35); osc('sine', m + 24, t, dur * 0.3, dest, 0.014 * vel, 0.004, 0.2); osc('triangle', m, t, dur, dest, 0.026 * vel, 0.01, Math.min(1, dur * 0.5), 5); }
-  function pad(m, t, dur, vel, dest) { osc('sawtooth', m, t, dur, dest, 0.065 * vel, 0.35, 0.9, -8); osc('sawtooth', m, t, dur, dest, 0.065 * vel, 0.35, 0.9, 8); }
-  function kick(t, vol) { osc('sine', H(150), t, 0.2, L.drums.g, vol, 0.002, 0.12, 0, 46); osc('triangle', H(240), t, 0.05, L.drums.g, vol * 0.25, 0.001, 0.03, 0, 110); if (track.pump && level >= 2) { pump.gain.cancelScheduledValues(t); pump.gain.setValueAtTime(0.5, t); pump.gain.linearRampToValueAtTime(1, t + 0.24); } }
+  function pad(m, t, dur, vel, dest) { osc('sawtooth', m, t, dur, dest, 0.055 * vel, 0.35, 0.9, -8); osc('sawtooth', m, t, dur, dest, 0.055 * vel, 0.35, 0.9, 8); }
+  function kick(t, vol) { osc('sine', H(150), t, 0.2, L.drums.g, vol * 0.5, 0.002, 0.12, 0, 46); osc('triangle', H(260), t, 0.06, L.drums.g, vol * 0.5, 0.001, 0.035, 0, 120); if (track.pump && level >= 2) { pump.gain.cancelScheduledValues(t); pump.gain.setValueAtTime(0.5, t); pump.gain.linearRampToValueAtTime(1, t + 0.24); } }
   function snare(t, vol, long) { noise(t, long ? 0.26 : 0.13, L.drums.g, vol, 'bandpass', 1700, null, 0.7); osc('sine', H(188), t, 0.09, L.drums.g, vol * 0.5, 0.002, 0.06, 0, 150); }
-  function hat(t, vol) { noise(t, 0.035, L.drums.g, vol, 'highpass', 7200); }
+  function hat(t, vol) { noise(t, 0.035, L.drums.g, vol * 1.5, 'highpass', 7200); }
 
   /* ---------- the composer: runs once per sixteenth note ---------- */
   function motif(id) {
@@ -1479,20 +1515,23 @@ var SND = (function () {
     return (track.mot[id] = out);
   }
   function note(s, b, t, sd) {
-    var k = track.kind, d = track.progs[Math.floor(b / 8) % 2][b % 4], lv = level, barLen = sd * 16, i, r = Math.random;
+    var k = track.kind, fl = track.st.flavor, d = track.progs[Math.floor(b / 8) % 2][b % 4], lv = level, barLen = sd * 16, i, r = Math.random;
     // 0: drone, and a few lonely notes while the place is asleep
     if (s === 0 && b % 16 === 0) track.v = roll();   // every sixteen bars the track re-deals its kick pattern, arpeggio, voicing, bass and melodies
     var v = track.v; curD = d;
+    if (s === 0 && ebbG) { ebbG.gain.setTargetAtTime(v.pad * (0.82 + 0.18 * Math.sin(b * Math.PI / 4)), t, 0.6); gritWet.gain.setTargetAtTime(v.grit * 0.4, t, 0.4); gritDry.gain.setTargetAtTime(1 - v.grit * 0.5, t, 0.4); }
     if (s === 0 && b % 2 === 0) [osc('sine', deg(0, -1), t, barLen * 2, L.drone.g, 0.04, 1.4, 1.6), osc('triangle', deg(0, 0), t, barLen * 2, L.drone.g, 0.035, 1.6, 1.6), osc('sine', deg(4, 0), t, barLen * 2, L.drone.g, 0.03, 1.8, 1.6)].forEach(function (o) { bend.connect(o.detune); });
     // echoes of what the ball just hit: each one comes back twice, quieter each time, then it is gone
     for (i = ghost.length - 1; i >= 0; i--) { var gh = ghost[i]; if (gh.s === s && b > gh.bar) { hit(gh.v, t + (k === 'lofi' && gh.v !== 'k' ? 0.012 : 0), gh.vel * (gh.life === 2 ? 0.5 : 0.28), gh.m); if (--gh.life <= 0) ghost.splice(i, 1); } }
-    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 0.8, L.drone.g);
+    if (lv === 0 && ((s === 0 && b % 2 === 0) || (s === 10 && b % 4 === 1) || (s === 6 && b % 4 === 3))) keys(deg(d + [2, 4, 6, 8][Math.floor(r() * 4)], 1), t, barLen, 0.6, L.drone.g);
     // 1: chords, rootless, strummed a little
     if (L.chords.on && s === 0) for (i = 0; i < 4; i++) (k === 'lofi' ? keys : pad)(fold(deg(d + 2 + i * 2, 0)) - (v.inv && i === 3 ? 12 : 0), t + i * 0.022 + r() * 0.006, barLen * (k === 'lofi' ? 0.95 : 1.02), k === 'lofi' ? 0.9 : 0.8, L.chords.g);
+    if (L.chords.on && fl === 'tape' && s === 0) for (i = 0; i < 2; i++) pad(deg(d + 2 + i * 4, 0), t, barLen, 0.3, L.chords.g);   // the arcade keeps a faint tape-worn pad under its keys
+    if (L.chords.on && fl === 'vibes' && s === 0) osc('sine', deg(d + 8, 1), t + 0.05, barLen * 0.5, L.chords.g, 0.03, 0.004, 0.6);   // the alley rings a vibraphone note on top
     if (L.chords.on && k === 'lofi' && lv >= 3 && s === 10) for (i = 0; i < 3; i++) keys(deg(d + 4 + i * 2, 0), t + i * 0.02, barLen * 0.35, 0.5, L.chords.g);
     // 2: bass
     if (L.bass.on) {
-      if (k === 'lofi') { if (s === 0) { osc('sine', deg(d, -1), t, sd * 7, L.bass.g, 0.1, 0.012, 0.25); osc('triangle', deg(d, 0), t, sd * 6, L.bass.g, 0.06, 0.012, 0.2); osc('triangle', deg(d, -1), t, sd * 6, L.bass.g, 0.09, 0.012, 0.2); } if (s === 10) osc('triangle', deg(d + 4, -1), t, sd * 3.5, L.bass.g, 0.1, 0.012, 0.15); if (v.bp === 1 && s === 7) osc('sine', deg(d, -1), t + 0.02, sd * 2, L.bass.g, 0.12, 0.01, 0.1); if (s === 14 && (b % 2 || v.bp === 2)) osc('sine', deg(d + 6, -2) + (deg(d + 6, -2) < 36 ? 12 : 0), t, sd * 1.8, L.bass.g, 0.14, 0.01, 0.1); }
+      if (k === 'lofi') { if (s === 0) { osc('sine', deg(d, -1), t, sd * 7, L.bass.g, 0.065, 0.012, 0.25); osc('triangle', deg(d, 0), t, sd * 6, L.bass.g, 0.06, 0.012, 0.2); osc('triangle', deg(d, -1), t, sd * 6, L.bass.g, 0.09, 0.012, 0.2); } if (s === 10) osc('triangle', deg(d + 4, -1), t, sd * 3.5, L.bass.g, 0.1, 0.012, 0.15); if (v.bp === 1 && s === 7) osc('sine', deg(d, -1), t + 0.02, sd * 2, L.bass.g, 0.12, 0.01, 0.1); if (s === 14 && (b % 2 || v.bp === 2)) osc('sine', deg(d + 6, -2) + (deg(d + 6, -2) < 36 ? 12 : 0), t, sd * 1.8, L.bass.g, 0.14, 0.01, 0.1); }
       else if (k === 'synth') { if (s % 2 === 0) { var bo = (s === 6 || s === 14) ? 0 : -1; osc('sawtooth', deg(d, bo), t, sd * 1.7, L.bass.g, 0.13, 0.004, 0.1); osc('sine', deg(d, -1), t, sd * 1.7, L.bass.g, 0.03, 0.004, 0.1); } }
       else if ([0, 3, 6, 8, 11, 14].indexOf(s) >= 0) { osc('square', deg(s === 6 || s === 14 ? d + 4 : d, s === 11 ? 0 : -1), t, sd * 1.6, L.bass.g, 0.07, 0.004, 0.08); osc('sine', deg(d, -1), t, sd * 1.6, L.bass.g, 0.03, 0.004, 0.08); }
     }
@@ -1522,13 +1561,13 @@ var SND = (function () {
       var p = Math.floor(b / 2), ph = motif(v.mo + [0, 0, 1, 0][p % 4]), at = (b % 2) * 16 + s;
       if (p % 4 !== 3 || k !== 'lofi') for (i = 0; i < ph.length; i++) if (ph[i].s === at) {
         var m = pent(ph[i].i, k === 'lofi' ? (v.inv ? 2 : 1) : 2) - (k === 'lofi' ? 0 : 12), du = sd * ph[i].len * 1.1;
-        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); }
+        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m + 12, t, du * 0.5, L.lead.g, 0.03, 0.004, 0.25); }
         else if (k === 'synth') { osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, -9); osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, 9); }
         else { osc('square', m, t, du, L.lead.g, 0.06, 0.006, 0.15); osc('square', m + 12, t, du * 0.5, L.lead.g, 0.012, 0.006, 0.1); }
       }
     }
   }
-  function roll() { var r = Math.random; return { kp: 1 + Math.floor(r() * 5), arp: ARPS[Math.floor(r() * ARPS.length)], inv: r() < 0.5, bp: Math.floor(r() * 3), mo: 10 * Math.floor(r() * 400) }; }
+  function roll() { var r = Math.random; return { kp: 1 + Math.floor(r() * 5), arp: ARPS[Math.floor(r() * ARPS.length)], inv: r() < 0.5, bp: Math.floor(r() * 3), mo: 10 * Math.floor(r() * 400), grit: r() < 0.45 ? 0 : 0.35 + 0.65 * r(), pad: 0.75 + 0.35 * r() }; }
   function sched() {
     if (!ac || ac.state !== 'running' || !track) return;
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;   // the tab was asleep: pick the beat back up instead of rushing to catch up
@@ -1568,7 +1607,7 @@ var SND = (function () {
   function setPower(p) {
     power = p; level = Math.floor(p * 4 + 0.001); if (!ac || !track) return;
     var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st;
-    for (var n in L) { L[n].on = !!on[n]; L[n].g.gain.setTargetAtTime(on[n] ? (n === 'drone' && level >= 2 ? 0.5 : n === 'lead' && moodMul < 1 ? 0.35 : 1) : 0, t, on[n] ? 0.5 : 0.25); }
+    for (var n in L) { L[n].on = !!on[n]; L[n].g.gain.setTargetAtTime(on[n] ? TRIM[n] * (n === 'chords' && track.kind === 'lofi' ? 1.4 : 1) * (n === 'drone' && level >= 2 ? 0.5 : n === 'lead' && moodMul < 1 ? 0.35 : 1) : 0, t, on[n] ? 0.5 : 0.25); }
     baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)) * moodMul; tone.frequency.setTargetAtTime(baseTone, t, 0.6);
     mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, p), t, 0.8);
   }
@@ -1603,7 +1642,7 @@ var SND = (function () {
     tone.frequency.setTargetAtTime(baseTone * (kind === 'sand' ? 0.42 : kind === 'air' ? 1.5 : 1), t, 0.12);                    // sand muffles; a jump brightens
     shim.gain.setTargetAtTime(kind === 'slick' ? 0.5 : 0, t, 0.15); fbG.gain.setTargetAtTime(kind === 'slick' ? 0.55 : 0.34, t, 0.15);   // oil smears the chords into the echo
     bend.offset.setTargetAtTime(kind === 'slope' ? 35 * (dir || 0) : kind === 'air' ? 60 : aimBend, t, 0.2);                       // a slope leans the drone sharp or flat
-    if (kind === 'air') L.bass.g.gain.setTargetAtTime(0, t, 0.05); else if (L.bass.on) L.bass.g.gain.setTargetAtTime(1, t, 0.1);   // the bass drops out while the ball is in the air
+    if (kind === 'air') L.bass.g.gain.setTargetAtTime(0, t, 0.05); else if (L.bass.on) L.bass.g.gain.setTargetAtTime(TRIM.bass, t, 0.1);   // the bass drops out while the ball is in the air
   }
   /* pulling back to aim: the drone opens and leans sharp, and a fifth swells in. Letting go resolves it */
   function aim(pw) {
@@ -1659,7 +1698,7 @@ var SND = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
-  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, openAll: false };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, seenHaz: {}, openAll: false };
   var cv, slugT = 0, toastT = 0;
   /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
   var ICON = {
@@ -1691,7 +1730,7 @@ var SND = (function () {
 
   /* ---------- save: unlocks and records live on this device ---------- */
   function loadSave() {
-    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
   function checkUnlocks() {
@@ -1732,6 +1771,24 @@ var SND = (function () {
     later(function () { fn(); later(function () { $('cut').className = ''; }, 380); }, hold || 320);
   }
 
+  /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
+  var HAZ = [
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET' }, 'Slows the ball hard.'],
+    ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL' }, 'The ball barely slows down.'],
+    ['slope', function (w) { return any(w.push); }, { road: 'SLOPE' }, 'Pushes the ball the way the arrows point.'],
+    ['jump', function (w) { return any(w.jump); }, { road: 'JUMP PAD' }, 'Hit it fast and the ball flies over what comes next.'],
+    ['pipe', function (w) { return w.pipes.length; }, { road: 'PIPE' }, 'In at the dark mouth, out at the amber one.'],
+    ['spin', function (w) { return w.bars.some(function (b) { return b.kind === 'spin'; }); }, { road: 'SWEEPER' }, 'Turns on its own and knocks the ball away, even while you aim.'],
+    ['flip', function (w) { return w.bars.some(function (b) { return b.kind === 'flip'; }); }, { road: 'FLIPPERS' }, 'They snap on a timer. Wait for the gap.'],
+    ['bumper', function (w) { return w.bumpers.length; }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
+    ['pins', function (w) { return w.pins.length; }, { road: 'PINS' }, 'A fast ball knocks them down for tickets. A slow one bounces off.']
+  ], legT = 0;
+  function has(w, t) { for (var i = 0; i < w.cells.length; i++) if (w.cells[i] === t) return true; return false; }
+  function any(a) { if (a) for (var i = 0; i < a.length; i++) if (a[i]) return true; return false; }
+  function hazards(w) { return HAZ.filter(function (h) { return h[1](w); }).map(function (h) { return { key: h[0], name: h[2][w.theme] || h[2].road, text: h[3] }; }); }
+  function legend(items, secs) { $('legend').innerHTML = items.map(function (h) { return '<p><b>' + h.name + '</b> ' + esc(h.text) + '</p>'; }).join(''); $('legend').className = items.length ? 'on' : ''; legT = secs; }
+
   /* ---------- run and hole lifecycle ---------- */
   function newRun(courseId, saved) {
     G.run = saved || { course: courseId, seed: (Math.random() * 2147483647) | 0, hole: 0, spare: SPARE0, tickets: 0, owned: {}, strokes: 0, aces: 0, earned: 0, lost: 0, news: [] };
@@ -1757,6 +1814,13 @@ var SND = (function () {
     else if (r.hole === HOLES - 1) toast('The big one. Everything this place has, in one hole.');
     else toast(c.lines[(r.seed + r.hole * 7) % c.lines.length]);
     $('hint').hidden = !(r.hole === 0 && !S.reached.road);
+    // prizes are on the hole now: one behind each flag on a two-cup hole, or one sitting on the green
+    var orng = mulberry32(((r.seed ^ 0x9e3779) + r.hole * 7717) | 0), note = [], say = function (id) { var u = UP_BY_ID[id]; return u.name + '. ' + u.desc((r.owned[id] || 0) + 1); };
+    if (w.cup2) { var of = rollOffers(r.owned, orng, 2, S.unlocked).sort(function (a, b) { return UP_BY_ID[a].rar - UP_BY_ID[b].rar; }); h.prizeA = of[0]; h.prizeB = of[1] || of[0]; if (h.prizeA) note.push({ name: 'RED FLAG', text: say(h.prizeA) }, { name: 'AMBER FLAG', text: say(h.prizeB) }); }
+    if (w.prize && !w.prize.got) { h.pick = rollOffers(r.owned, orng, 1, S.unlocked)[0]; if (h.pick) note.push({ name: 'ON THE GREEN', text: say(h.pick) }); }
+    h.note = note;
+    var fresh = hazards(w).filter(function (z) { return !S.seenHaz[z.key]; }).slice(0, 2);   // first meeting: say what it is and what it does
+    fresh.forEach(function (z) { S.seenHaz[z.key] = 1; }); legend(note.concat(fresh), note.length + fresh.length ? 9 : 0); if (fresh.length) save();
   }
   function track() {
     var r = G.run, html = '';
@@ -1773,7 +1837,7 @@ var SND = (function () {
       var a = ang + (k % 2 ? 1 : -1) * 0.03 * Math.ceil(k / 2), b = newBall(h.pos.x, h.pos.z, Math.cos(a) * v, Math.sin(a) * v, m);
       b.delay = 0.16 * k; h.pending.push(b);
     }
-    SND.play('putt', pw); $('hint').hidden = true; hud();
+    SND.play('putt', pw); $('hint').hidden = true; if (legT > 0 && legT < 900) legT = Math.min(legT, 2.5); hud();
   }
   function stepOnce() {
     var h = G.h, i; h.t += STEP;
@@ -1810,10 +1874,11 @@ var SND = (function () {
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
       else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
+      else if (e.type === 'prize') { var pu = grant(h.pick); GFX.burst(e.x, 0.5, e.z, C.amber, 24, 2.4, 4); if (pu) { toast('On the green: ' + pu.name + '. ' + pu.desc(G.run.owned[pu.id]), true); hud(); } }
       else if (e.type === 'land') { SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
-        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; } else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
+        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; h.alt = !!e.alt; } else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
       }
     }
     ev.length = 0;
@@ -1840,6 +1905,15 @@ var SND = (function () {
     h.phase = 'aim'; hud();
   }
 
+  /* a prize won on the hole goes straight into the bag: no counter, no price */
+  function grant(id) {
+    var r = G.run, u = UP_BY_ID[id], c = COURSE_BY_ID[r.course]; if (!u) return null;
+    var p0 = power(); r.owned[u.id] = (r.owned[u.id] || 0) + 1; if (u.id === 'mull') r.spare = Math.min(SPARE_MAX, r.spare + 2);
+    r.mods = computeMods(r.owned); if (G.h && G.h.ctx) G.h.ctx.mods = r.mods;
+    var p1 = power(); if (Math.floor(p1 * 4 + 0.001) > Math.floor(p0 * 4 + 0.001)) { r.wake = c.stages[Math.floor(p1 * 4 + 0.001) - 1]; SND.play('wake'); }
+    GFX.setPower(p1, r.mods); SND.setPower(mpower()); SND.play('buy'); S.seen[u.id] = 1; return u;
+  }
+
   /* ---------- beat 1: the result, stamped over the scene ---------- */
   function holeDone(picked) {
     var h = G.h, r = G.run, m = r.mods, s = picked ? h.par + 4 : h.strokes, diff = s - h.par, lines = [], gain = 0, spareD = 0;
@@ -1857,15 +1931,17 @@ var SND = (function () {
     var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
     var dead = r.spare < 0, last = r.hole === HOLES - 1;
     if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
+    var won = !picked && h.prizeA ? grant(h.alt ? h.prizeB : h.prizeA) : null;   // the cup you sank decides the prize
     var fresh = checkUnlocks(); save();
     $('st-name').textContent = scoreName(s, diff, picked);
     $('st-sub').textContent = (diff === 0 ? 'EVEN' : (diff > 0 ? '+' + diff : '' + diff)) + '  ·  ' + s + (s === 1 ? ' STROKE' : ' STROKES') + ' ON A PAR ' + h.par;
     var html = lines.map(function (l, i) { return '<li style="animation-delay:' + (0.3 + i * 0.12) + 's"><span>' + l[0] + '</span><b>' + l[1] + '</b></li>'; }).join('');
     if (r.spare !== before) html += '<li class="' + (r.spare < before ? 'bad' : '') + '" style="animation-delay:' + (0.3 + lines.length * 0.12) + 's"><span>SPARE STROKES</span><b>' + (r.spare > before ? '+' : '') + (r.spare - before) + '</b></li>';
-    fresh.forEach(function (n) { html += '<li class="new" style="animation-delay:.9s"><span>NEW AT THE COUNTER</span><b>' + esc(n.toUpperCase()) + '</b></li>'; });
-    $('st-lines').innerHTML = html; $('st-line').textContent = resultLine(s, diff, picked);
+    if (won) html += '<li class="new" style="animation-delay:.7s"><span>BEHIND THE ' + (h.alt ? 'AMBER' : 'RED') + ' FLAG</span><b>' + esc(won.name.toUpperCase()) + '</b></li>';
+    fresh.forEach(function (n) { html += '<li class="new" style="animation-delay:.9s"><span>NEW PRIZE UNLOCKED</span><b>' + esc(n.toUpperCase()) + '</b></li>'; });
+    $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
     G.screen = 'stamp'; hud(); $('hud').hidden = true; $('stamp').hidden = false;
-    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : (r.hole % 2 === 1 ? openShop : nextHole);
+    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;   // the prize counter screen is retired; openShop and its helpers below are no longer reached
     G.stampT = later(afterStamp, 2600 + lines.length * 250 + fresh.length * 900);
   }
   function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
@@ -1926,7 +2002,7 @@ var SND = (function () {
     $('end-sub').textContent = won ? (c.indoor ? 'Nine holes down. Somebody upstairs hit the house lights.' : 'Nine holes down. The rain quit. Somewhere east, the sky started to turn.') : 'Out of spare strokes on hole ' + (r.hole + 1) + ' of ' + HOLES + '. The night didn\'t care.';
     $('end-stats').innerHTML = '<li><span>Strokes</span><b>' + r.strokes + '</b></li><li><span>Holes-in-one</span><b>' + r.aces + '</b></li><li><span>Tickets won</span><b>' + r.earned + '</b></li><li><span>Prizes taken</span><b>' + upgradeCount(r.owned) + '</b></li>';
     var news = [];
-    if (r.news.length) news.push('New at the prize counter: ' + r.news.join(', ') + '.');
+    if (r.news.length) news.push('New prizes unlocked: ' + r.news.join(', ') + '.');
     if (nxt && courseOpen(nxt) && (S.reached[c.id] || 0) >= 5 ) { news.push(nxt.name + ' is open.'); }
     if (won && S.best[c.id] === r.strokes) news.push('Best night here: ' + r.strokes + ' strokes.');
     $('end-news').textContent = news.join(' '); show('ov-end');
@@ -1952,7 +2028,7 @@ var SND = (function () {
     $('bag-list').innerHTML = list.length ? list.map(function (u) {
       var open = isOpen(u, S.unlocked), n = r ? r.owned[u.id] || 0 : 0;
       return '<div class="card flat' + (open ? '' : ' lock') + '">' + icon(u.id) + '<span class="c-name">' + esc(u.name) + '</span><span class="c-rar">' + (book ? RAR[u.rar] : 'x' + n) + '</span><span class="c-desc">' + esc(open ? u.desc(Math.max(1, n)) : 'Locked. ' + u.how) + '</span></div>';
-    }).join('') : '<p class="voice">Nothing in the bag yet. The counter opens after every second hole.</p>';
+    }).join('') : '<p class="voice">Nothing in the bag yet. Prizes wait behind the flags on every second hole, and now and then on the green.</p>';
     $('ov-bag').hidden = false; $('ov-bag').scrollTop = 0;
   }
 
@@ -1995,6 +2071,7 @@ var SND = (function () {
   function onDown(e) {
     SND.init();
     if (G.screen !== 'play' || !G.h || G.h.phase !== 'aim' || G.drag) return;
+    if (legT > 0 && legT < 900) legT = 0.01;   // the notes clear the moment you start to aim
     G.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ang: 0, pw: 0, live: false };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not fatal */ }
   }
@@ -2048,6 +2125,7 @@ var SND = (function () {
       GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
     }
     if (slugT > 0) { slugT -= dt; if (slugT <= 0) $('slug').className = ''; }
+    if (legT > 0 && legT < 900) { legT -= dt; if (legT <= 0) $('legend').className = ''; }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').className = ''; }
     requestAnimationFrame(frame);
   }
@@ -2075,7 +2153,7 @@ var SND = (function () {
     $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; cut(c.slug, function () { newRun(c.id, null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
-    tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').textContent = m ? 'MAP' : 'CLOSE MAP'; });
+    tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').textContent = m ? 'MAP' : 'CLOSE MAP'; legend(m ? [] : (G.h.note || []).concat(hazards(G.h.world)), m ? 0 : 999); });
     tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').textContent = SND.isMuted() ? 'SOUND OFF' : 'SOUND ON'; });
     window.addEventListener('keydown', function (e) { if (e.key === ' ') { if (G.screen === 'stamp') afterStamp(); else ability('boost'); e.preventDefault(); } else if (e.key === 'h') ability('hop'); else if (e.key === 'b') ability('brake'); else if (e.key === 'm' && G.screen === 'play') $('b-map').click(); });
     if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();
