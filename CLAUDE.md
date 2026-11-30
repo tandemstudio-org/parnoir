@@ -42,7 +42,7 @@ python3 test/audio.py            # after any sound change
 
 The browser tests need Python Playwright and Chrome (`CHROME` env var if it is not at `/usr/bin/google-chrome`). If they cannot run, say so; do not claim they passed.
 
-Tanner wants changes pushed straight to `main`. The site updates a minute or two after a push. The repo must stay public: a private repo on a free org loses Pages and the site goes down.
+Tanner wants changes pushed straight to `main`. The site updates a minute or two after a push. After each push, also republish `index.html` to his Claude artifact (id deaaa8e4-1233-4081-965a-3e50d9bc4e41). The brand guide is a Design System artifact (id 7fc70506-fb0b-454d-8eda-f74c006c9b0d); keep it matching the game. The repo must stay public: a private repo on a free org loses Pages and the site goes down.
 
 The headless tests cannot hear the music, see the real fonts, or feel the drag on a phone. Say that when reporting, and let Tanner be the judge of feel.
 
@@ -84,4 +84,5 @@ These came from direct feedback. Do not undo them without asking.
 ## Housekeeping backlog
 
 - Remove the "UNLOCK ALL (PLAYTEST)" button on the course screen before any public release.
-- The brand guide and Tanner's three Par Noir skills (new hole, new course, QA) still describe the prize counter and the older text-heavy screens. Update them to match the game.
+- Tanner's three Par Noir skills (new hole, new course, QA) still describe the prize counter and the older text-heavy screens (QA still asks for `13-shop` screenshots and "takes a prize at most visits"). Update them to match the game. The brand guide was brought up to date on 2026-11-30.
+- The run track still draws amber diamonds after holes 2, 4, 6 and 8, where the prize counter used to open. They no longer mean anything.
