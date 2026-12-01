@@ -109,7 +109,8 @@ These came from direct feedback. Do not undo them without asking.
 - A hole in one is always three stars. The fly-over and neighbour holes are drawn in full by `ghostHole` (heights, ramps, hazard edges, bumpers, arms, tickets, cups), because the stripped-down ones read as made-up holes.
 - Playtest door (`?test`, `TESTDOOR` in `courses.js`): a hidden cup on every hole 3 to 8 under a white marker pole (the ball rolls through it), and a MINI GAMES list of all six in the hole picker. Tanner wants this closed before release.
 - The Bowling Alley is an old shut alley (from his photos): the course is laid over real lanes (boards, gutters, arrows) that run to pin decks under a faded teal masking unit; pink and mustard curtains and neon pins on the back wall; ball return, moulded seats, a bank under a dust sheet. No visible playtest button on the map (he said no); the door is the `?test` address only.
-- Still to do: the Arcade with an 80s/90s feel (photos described in project memory), a deep city under the Rooftop. Open: whether mini games can be replayed from the map for tickets, and whether worlds unlock by stars.
+- The Arcade is late 80s into the 90s (from his photos): patterned carpet, ranks of upright cabinets with lit marquees and pixel screens facing the camera end, a pinball row on the tee side, two sit-down racers by the tee, a claw machine by the cup, skee-ball lanes, a booth, neon tubes and a pinball-art mural on the back wall. It glows from the first hole and brightens as the place wakes; the red screen is its one red thing.
+- Still to do: a deep city under the Rooftop. Open: whether mini games can be replayed from the map for tickets, and whether worlds unlock by stars.
 
 ## Stars and hidden cups (2026-12-01)
 

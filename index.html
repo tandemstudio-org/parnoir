@@ -2277,20 +2277,102 @@ var GFX = (function () {
         var piv = new THREE.Group(); piv.rotation.order = 'YXZ'; piv.position.set(s[0], 0.45, s[1]); piv.add(beam); grp.add(piv); hole.wakes.push({ mat: bm2, at: 0.75, lo: 0.0, hi: 0.32, mode: 0 }); hole.search = { g: piv, ph: r() * 6 };
       }
     } else {
-      backWall();
-      // the row of cabinets. They boot in two waves, and one screen in the row is red
-      var scrA = new GB(), scrB = new GB(), scrR = new GB(), nCab = 0;
-      for (j = tRow + 1; j >= cRow - 1; j -= 2) for (k = -1; k <= 1; k += 2) {
-        s = spot(j, k, 1.5, 0.6); if (!s) continue;
-        var cx = s[0], cz = s[1], gbS = nCab === 2 ? scrR : (nCab & 1 ? scrB : scrA), sc = nCab === 2 ? COL.red : (nCab % 3 ? COL.bone : COL.amber); nCab++;
-        st.box(cx - 0.36, G0, cz - 0.34, cx + 0.36, 1.75, cz + 0.34, [0.16, 0.16, 0.18], 0, COL.pole); sh(cx - 0.36, cz - 0.34, cx + 0.36, cz + 0.34, 0, 1.75);
-        st.box(cx - 0.36, 0.7, cz + 0.34, cx + 0.36, 0.82, cz + 0.6, [0.3, 0.3, 0.32], 0); st.box(cx - 0.36, 1.55, cz + 0.34, cx + 0.36, 1.75, cz + 0.42, COL.bone, 0.1);
-        gbS.quad([cx - 0.27, 0.95, cz + 0.345], [cx + 0.27, 0.95, cz + 0.345], [cx + 0.27, 1.45, cz + 0.345], [cx - 0.27, 1.45, cz + 0.345], sc, 1);
-        gbS.flat(cx - 0.3, cz + 0.75, cx + 0.3, cz + 1.5, G0 + 0.004, [sc[0] * 0.16, sc[1] * 0.16, sc[2] * 0.16], 1);
+      /* the arcade, late 80s into the 90s (from Tanner's photos): a dark room on patterned carpet, ranks of upright cabinets with lit marquees and
+         screens, a row of pinball tables, a pair of sit-down racers, a claw machine, skee-ball against the back wall, a booth, neon tube lines
+         in blue, pink and orange and a pinball-art mural behind them. It boots in waves; one screen in the room is red */
+      var wzA = backWall() + 0.02, AR = mulberry32((world.seed ^ 0xa4c) >>> 0), aq = function (a, b) { return a + (b - a) * AR(); };
+      var NEON = [[1.25, 0.3, 0.8], [0.3, 1.0, 1.25], [1.25, 1.0, 0.3], [1.3, 0.6, 0.25], [0.4, 1.2, 0.5], [0.75, 0.45, 1.3]];
+      var nz = function (c, k2) { var g3 = (c[0] + c[1] + c[2]) / 3, m3 = mixc([g3, g3, g3 * 1.04], c, 0.35 + 0.65 * cl); k2 = k2 === undefined ? 1 : k2; return [m3[0] * k2, m3[1] * k2, m3[2] * k2]; };
+      var okA = function (x0, z0, x1, z1) { if (x1 > -0.7 && x0 < W + 0.7 && z1 > -0.6 && z0 < H + 0.6) { for (var b3 = Math.floor(z0 - 0.3); b3 <= Math.floor(z1 + 0.3); b3++) for (var a3 = Math.floor(x0 - 0.3); a3 <= Math.floor(x1 + 0.3); a3++) if (ins(a3, b3)) return false; } for (var q3 = 0; q3 < busy.length; q3++) { var bq3 = busy[q3]; if (x1 > bq3[0] && x0 < bq3[2] && z1 > bq3[1] && z0 < bq3[3]) return false; } for (q3 = 0; q3 < placed.length; q3++) if (placed[q3][0] > x0 - placed[q3][2] && placed[q3][0] < x1 + placed[q3][2] && placed[q3][1] > z0 - placed[q3][2] && placed[q3][1] < z1 + placed[q3][2]) return false; for (q3 = 0; q3 < hole.lamps.length; q3++) if (hole.lamps[q3].px > x0 - 0.2 && hole.lamps[q3].px < x1 + 0.2 && hole.lamps[q3].z > z0 - 0.2 && hole.lamps[q3].z < z1 + 0.2) return false; return true; };
+      var take = function (x0, z0, x1, z1) { if (!okA(x0, z0, x1, z1)) return false; busy.push([x0, z0, x1, z1, 3]); return true; };
+      var vq4 = function (gb, x0, y0, x1, y1, z, col, em) { gb.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], col, em); };
+      // the carpet: black, scattered with small bright shapes
+      var CY = G0 + 0.004, both = function (a, b, c, col) { st.tri(a, b, c, col, 0.75); st.tri(a, c, b, col, 0.75); };
+      for (i = 0; i < 1100; i++) {
+        var kx = aq(-30, W + 30), kz = aq(-3, H + 9), ka = aq(0, 6.3), kc = nz(NEON[(AR() * 6) | 0], 0.22), kk = (AR() * 3) | 0, kcs = Math.cos(ka), ksn = Math.sin(ka), ks = aq(0.06, 0.12);
+        var kp = function (u, v) { return [kx + (u * kcs - v * ksn) * ks, CY, kz + (u * ksn + v * kcs) * ks]; };
+        if (kk === 0) both(kp(-1, -0.7), kp(1, -0.7), kp(0, 1), kc);
+        else if (kk === 1) { both(kp(-1.6, -0.18), kp(1.6, -0.18), kp(1.6, 0.18), kc); both(kp(-1.6, -0.18), kp(1.6, 0.18), kp(-1.6, 0.18), kc); }
+        else { both(kp(-1.5, 0), kp(-0.5, 0.9), kp(-0.5, 0.5), kc); both(kp(-0.5, 0.9), kp(0.5, -0.5), kp(-0.5, 0.5), kc); both(kp(0.5, -0.5), kp(1.5, 0.4), kp(0.5, -0.9), kc); }
       }
-      glow(scrA, 0.5, 0.04, 1, 1); glow(scrB, 0.5, 0.04, 0.9, 2); glow(scrR, 0.75, 0.04, 1.1, 1);
-      sign(spot(tRow - 2, tSide, 2.5, 1.2) || spot(mid, -tSide, 2.5, 1.2), 'GAME', COL.amber, 0.75);
-      for (i = 0; i < 3; i++) { s = spot(Math.floor(r() * H), r() < 0.5 ? -1 : 1, 2.6 + r() * 1.5, 0.4); if (s) { st.prism(s[0], s[1], 0.2, G0, 0.5, 6, [0.24, 0.24, 0.26], 0, COL.bone); st.prism(s[0], s[1], 0.05, G0, 0.2, 5, COL.pole, 0); } }
+      // the back wall: a mural of bursts, bolts and stripes, and three neon tubes that step along it
+      var mur = function (c) { return nz(c, 0.5); };
+      for (i = 0; i < 7; i++) {
+        var mx = W / 2 + (i - 3) * 8.5 + aq(-2, 2), my = aq(1.6, 3.0), mk = i % 3, mc = mur(NEON[i % 6]), mc2 = mur(NEON[(i + 2) % 6]);
+        if (mk === 0) { var rays = 12, mr = aq(1.3, 2.0); for (k = 0; k < rays; k++) { var ra = k / rays * 6.283, rb = (k + 0.5) / rays * 6.283, rc = (k + 1) / rays * 6.283, rr2 = k & 1 ? mr : mr * 0.62; st.tri([mx, my, wzA], [mx + Math.cos(ra) * mr * 0.45, my + Math.sin(ra) * mr * 0.45, wzA], [mx + Math.cos(rb) * rr2, my + Math.sin(rb) * rr2, wzA], k & 1 ? mc : mc2, 0.45); st.tri([mx, my, wzA], [mx + Math.cos(rb) * rr2, my + Math.sin(rb) * rr2, wzA], [mx + Math.cos(rc) * mr * 0.45, my + Math.sin(rc) * mr * 0.45, wzA], k & 1 ? mc : mc2, 0.45); } }
+        else if (mk === 1) { var bz = [[-0.5, 1.5], [0.5, 1.5], [0.05, 0.35], [0.75, 0.35], [-0.55, -1.6], [-0.1, -0.2], [-0.8, -0.2]]; for (k = 1; k < bz.length - 1; k++) st.tri([mx + bz[0][0], my + bz[0][1], wzA], [mx + bz[k + 1][0], my + bz[k + 1][1], wzA], [mx + bz[k][0], my + bz[k][1], wzA], mc, 0.45), st.tri([mx + bz[0][0], my + bz[0][1], wzA], [mx + bz[k][0], my + bz[k][1], wzA], [mx + bz[k + 1][0], my + bz[k + 1][1], wzA], mc, 0.45); }
+        else for (k = 0; k < 5; k++) st.quad([mx - 2 + k * 0.7, 0.5, wzA], [mx - 1.65 + k * 0.7, 0.5, wzA], [mx - 0.25 + k * 0.7, 3.4, wzA], [mx - 0.6 + k * 0.7, 3.4, wzA], k & 1 ? mc : mc2, 0.4);
+      }
+      var tubes = new GB(), tcol = [[0.4, 0.7, 1.3], [1.3, 0.35, 0.85], [1.3, 0.65, 0.25]];
+      for (k = 0; k < 3; k++) { var ty = 3.75 + k * 0.24, tx = -32; while (tx < W + 32) { var tl = aq(4, 8), tup = AR() < 0.5 ? 0.24 : -0.24, ty2 = clamp(ty + (AR() < 0.6 ? tup : 0), 3.5, 4.6); vq4(tubes, tx, ty, tx + tl, ty + 0.05, wzA + 0.03, tcol[k], 1); if (ty2 !== ty) vq4(tubes, tx + tl - 0.05, Math.min(ty, ty2), tx + tl, Math.max(ty, ty2) + 0.05, wzA + 0.03, tcol[k], 1); tx += tl; ty = ty2; } }
+      glow(tubes, 0.25, 0.7, 1.2, 0);
+      // machines. Everything faces the camera end of the room so the screens show
+      var marq = new GB(), scrA = new GB(), scrB = new GB(), scrR = new GB(), lit = new GB(), nCab = 0, DARK = [[0.1, 0.1, 0.12], [0.08, 0.09, 0.16], [0.13, 0.08, 0.15], [0.07, 0.11, 0.12]];
+      var cab = function (cx, cz, fine) {
+        var hue = NEON[(AR() * 6) | 0], hue2 = NEON[(AR() * 6) | 0], body = DARK[(AR() * 4) | 0], red = nCab === 4, gbS = red ? scrR : (nCab & 1 ? scrB : scrA), sc = red ? COL.red : nz([[0.5, 0.9, 1.3], [0.6, 1.25, 0.6], [1.2, 0.6, 1.2], [1.25, 1.0, 0.5]][nCab % 4]); nCab++;
+        st.box(cx - 0.36, G0, cz - 0.34, cx + 0.36, 1.2, cz + 0.34, body, 0); st.box(cx - 0.36, 1.2, cz - 0.34, cx + 0.36, 1.82, cz + 0.2, body, 0, COL.pole); sh(cx - 0.36, cz - 0.34, cx + 0.36, cz + 0.34, 0, 1.8);
+        st.quad([cx + 0.365, 0.15, cz + 0.3], [cx + 0.365, 0.15, cz - 0.3], [cx + 0.365, 1.5, cz - 0.3], [cx + 0.365, 0.9, cz + 0.3], nz(hue, 0.6), 0.25); st.quad([cx - 0.365, 0.15, cz - 0.3], [cx - 0.365, 0.15, cz + 0.3], [cx - 0.365, 0.9, cz + 0.3], [cx - 0.365, 1.5, cz - 0.3], nz(hue, 0.6), 0.25);
+        st.box(cx - 0.36, 0.78, cz + 0.34, cx + 0.36, 0.9, cz + 0.62, [0.2, 0.2, 0.23], 0);   // the control panel
+        vq4(marq, cx - 0.33, 1.56, cx + 0.33, 1.78, cz + 0.205, nz(hue), 1); vq4(marq, cx - 0.2, 1.63, cx + 0.2, 1.71, cz + 0.21, nz(hue2, 1.3), 1);
+        vq4(st, cx - 0.33, 0.95, cx + 0.33, 1.52, cz + 0.342, [0.04, 0.04, 0.05], 0); vq4(gbS, cx - 0.27, 1.0, cx + 0.27, 1.47, cz + 0.346, sc, 1);
+        for (var px4 = 0; px4 < 5; px4++) { var pxx = cx - 0.23 + AR() * 0.38, pxy = 1.04 + AR() * 0.34, pxc = px4 < 2 ? [0.03, 0.03, 0.05] : nz(NEON[(px4 + nCab) % 6], 1.2); vq4(gbS, pxx, pxy, pxx + 0.05 + AR() * 0.08, pxy + 0.04 + (px4 === 4 ? 0.05 : 0), cz + 0.348, pxc, 1); }
+        if (fine) {
+          st.box(cx - 0.2, 0.9, cz + 0.44, cx - 0.17, 1.0, cz + 0.47, COL.pole, 0); st.prism(cx - 0.185, cz + 0.455, 0.04, 1.0, 1.06, 5, nz(hue2), 0.5);
+          for (var bq4 = 0; bq4 < 3; bq4++) lit.box(cx + 0.02 + bq4 * 0.1, 0.9, cz + 0.44 + (bq4 & 1) * 0.05, cx + 0.07 + bq4 * 0.1, 0.915, cz + 0.49 + (bq4 & 1) * 0.05, nz(NEON[(bq4 + nCab) % 6]), 1);
+          vq4(st, cx - 0.2, 0.25, cx + 0.2, 0.62, cz + 0.342, [0.16, 0.16, 0.18], 0); vq4(lit, cx - 0.12, 0.46, cx - 0.05, 0.54, cz + 0.345, [1.2, 0.7, 0.2], 1); vq4(lit, cx + 0.05, 0.46, cx + 0.12, 0.54, cz + 0.345, [1.2, 0.7, 0.2], 1);
+          gbS.flat(cx - 0.3, cz + 0.72, cx + 0.3, cz + 1.4, G0 + 0.006, [sc[0] * 0.14, sc[1] * 0.14, sc[2] * 0.14], 1);
+        }
+      };
+      var pinball = function (cx, cz) {
+        var hue = NEON[(AR() * 6) | 0], hue2 = NEON[(AR() * 6) | 0], z0 = cz - 0.62, z1 = cz + 0.62;
+        for (var lq = 0; lq < 4; lq++) { var lx3 = cx + (lq & 1 ? 0.27 : -0.27), lz3 = lq & 2 ? z1 - 0.06 : z0 + 0.06; st.box(lx3 - 0.025, G0, lz3 - 0.025, lx3 + 0.025, 0.72, lz3 + 0.025, [0.5, 0.5, 0.52], 0); }
+        st.quad([cx - 0.32, 0.72, z1], [cx + 0.32, 0.72, z1], [cx + 0.32, 0.86, z1], [cx - 0.32, 0.86, z1], nz(hue, 0.6), 0.3); st.quad([cx + 0.32, 0.72, z1], [cx + 0.32, 0.72, z0], [cx + 0.32, 1.04, z0], [cx + 0.32, 0.86, z1], nz(hue, 0.6), 0.3); st.quad([cx - 0.32, 0.72, z0], [cx - 0.32, 0.72, z1], [cx - 0.32, 0.86, z1], [cx - 0.32, 1.04, z0], nz(hue, 0.6), 0.3);
+        st.quad([cx - 0.32, 0.86, z1], [cx + 0.32, 0.86, z1], [cx + 0.32, 1.04, z0], [cx - 0.32, 1.04, z0], [0.07, 0.07, 0.1], 0);   // the playfield under glass, sloping up to the back
+        for (lq = 0; lq < 6; lq++) { var fu = aq(-0.24, 0.24), fv = aq(0.1, 0.9), fy3 = 0.862 + 0.18 * fv + 0.004, fz3 = z1 - 1.24 * fv, fc = nz(NEON[(lq + nCab) % 6], 0.9); lit.quad([cx + fu - 0.04, fy3, fz3 + 0.04], [cx + fu + 0.04, fy3, fz3 + 0.04], [cx + fu + 0.04, fy3 + 0.012, fz3 - 0.04], [cx + fu - 0.04, fy3 + 0.012, fz3 - 0.04], fc, 1); }
+        st.box(cx - 0.34, 1.04, z0 - 0.02, cx + 0.34, 1.86, z0 + 0.2, [0.1, 0.1, 0.13], 0, COL.pole); vq4(marq, cx - 0.29, 1.12, cx + 0.29, 1.8, z0 + 0.205, nz(hue2, 0.9), 1); vq4(marq, cx - 0.16, 1.5, cx + 0.16, 1.68, z0 + 0.21, nz(hue, 1.3), 1);
+        sh(cx - 0.32, z0, cx + 0.32, z1, 0.72, 1.0); sh(cx - 0.34, z0, cx + 0.34, z0 + 0.2, 1.04, 1.86);
+      };
+      var racer = function (cx, cz, hue) {
+        st.box(cx - 0.42, G0, cz - 0.9, cx + 0.42, 1.5, cz - 0.3, nz(hue, 0.55), 0.1, COL.pole); vq4(st, cx - 0.36, 0.8, cx + 0.36, 1.42, cz - 0.298, [0.04, 0.04, 0.05], 0); vq4(scrB, cx - 0.31, 0.85, cx + 0.31, 1.37, cz - 0.294, nz([0.5, 0.9, 1.3]), 1);
+        st.box(cx - 0.42, 1.5, cz - 0.9, cx + 0.42, 1.78, cz - 0.42, [0.1, 0.1, 0.12], 0); vq4(marq, cx - 0.38, 1.54, cx + 0.38, 1.74, cz - 0.415, nz(hue), 1);
+        st.box(cx - 0.3, 0.55, cz - 0.3, cx + 0.3, 0.74, cz - 0.08, [0.14, 0.14, 0.16], 0); st.prism(cx, cz - 0.02, 0.15, 0.62, 0.68, 8, [0.06, 0.06, 0.07], 0, null, 0.15);
+        st.box(cx - 0.32, G0, cz - 0.3, cx + 0.32, 0.12, cz + 0.85, nz(hue, 0.4), 0.05); st.box(cx - 0.24, 0.12, cz + 0.3, cx + 0.24, 0.42, cz + 0.8, [0.1, 0.1, 0.12], 0); st.box(cx - 0.24, 0.42, cz + 0.66, cx + 0.24, 1.05, cz + 0.8, [0.1, 0.1, 0.12], 0, nz(hue, 0.7));
+        sh(cx - 0.42, cz - 0.9, cx + 0.42, cz - 0.3, 0, 1.78); sh(cx - 0.24, cz + 0.3, cx + 0.24, cz + 0.8, 0, 1.0);
+      };
+      var claw = function (cx, cz) {
+        var fr = nz([1.2, 0.3, 0.75], 0.7), glassG = new GB();
+        st.box(cx - 0.45, G0, cz - 0.45, cx + 0.45, 0.75, cz + 0.45, fr, 0.12); st.box(cx - 0.45, 1.75, cz - 0.45, cx + 0.45, 2.0, cz + 0.45, fr, 0.12, COL.pole);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c4) { st.box(cx + c4[0] * 0.45 - (c4[0] > 0 ? 0.05 : 0), 0.75, cz + c4[1] * 0.45 - (c4[1] > 0 ? 0.05 : 0), cx + c4[0] * 0.45 + (c4[0] > 0 ? 0 : 0.05), 1.75, cz + c4[1] * 0.45 + (c4[1] > 0 ? 0 : 0.05), fr, 0.12); });
+        vq4(glassG, cx - 0.4, 0.75, cx + 0.4, 1.75, cz - 0.4, [0.5, 0.48, 0.36], 1); glassG.flat(cx - 0.4, cz - 0.4, cx + 0.4, cz + 0.4, 0.752, [0.42, 0.4, 0.3], 1); glow(glassG, 0.5, 0.5, 1, 0);
+        for (var pq2 = 0; pq2 < 9; pq2++) { var ppx = cx + aq(-0.3, 0.3), ppz = cz + aq(-0.3, 0.3), ppr = aq(0.07, 0.12); st.prism(ppx, ppz, ppr, 0.755, 0.755 + ppr * 1.6, 5, nz(NEON[pq2 % 6], 0.9), 0.5, null, ppr * 0.5); }
+        st.box(cx + 0.08, 1.35, cz - 0.02, cx + 0.1, 1.75, cz, COL.pole, 0); st.prism(cx + 0.09, cz - 0.01, 0.03, 1.22, 1.35, 3, [0.7, 0.7, 0.72], 0, null, 0.09);
+        vq4(marq, cx - 0.4, 1.79, cx + 0.4, 1.96, cz + 0.455, nz([1.25, 1.0, 0.3]), 1); sh(cx - 0.45, cz - 0.45, cx + 0.45, cz + 0.45, 0, 2);
+      };
+      var skee = function (cx, zb) {
+        st.box(cx - 0.36, G0, zb + 0.5, cx + 0.36, 0.5, zb + 2.6, [0.12, 0.1, 0.16], 0); st.quad([cx - 0.3, 0.5, zb + 2.6], [cx + 0.3, 0.5, zb + 2.6], [cx + 0.3, 0.74, zb + 0.6], [cx - 0.3, 0.74, zb + 0.6], nz([0.9, 0.7, 0.4], 0.6), 0.1);
+        st.box(cx - 0.4, G0, zb, cx + 0.4, 1.9, zb + 0.6, [0.1, 0.1, 0.13], 0, COL.pole); vq4(st, cx - 0.34, 0.8, cx + 0.34, 1.5, zb + 0.602, nz([0.3, 0.5, 0.9], 0.4), 0.2);
+        [[0, 1.3, 0.09], [0, 1.08, 0.13], [-0.2, 1.36, 0.07], [0.2, 1.36, 0.07], [0, 0.9, 0.16]].forEach(function (rg2, q5) { for (var sg = 0; sg < 8; sg++) { var e0 = sg / 8 * 6.283, e1 = (sg + 1) / 8 * 6.283; lit.quad([cx + rg2[0] + Math.cos(e0) * rg2[2], rg2[1] + Math.sin(e0) * rg2[2], zb + 0.606], [cx + rg2[0] + Math.cos(e1) * rg2[2], rg2[1] + Math.sin(e1) * rg2[2], zb + 0.606], [cx + rg2[0] + Math.cos(e1) * (rg2[2] + 0.025), rg2[1] + Math.sin(e1) * (rg2[2] + 0.025), zb + 0.606], [cx + rg2[0] + Math.cos(e0) * (rg2[2] + 0.025), rg2[1] + Math.sin(e0) * (rg2[2] + 0.025), zb + 0.606], nz(NEON[q5 % 6]), 1); } });
+        vq4(marq, cx - 0.36, 1.58, cx + 0.36, 1.84, zb + 0.605, nz([1.3, 0.6, 0.25]), 1); sh(cx - 0.4, zb, cx + 0.4, zb + 0.6, 0, 1.9);
+      };
+      // beside the lane: ranks of two or three, a pinball row on one side, the racers by the tee, the claw near the cup
+      var pinSide = tSide, rk = 0, lampN = 0;
+      for (j = H - 1; j >= 1; j -= 2.4, rk++) for (k = -1; k <= 1; k += 2) {
+        var ex0 = edgeX(clamp(Math.floor(j), 0, H - 1), k); if (ex0 === null) continue;
+        var isPin = k === pinSide && rk >= 1 && rk <= 3, any = false;
+        for (var cq = 0; cq < 3; cq++) { var ccx = ex0 + k * (1.25 + cq * 0.8), ccz = j + 0.5; if (isPin) { if (take(ccx - 0.38, ccz - 0.68, ccx + 0.38, ccz + 0.68)) { pinball(ccx, ccz); any = true; } } else if (take(ccx - 0.4, ccz - 0.4, ccx + 0.4, ccz + 0.66)) { cab(ccx, ccz, true); any = true; } }
+        if (any && lampN++ % 2 === 0) hole.lamps.push({ x: ex0 + k * 1.6, z: j + 1.5, px: -99, y: 1.5, at: 0, col: nz(NEON[(rk + (k > 0 ? 1 : 0)) % 6]), rad: 3.8, sign: true, on: 0 });
+      }
+      s = spot(tRow + 1, -tSide, 2.0, 1.0) || spot(tRow - 1, -tSide, 2.2, 1.0); if (s) { racer(s[0] - 0.5, s[1], [1.25, 1.0, 0.3]); racer(s[0] + 0.5, s[1], [0.3, 1.0, 1.25]); }
+      s = spot(cRow, tSide, 1.9, 0.6) || spot(cRow + 2, -tSide, 1.9, 0.6); if (s) claw(s[0], s[1]);
+      // against the back wall: skee-ball lanes, more cabinets, and a booth in the corner
+      for (i = 0; i < 4; i++) { var skx = W / 2 - 7.2 + i * 0.95; if (take(skx - 0.42, wzA, skx + 0.42, wzA + 2.7)) skee(skx, wzA); }
+      for (i = 0; i < 12; i++) { var bwx = W / 2 + 3.2 + i * 0.82; if (take(bwx - 0.4, wzA + 0.1, bwx + 0.4, wzA + 1.1)) cab(bwx, wzA + 0.45, false); }
+      for (i = 0; i < 10; i++) { bwx = W / 2 - 11.8 - i * 0.82; if (take(bwx - 0.4, wzA + 0.1, bwx + 0.4, wzA + 1.1)) cab(bwx, wzA + 0.45, false); }
+      // the far aisles on both sides, past the next lanes: ranks of machines fading into the dark
+      for (k = -1; k <= 1; k += 2) for (j = H + 2; j > 0; j -= 3.2) for (i = 0; i < 7; i++) { var fx3 = k < 0 ? -15 - i * 0.82 : W + 15 + i * 0.82; if (take(fx3 - 0.4, j - 0.4, fx3 + 0.4, j + 0.66)) { if ((Math.floor(j) + i) % 9 === 4) pinball(fx3, j + 0.2); else cab(fx3, j, false); } }
+      var bx3 = W / 2 - 4.6, bz3 = wzA + 0.9; if (take(bx3 - 0.9, wzA, bx3 + 0.9, wzA + 1.9)) { var teal = nz([0.2, 0.75, 0.72], 0.7); st.box(bx3 - 0.8, G0, bz3 - 0.8, bx3 + 0.8, 0.45, bz3 - 0.4, teal, 0.05); st.box(bx3 - 0.8, 0.45, bz3 - 0.8, bx3 + 0.8, 1.15, bz3 - 0.66, teal, 0.05, COL.bone); st.box(bx3 - 0.8, G0, bz3 + 0.5, bx3 + 0.8, 0.45, bz3 + 0.9, teal, 0.05); st.box(bx3 - 0.8, 0.45, bz3 + 0.76, bx3 + 0.8, 1.15, bz3 + 0.9, teal, 0.05, COL.bone); st.box(bx3 - 0.6, 0.66, bz3 - 0.22, bx3 + 0.6, 0.72, bz3 + 0.32, [0.7, 0.68, 0.64], 0); st.box(bx3 - 0.05, G0, bz3 + 0.0, bx3 + 0.05, 0.66, bz3 + 0.1, COL.pole, 0); }
+      glow(marq, 0.25, 0.55, 1.05, 1); glow(scrA, 0.5, 0.42, 1, 1); glow(scrB, 0.5, 0.38, 0.95, 2); glow(scrR, 0.75, 0.3, 1.1, 1); glow(lit, 0.5, 0.5, 1, 0);
+      sign(spot(tRow - 2, tSide, 3.6, 1.2) || spot(mid, -tSide, 3.6, 1.2), 'GAME', COL.amber, 0.75);
     }
 
     mesh(st.geo(), worldMat);
