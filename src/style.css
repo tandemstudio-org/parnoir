@@ -156,3 +156,6 @@ html.fl .ov, html.fl #hud { opacity: 0; }
 #stamp { padding: 0 20px 150px; justify-content: flex-end; }
 #st-name { font-size: clamp(40px, 13vw, 72px); }
 #st-lines { margin-top: 10px; }
+
+.btn.nudge { animation: nudge 1.4s ease-in-out 6; }
+@keyframes nudge { 50% { border-color: var(--amber); box-shadow: 0 0 12px rgba(242,182,48,.45); } }

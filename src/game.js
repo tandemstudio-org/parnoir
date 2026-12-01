@@ -82,7 +82,7 @@
   var HAZ = [
     ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL' }, 'Swallows the ball. You replay the stroke from where you stood.'],
     ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT' }, 'Slows the ball hard.'],
-    ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back.'],
+    ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back. Feeling queasy? Pull the cord to steady the view.'],
     ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL', deck: 'WET DECK' }, 'The ball barely slows down.'],
     ['slope', function (w) { return any(w.push); }, { road: 'SLOPE' }, 'Pushes the ball the way the arrows point.'],
     ['jump', function (w) { return any(w.jump); }, { road: 'JUMP PAD' }, 'Hit it fast and the ball flies over what comes next.'],
@@ -118,6 +118,8 @@
     GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)], rest); GFX.setMode('play'); if (fall) GFX.fallShot(w); else if (rest.length) GFX.tourShot(w); else GFX.introShot(w);
     SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0, !!r.bright); r.bright = false; SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
     $('b-map').classList.remove('on');
+    $('b-steady').hidden = !w.roll; $('b-steady').classList.toggle('on', !!S.flags.steady);   // the rip cord: only on a deck that rolls
+    $('b-steady').classList.toggle('nudge', !!w.roll && !S.flags.cordSeen); if (w.roll && !S.flags.cordSeen) { S.flags.cordSeen = true; save(); }   // it glows the first time, so it is found before anyone feels queasy
     G.screen = 'play'; show(null); hud(); track();
     r.spot = null; r.wake = null;   // no slugline and no narration at the start of a hole: the place and the track carry it
     $('hint').hidden = !(r.hole === 0 && !S.reached.road);
@@ -417,7 +419,7 @@
     try { GFX.init(cv); } catch (e) { $('fatal').hidden = false; $('fatal').textContent = 'This game needs WebGL, and this browser would not start it. Try another browser.'; return; }
     loadSave();
     // the three corner buttons are drawings, not words
-    var BI = { 'b-exit': ['Back to the places. Your run is kept', '<path d="M13 5l-7 7 7 7"/><path class="a" d="M6 12h13"/>'], 'b-snd': ['Sound is on', '<path d="M4 9h4l5-4v14l-5-4H4z"/><path class="a" d="M17 9q2.5 3 0 6"/>'], 'b-bag': ['Your bag of prizes', '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'], 'b-map': ['Map of the hole, with notes', '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path class="a" d="M9 4v14M15 6v14"/>'] };
+    var BI = { 'b-exit': ['Back to the places. Your run is kept', '<path d="M13 5l-7 7 7 7"/><path class="a" d="M6 12h13"/>'], 'b-steady': ['Rip cord: steady the deck', '<path d="M12 2v10"/><path d="M8 2h8"/><circle class="a" cx="12" cy="16.5" r="4"/>'], 'b-snd': ['Sound is on', '<path d="M4 9h4l5-4v14l-5-4H4z"/><path class="a" d="M17 9q2.5 3 0 6"/>'], 'b-bag': ['Your bag of prizes', '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'], 'b-map': ['Map of the hole, with notes', '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path class="a" d="M9 4v14M15 6v14"/>'] };
     Object.keys(BI).forEach(function (k) { $(k).innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + BI[k][1] + '</svg>'; $(k).setAttribute('aria-label', BI[k][0]); $(k).classList.add('ico'); });
     $('h-par').parentNode.hidden = true;
     // film grain: one small tile of noise, laid over the picture and nudged a few times a second
@@ -445,6 +447,8 @@
       if (G.screen !== 'play' || !G.run) return; var r = G.run; r.strokes -= (G.h && G.h.strokes) || 0; delete r.mods; S.paused[r.course] = r; save();
       SND.play('click'); G.run = null; G.h = null; GFX.setMode('play'); courses();
     });
+    tap('b-steady', function () { S.flags.steady = !S.flags.steady; save(); GFX.setSteady(S.flags.steady); SND.play('click'); $('b-steady').classList.toggle('on', S.flags.steady); $('b-steady').setAttribute('aria-label', S.flags.steady ? 'The deck is steady. Tap to let it roll' : 'Rip cord: steady the deck'); });
+    GFX.setSteady(!!S.flags.steady);
     tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').classList.toggle('off', SND.isMuted()); $('b-snd').setAttribute('aria-label', SND.isMuted() ? 'Sound is off' : 'Sound is on'); });
     window.addEventListener('keydown', function (e) { if (e.key === ' ') { if (G.screen === 'stamp') afterStamp(); else ability('boost'); e.preventDefault(); } else if (e.key === 'h') ability('hop'); else if (e.key === 'b') ability('brake'); else if (e.key === 'm' && G.screen === 'play') $('b-map').click(); });
     if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();

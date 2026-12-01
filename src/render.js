@@ -2,7 +2,7 @@
 /* ===== render: clean low-poly on three.js. Flat facets, one hard key light, lamp pools, hard cast shadows. No textures, no grain. ===== */
 var GFX = (function () {
   var skyline = [], renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, stars, gridMat, gridMesh, wire = false, baseFov = 60, worldMat, PR = 1;
-  var aspect = 0.75, hole = null, power = 0, reduced = false, sunrise = 0, flash = 0, ltT = 9, thunderCb = null, rain, rainGeo, rainSeed = [], RN = 170;
+  var steady = false, aspect = 0.75, hole = null, power = 0, reduced = false, sunrise = 0, flash = 0, ltT = 9, thunderCb = null, rain, rainGeo, rainSeed = [], RN = 170;
   var ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
   var cam = { mode: 'title', p: [0, 8, 8], l: [0, 0, 0], t: 0, k: 6 };
   var V3 = function (x, y, z) { return new THREE.Vector3(x, y, z); };
@@ -818,7 +818,7 @@ var GFX = (function () {
     } else for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
     if (cam.k < 6) cam.k = Math.min(6, cam.k + dt * 2.2);
     camera.position.set(cam.p[0], cam.p[1], cam.p[2]); camera.lookAt(cam.l[0], cam.l[1], cam.l[2]);
-    if (w.roll && !reduced) camera.rotateZ(-0.035 * rollAt(w, (s && s.t) || time));   // the deck rolls: the horizon leans the way the ball will drift
+    if (w.roll && !reduced && !steady) camera.rotateZ(-0.035 * rollAt(w, (s && s.t) || time));   // the deck rolls: the horizon leans the way the ball will drift
     skyGroup.position.set(cam.p[0], 0, cam.p[2]);
     renderer.render(scene, camera);
   }
@@ -853,5 +853,5 @@ var GFX = (function () {
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();
