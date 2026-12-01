@@ -62,8 +62,10 @@ var COURSES = [
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
 
 /* what the generator is asked for on hole h (0-based) of a course */
+// the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
+var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6, pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 

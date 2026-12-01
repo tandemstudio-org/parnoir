@@ -241,20 +241,48 @@ var GFX = (function () {
 
   /* ---------- per-hole scene ---------- */
   /* a hole still to come, drawn plainly out in the lot: floor, rails, blocks and a flag. No lights of its own */
+  // a hole drawn away from the one in play (the next holes, and the fly-over): the same layout you will play, with its heights, ramps, hazard edges, bumpers, arms, tickets and cups
   function ghostHole(st, w, ox, oz, pal) {
-    var W = w.w, H = w.h, c = w.cells, i, j, th = 0.14, G0 = -0.14;
+    var W = w.w, H = w.h, c = w.cells, i, j, th = 0.14, G0 = -0.14, cau = [1.5, 1.0, 0.34], amb = [1.4, 0.92, 0.3];
     function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && c[b * W + a] !== T.VOID; }
+    function hf(a, b) { return w.hi && ins(a, b) ? w.hi[b * W + a] : 0; } function hn(a, b) { return w.lo && ins(a, b) ? w.lo[b * W + a] : 0; }
+    function wet(a, b) { return ins(a, b) && c[b * W + a] === T.WATER; }
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
       var t = ins(i, j) ? c[j * W + i] : T.VOID, x = ox + i, z = oz + j;
       if (t === T.VOID) {
-        if (ins(i, j - 1)) st.box(x, G0, z, x + 1, 0.16, z + th, pal.rail, 0); if (ins(i, j + 1)) st.box(x, G0, z + 1 - th, x + 1, 0.16, z + 1, pal.rail, 0);
-        if (ins(i - 1, j)) st.box(x, G0, z, x + th, 0.16, z + 1, pal.rail, 0); if (ins(i + 1, j)) st.box(x + 1 - th, G0, z, x + 1, 0.16, z + 1, pal.rail, 0);
-      } else if (t === T.BLOCK) st.box(x, 0, z, x + 1, 0.42, z + 1, pal.block, 0, COL.bone);
-      else st.flat(x, z, x + 1, z + 1, t === T.WATER ? -0.05 : 0, t === T.WATER ? pal.water : t === T.SAND ? pal.sand : t === T.SLICK ? pal.slick : pal.turf[(i + j) & 1], t === T.WATER ? 0.4 : 0);
+        if (ins(i, j - 1)) { var e1 = hn(i, j - 1); st.box(x, G0, z, x + 1, 0.16 + e1, z + th, pal.rail, 0); } if (ins(i, j + 1)) { var e2 = hf(i, j + 1); st.box(x, G0, z + 1 - th, x + 1, 0.16 + e2, z + 1, pal.rail, 0); }
+        if (ins(i - 1, j)) { var e3 = Math.max(hf(i - 1, j), hn(i - 1, j)); st.box(x, G0, z, x + th, 0.16 + e3, z + 1, pal.rail, 0); } if (ins(i + 1, j)) { var e4 = Math.max(hf(i + 1, j), hn(i + 1, j)); st.box(x + 1 - th, G0, z, x + 1, 0.16 + e4, z + 1, pal.rail, 0); }
+        continue;
+      }
+      var yf = hf(i, j), yn = hn(i, j), ramp = Math.abs(yf - yn) > 0.01, flow = t === T.GRASS && w.flow ? w.flow[j * W + i] : 0;
+      if (t === T.BLOCK) { st.box(x, yn, z, x + 1, yn + 0.42, z + 1, pal.block, 0, COL.bone); continue; }
+      var col = t === T.WATER ? pal.water : t === T.SAND ? pal.sand : t === T.SLICK ? pal.slick : flow ? mixc(pal.water, pal.turf[0], 0.35) : pal.turf[(i + j) & 1], dy = t === T.WATER ? -0.05 : 0;
+      if (ramp) col = mixc(col, COL.dark, 0.18);
+      st.quad([x, yf + dy, z], [x, yn + dy, z + 1], [x + 1, yn + dy, z + 1], [x + 1, yf + dy, z], col, t === T.WATER ? 0.4 : flow ? 0.25 : 0);
+      if (ramp) for (var tr = 1; tr < 4; tr++) { var ty = yf + (yn - yf) * tr / 4 + 0.004; st.quad([x + 0.08, ty, z + tr / 4 - 0.02], [x + 0.08, ty, z + tr / 4 + 0.02], [x + 0.92, ty, z + tr / 4 + 0.02], [x + 0.92, ty, z + tr / 4 - 0.02], COL.dark, 0); }
+      if (yf > 0.01 || yn > 0.01) {   // the cliff under a raised floor, with a bone lip
+        var cl2 = mixc(pal.block, COL.dark, 0.25);
+        if (yn > hf(i, j + 1) + 0.02 || !ins(i, j + 1)) { st.quad([x, 0, z + 1], [x + 1, 0, z + 1], [x + 1, yn, z + 1], [x, yn, z + 1], cl2, 0); st.quad([x, yn - 0.05, z + 1.002], [x + 1, yn - 0.05, z + 1.002], [x + 1, yn, z + 1.002], [x, yn, z + 1.002], COL.bone, 0); }
+        if (yf > hn(i, j - 1) + 0.02) st.quad([x + 1, 0, z], [x, 0, z], [x, yf, z], [x + 1, yf, z], cl2, 0);
+        if (Math.max(yf, yn) > Math.max(hf(i - 1, j), hn(i - 1, j)) + 0.02) st.quad([x, 0, z], [x, 0, z + 1], [x, yn, z + 1], [x, yf, z], cl2, 0);
+        if (Math.max(yf, yn) > Math.max(hf(i + 1, j), hn(i + 1, j)) + 0.02) st.quad([x + 1, 0, z + 1], [x + 1, 0, z], [x + 1, yf, z], [x + 1, yn, z + 1], cl2, 0);
+      }
+      if (t === T.WATER) {   // the same dashed caution edge as the hole in play
+        var dash = function (x0, z0, x1, z1) { for (var q = 0; q < 5; q += 2) st.flat(x0 + (x1 - x0 > 0.5 ? q * 0.2 : 0), z0 + (z1 - z0 > 0.5 ? q * 0.2 : 0), x1 - x0 > 0.5 ? x0 + q * 0.2 + 0.2 : x1, z1 - z0 > 0.5 ? z0 + q * 0.2 + 0.2 : z1, 0.004, cau, 1); };
+        if (ins(i, j - 1) && !wet(i, j - 1)) dash(x, z, x + 1, z + 0.07); if (ins(i, j + 1) && !wet(i, j + 1)) dash(x, z + 0.93, x + 1, z + 1);
+        if (ins(i - 1, j) && !wet(i - 1, j)) dash(x, z, x + 0.07, z + 1); if (ins(i + 1, j) && !wet(i + 1, j)) dash(x + 0.93, z, x + 1, z + 1);
+      }
     }
-    var cx = ox + w.cup.x, cz = oz + w.cup.z;
-    st.box(cx - 0.02, 0, cz - 0.02, cx + 0.02, 1.25, cz + 0.02, COL.bone, 0.4); st.tri([cx + 0.02, 0.92, cz], [cx + 0.52, 1.08, cz], [cx + 0.02, 1.24, cz], COL.red, 1); st.tri([cx + 0.02, 1.24, cz], [cx + 0.52, 1.08, cz], [cx + 0.02, 0.92, cz], COL.red, 1);
-    st.flat(ox + w.tee.x - 0.3, oz + w.tee.z - 0.18, ox + w.tee.x + 0.3, oz + w.tee.z + 0.18, 0.005, COL.dark, 0);
+    var fy = function (px, pz) { return floorAt(w, px, pz); };
+    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
+    (w.bars || []).forEach(function (b) { var y = fy(b.x, b.z), an = b.kind === 'spin' ? b.phase : b.a0, ca = Math.cos(an), sa = Math.sin(an), n = 6; st.prism(ox + b.x, oz + b.z, 0.12, y, y + 0.3, 8, COL.dark, 0);
+      for (var q = 0; q < n; q++) { var u0 = b.lo + (b.hi - b.lo) * q / n, u1 = b.lo + (b.hi - b.lo) * (q + 1) / n, um = (u0 + u1) / 2, hl = (u1 - u0) / 2; st.box(ox + b.x + ca * um - Math.max(Math.abs(ca) * hl, b.hw), y + 0.08, oz + b.z + sa * um - Math.max(Math.abs(sa) * hl, b.hw), ox + b.x + ca * um + Math.max(Math.abs(ca) * hl, b.hw), y + 0.24, oz + b.z + sa * um + Math.max(Math.abs(sa) * hl, b.hw), q & 1 ? COL.dark : COL.bone, 0.1); } });
+    (w.tickets || []).forEach(function (tk) { var y = fy(tk.x, tk.z); st.prism(ox + tk.x, oz + tk.z, 0.1, y + 0.16, y + 0.2, 4, amb, 1); });
+    var cx = ox + w.cup.x, cz = oz + w.cup.z, cy = fy(w.cup.x, w.cup.z);
+    st.prism(cx, cz, 0.22, cy + 0.006, cy + 0.007, 10, [0.01, 0.01, 0.01], 0); st.ring(cx, cz, 0.24, 0.3, cy + 0.008, 10, COL.bone, 0.5);
+    st.box(cx - 0.02, cy, cz - 0.02, cx + 0.02, cy + 1.25, cz + 0.02, COL.bone, 0.4); st.tri([cx + 0.02, cy + 0.92, cz], [cx + 0.52, cy + 1.08, cz], [cx + 0.02, cy + 1.24, cz], COL.red, 1); st.tri([cx + 0.02, cy + 1.24, cz], [cx + 0.52, cy + 1.08, cz], [cx + 0.02, cy + 0.92, cz], COL.red, 1);
+    if (w.cup2) { var c2 = w.cup2, y2 = fy(c2.x, c2.z); st.prism(ox + c2.x, oz + c2.z, c2.r, y2 + 0.006, y2 + 0.007, 10, [0.01, 0.01, 0.01], 0); st.ring(ox + c2.x, oz + c2.z, c2.r, c2.r + 0.07, y2 + 0.008, 10, amb, 1); st.box(ox + c2.x - 0.015, y2, oz + c2.z - 0.015, ox + c2.x + 0.015, y2 + 1.0, oz + c2.z + 0.015, COL.bone, 0.4); st.tri([ox + c2.x + 0.015, y2 + 0.74, oz + c2.z], [ox + c2.x + 0.4, y2 + 0.87, oz + c2.z], [ox + c2.x + 0.015, y2 + 1.0, oz + c2.z], amb, 1); st.tri([ox + c2.x + 0.015, y2 + 1.0, oz + c2.z], [ox + c2.x + 0.4, y2 + 0.87, oz + c2.z], [ox + c2.x + 0.015, y2 + 0.74, oz + c2.z], amb, 1); }
+    st.flat(ox + w.tee.x - 0.3, oz + w.tee.z - 0.18, ox + w.tee.x + 0.3, oz + w.tee.z + 0.18, fy(w.tee.x, w.tee.z) + 0.005, COL.dark, 0);
   }
 
   function buildHole(world, p, mods, cl, nbs, tour) {
@@ -1155,6 +1183,7 @@ var GFX = (function () {
     hole.glint = null;
     if (world.cup3) {   // the hidden cup: a bare dark hole, no ring and no flag. Now and then its rim catches the light
       var c3 = world.cup3, y3 = fy(c3.x, c3.z), gl3 = new GB(); st.prism(c3.x, c3.z, c3.r, y3 + 0.008, y3 + 0.009, 10, COL.shadow, 1);
+      if (typeof TESTDOOR !== 'undefined' && TESTDOOR) { var tb3 = new GB(); tb3.box(c3.x - 0.04, y3, c3.z - 0.04, c3.x + 0.04, y3 + 4, c3.z + 0.04, [1.6, 1.9, 2.4], 1); tb3.prism(c3.x, c3.z, 0.2, y3 + 4, y3 + 4.3, 4, [1.6, 1.9, 2.4], 1, null, 0.01); tb3.ring(c3.x, c3.z, c3.r + 0.04, c3.r + 0.12, y3 + 0.012, 10, [1.6, 1.9, 2.4], 1); mesh(tb3.geo(), glowMat(1)); }   // playtest door only
       gl3.ring(0, 0, c3.r, c3.r + 0.035, 0.011, 10, [1.6, 1.5, 1.3], 1); hole.glint = mesh(gl3.geo(), glowMat(1)); hole.glint.position.set(c3.x, y3, c3.z); hole.glint.visible = false; hole.glintT = 3 + (world.seed % 5);
     }
     var pole = new GB(); pole.box(-0.02, 0, -0.02, 0.02, 1.25, 0.02, COL.bone, 0.4); hole.pole = mesh(pole.geo(), worldMat); hole.pole.position.set(cup.x, fy(cup.x, cup.z), cup.z); hole.poleY = fy(cup.x, cup.z); hole.pull = 0;

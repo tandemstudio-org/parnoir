@@ -328,7 +328,7 @@
     $('courses').innerHTML = '<div id="town-hits">' + COURSES.map(function (c) { return '<button class="hit" data-pick="' + c.id + '" aria-label="' + esc(c.name) + '"></button>'; }).join('') + '</div><div id="town-cap" hidden></div>';
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
-    if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('');
+    if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('') + '<p>MINI GAMES</p><div><button class="btn" data-bonus="skee">SKEE-BALL</button></div>';
     show('ov-courses');
     if (hereI >= 0) townPick(list[hereI].id);   // open on the place you are up to, not the middle of the map
   }
@@ -478,7 +478,7 @@
     function tap(id, fn) { $(id).addEventListener('click', function () { SND.init(); fn(); }); }
     tap('b-play', function () { SND.play('click'); courses(); }); tap('b-back', function () { SND.play('click'); if (townSel) townPick(null); else title(); });
     tap('b-book', function () { SND.play('click'); bag(true); }); tap('b-bag', function () { bag(false); }); tap('b-bagx', function () { $('ov-bag').hidden = true; });
-    $('testpick').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-test]') : null; if (!b) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-test')], n = +b.getAttribute('data-hole'); cut(c.slug, function () { newRun(c.id, null, n); }); });
+    $('testpick').addEventListener('click', function (e) { var bb = e.target.closest ? e.target.closest('[data-bonus]') : null; if (bb) { SND.init(); cut(COURSE_BY_ID.road.slug, function () { newRun('road', null, 2); startBonus(); }); return; } var b = e.target.closest ? e.target.closest('[data-test]') : null; if (!b) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-test')], n = +b.getAttribute('data-hole'); cut(c.slug, function () { newRun(c.id, null, n); }); });
     tap('b-openall', function () { S.openAll = true; save(); courses(); });
     tap('b-again', function () { SND.play('click'); courses(); }); tap('b-home', function () { SND.play('click'); title(); });
     var panY = null;

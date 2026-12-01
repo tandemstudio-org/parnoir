@@ -106,6 +106,8 @@ These came from direct feedback. Do not undo them without asking.
 - Roadside: every hole has an old-school putt-putt landmark just past the cup, floodlit (`puttSet` in `render.js`, by hole number: windmill, lighthouse, castle, loop, wishing well, rocket, barn, big wheel, giant golf ball). `hole.spins` turns the sails and the wheel.
 - Map: opens zoomed on the place you are up to (`here` on the list item in `courses()`); a bouncing white ball marks it and the next hole's pip has a pulsing ring. Tanner's rule: always show the least needed. Map models should look like the real place in small (the Roadside model has its nine greens and landmarks). The harbour is a natural bay, never a rectangle.
 - The dive camera must never look dead straight down (it twitched).
+- A hole in one is always three stars. The fly-over and neighbour holes are drawn in full by `ghostHole` (heights, ramps, hazard edges, bumpers, arms, tickets, cups), because the stripped-down ones read as made-up holes.
+- Playtest door (`?test`, `TESTDOOR` in `courses.js`): a hidden cup on every hole 3 to 8 under a beam of light, and a MINI GAMES row in the hole picker. Tanner wants this closed before release.
 - Still to do from the same feedback, with his photo references described in project memory: the Sun Deck dressed like a real vintage liner, the Bowling Alley redesigned as an old dusty alley, the Arcade with an 80s/90s feel.
 
 ## Stars and hidden cups (2026-12-01)
