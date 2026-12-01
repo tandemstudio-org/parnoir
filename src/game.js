@@ -258,7 +258,8 @@
     var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
     var dead = r.spare < 0, last = r.hole === HOLES - 1;
     if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
-    var bits = picked ? 0 : 1 | (diff <= 0 ? 2 : 0) | (h.world.tickets.length && h.world.tickets.every(function (t) { return t.got; }) ? 4 : 0), foundHid = false;   // three stars: holed out, par or better, every ticket on the green
+    var bits = picked ? 0 : 1 | (diff <= 0 ? 2 : 0) | (h.world.tickets.length && h.world.tickets.every(function (t) { return t.got; }) ? 4 : 0), foundHid = false;
+    if (!picked && h.strokes === 1) bits = 7;   // a hole in one is always three stars   // three stars: holed out, par or better, every ticket on the green
     { var sc = S.stars[r.course] = S.stars[r.course] || []; sc[r.hole] = (sc[r.hole] || 0) | bits; }
     if (h.hid && !picked) { foundHid = !S.hidden[r.course]; S.hidden[r.course] = (S.hidden[r.course] || 0) + 1; gain += 5; r.tickets += 5; r.earned += 5; }
     var won = !picked && h.prizeA ? grant(h.alt ? h.prizeB : h.prizeA) : null;   // the cup you sank decides the prize
