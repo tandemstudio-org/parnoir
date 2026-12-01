@@ -7,8 +7,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from play import run, ROOT
 
-REC = """async ([id, p, secs]) => {
-  SND.init(); SND.setRain(id === 'road' ? 1 : 0); SND.setTrack(id, 4242 + Math.round(p * 4)); SND.setPower(p);
+REC = """async ([id, p, secs, lay]) => {
+  SND.init(); SND.setRain(id === 'road' ? 1 : 0); SND.setTrack(id, 4242 + Math.round(p * 4) + (lay || 0)); SND.setPower(p); SND.layer(lay || 0); SND.setPace(lay ? 1 : 0);
   const d = SND._dbg(); await d.ac.resume();
   await new Promise(r => setTimeout(r, 2500));
   const dest = d.ac.createMediaStreamDestination(); d.out.connect(dest);
@@ -20,7 +20,7 @@ REC = """async ([id, p, secs]) => {
 }"""
 PLAY = """async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms)), out = {};
-  SND.setRain(0); SND.setTrack('arcade', 99); SND.setPower(0.5); const d = SND._dbg(), g = 60 / d.track.bpm / 8; await sleep(600);
+  SND.setRain(0); SND.setPace(0); SND.layer(0); SND.setTrack('arcade', 99); SND.setPower(0.5); const d = SND._dbg(), g = 60 / d.track.bpm / 8; await sleep(600);
   let wait = 0, off = 0;
   for (let i = 0; i < 300; i++) { const t = d.ac.currentTime + Math.random() * 0.5, q = d.snap(t), n = (q - d.next()) / g; wait = Math.max(wait, q - t); if (q < t - 1e-6) wait = 9; off = Math.max(off, Math.abs(n - Math.round(n))); }
   out.grid = g; out.maxWait = wait; out.offGrid = off;
@@ -38,9 +38,9 @@ rows, bad = [], []
 def steps(pg, out):
     pg.wait_for_timeout(1200)
     for cid in ['title', 'road', 'bowl', 'arcade', 'roof']:
-        for p in [0, 0.5, 1]:
-            b64 = pg.evaluate(REC, [cid, p, 14 if p >= 1 else 9])   # tracks vary from bar to bar now, so the full mix gets a longer listen
-            webm = os.path.join(out, 'a.webm'); wav = os.path.join(out, 'audio-%s-%d.wav' % (cid, round(p * 4)))
+        for p, lay in [(0, 0), (0.5, 0), (1, 0), (1, 5)]:   # the last row is the full mix plus every ticket layer, played quickly
+            b64 = pg.evaluate(REC, [cid, p, 14 if p >= 1 else 9, lay])   # tracks vary from bar to bar now, so the full mix gets a longer listen
+            webm = os.path.join(out, 'a.webm'); wav = os.path.join(out, 'audio-%s-%d.wav' % (cid, (round(p * 4) + lay)))
             open(webm, 'wb').write(base64.b64decode(b64))
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', webm, '-ac', '1', '-ar', '44100', wav], check=True); os.remove(webm)
             w = wave.open(wav); x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float) / 32768
@@ -49,16 +49,16 @@ def steps(pg, out):
             rms = np.sqrt((x ** 2).mean()); peak = np.abs(x).max()
             # how much the loudness moves from one 50 ms slice to the next: a steady buzz or hiss scores near 0, a beat scores high
             fr = x[:len(x) // 2205 * 2205].reshape(-1, 2205); e = np.sqrt((fr ** 2).mean(1)) + 1e-6; move = float(np.std(e) / np.mean(e))
-            rows.append((cid, round(p * 4), rms, peak, move, share))
-            if rms < 0.004: bad.append('%s level %d is close to silent' % (cid, round(p * 4)))
-            if peak > 0.98: bad.append('%s level %d clips' % (cid, round(p * 4)))
-            if share[3] + share[4] > 0.35: bad.append('%s level %d is hissy: %.0f%% of its energy is above 2.5 kHz' % (cid, round(p * 4), 100 * (share[3] + share[4])))
-            if p >= 0.5 and share[0] > 0.7: bad.append('%s level %d is bass-heavy: %.0f%% of its energy is below 150 Hz, which a phone speaker cannot play' % (cid, round(p * 4), 100 * share[0]))
+            rows.append((cid, (round(p * 4) + lay), rms, peak, move, share))
+            if rms < 0.004: bad.append('%s level %d is close to silent' % (cid, (round(p * 4) + lay)))
+            if peak > 0.98: bad.append('%s level %d clips' % (cid, (round(p * 4) + lay)))
+            if share[3] + share[4] > 0.35: bad.append('%s level %d is hissy: %.0f%% of its energy is above 2.5 kHz' % (cid, (round(p * 4) + lay), 100 * (share[3] + share[4])))
+            if p >= 0.5 and share[0] > 0.7: bad.append('%s level %d is bass-heavy: %.0f%% of its energy is below 150 Hz, which a phone speaker cannot play' % (cid, (round(p * 4) + lay), 100 * share[0]))
             # calm rule: the owner wants lo-fi that never pierces. Nearly all the energy has to sit below 1.2 kHz, and no single high tone may stand out
             hi = S[f >= 1200].sum() / tot; pk = f[np.argmax(S * (f >= 1200))]; pkshare = S[(f > pk * 0.97) & (f < pk * 1.03)].sum() / tot
-            if hi > 0.08: bad.append('%s level %d is too bright: %.0f%% of its energy is above 1.2 kHz' % (cid, round(p * 4), 100 * hi))
-            if pkshare > 0.02: bad.append('%s level %d has a piercing tone near %d Hz' % (cid, round(p * 4), pk))
-            if p >= 0.5 and move < 0.15: bad.append('%s level %d has no pulse (loudness barely moves)' % (cid, round(p * 4)))
+            if hi > 0.08: bad.append('%s level %d is too bright: %.0f%% of its energy is above 1.2 kHz' % (cid, (round(p * 4) + lay), 100 * hi))
+            if pkshare > 0.02: bad.append('%s level %d has a piercing tone near %d Hz' % (cid, (round(p * 4) + lay), pk))
+            if p >= 0.5 and move < 0.15: bad.append('%s level %d has no pulse (loudness barely moves)' % (cid, (round(p * 4) + lay)))
 play = {}
 def steps2(pg, out):
     steps(pg, out); play.update(pg.evaluate(PLAY))

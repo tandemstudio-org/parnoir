@@ -135,6 +135,7 @@
 
   function shoot(ang, pw) {
     var h = G.h, m = G.run.mods, v = shotSpeed(pw, m);
+    var wait = h.t - (h.restT || 0); G.run.pace = clamp((G.run.pace || 0) * 0.6 + clamp((4.5 - wait) / 3.5, -1, 1) * 0.4, -1, 1); SND.setPace(G.run.pace);   // quick shots push the groove on, long looks let it settle
     h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
     h.strokeT = 0; h.sinkT = 0; h.printer = 0; h.pin = 0; h.boosts = m.boost; h.hops = m.hop; h.banks = 0; h.rackSwing = [];
     h.balls = [newBall(h.pos.x, h.pos.z, Math.cos(ang) * v, Math.sin(ang) * v, m)];
@@ -175,7 +176,7 @@
       }
       else if (e.type === 'splash') { SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
       else if (e.type === 'skip') { SND.play('skip'); GFX.burst(e.x, 0.05, e.z, C.splash, 5, 1.2, 2); }
-      else if (e.type === 'ticket') { SND.play('ticket'); GFX.burst(e.x, 0.25, e.z, C.amber, 9, 1.6, 3); earn(1); }
+      else if (e.type === 'ticket') { SND.play('ticket'); GFX.burst(e.x, 0.25, e.z, C.amber, 9, 1.6, 3); earn(1); SND.layer(h.layers = (h.layers || 0) + 1); }   // every ticket adds a layer to the track for the rest of the hole
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
       else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
@@ -207,7 +208,7 @@
     else { h.pos = { x: h.origin.x, z: h.origin.z }; }
     h.pending = []; h.balls = [restBall(h.pos)];
     if (h.strokes >= h.par + 4) return holeDone(true);
-    h.phase = 'aim'; hud();
+    h.phase = 'aim'; h.restT = h.t; hud();
   }
 
   /* a prize won on the hole goes straight into the bag: no counter, no price */

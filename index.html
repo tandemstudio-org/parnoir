@@ -1687,7 +1687,7 @@ var GFX = (function () {
 var SND = (function () {
   var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
-  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
@@ -1824,10 +1824,16 @@ var SND = (function () {
         if (full && (s === 4 || s === 12)) { var sn = t - 0.012 * D + r() * 0.006; snare(sn, k === 'lofi' ? 0.15 : 0.19, k === 'synth'); if (D > 0.3) { noise(sn + 0.011, 0.05, L.drums.g, 0.05, 'bandpass', 2100, null, 1); noise(sn + 0.024, 0.06, L.drums.g, 0.04, 'bandpass', 1300, null, 1); } }
         if (full && (s === 7 || s === 9 || s === 15) && r() < 0.16 * D) snare(t + 0.01, 0.045);
       }
-      if (full && (k !== 'lofi' || s % 2 === 0 || r() < 0.22) && r() > 0.07) hat(hatT, (s % 4 === 2 ? 0.07 : 0.035) * (0.6 + 0.6 * r()));
+      if (full && (k !== 'lofi' || s % 2 === 0 || r() < 0.22 + 0.2 * Math.max(0, pace)) && r() > 0.07 - 0.25 * Math.min(0, pace)) hat(hatT, (s % 4 === 2 ? 0.07 : 0.035) * (0.6 + 0.6 * r()));
       if (fill) osc('sine', H(190 - (s - 12) * 26), t + 0.012 * D * (s % 2), 0.16, L.drums.g, 0.2, 0.002, 0.1, 0, 70);
       // bars 15 and 16 of every sixteen are a break: kick and snare drop out and the hats carry it
     }
+    // layers the player earns on this hole, one per ticket picked up, in this order: shaker, offbeat keys, a bass answer, a counter-melody, a second ghost kit
+    if (extra > 0 && L.drums.on && s % 2 === 1 && r() > 0.15) noise(t + 0.006 * r(), 0.03, L.drums.g, 0.022 * (s % 4 === 3 ? 1.3 : 0.8), 'bandpass', 1100 + 300 * r(), null, 1.4);
+    if (extra > 1 && (s === 6 || s === 14)) for (i = 0; i < 3; i++) keys(fold(deg(d + 2 + i * 2, 0)), t + i * 0.015, sd * 1.5, 0.42, L.chords.g);
+    if (extra > 2 && (s === 7 || s === 13) && b % 2 === 1) osc('triangle', deg(d + (s === 7 ? 2 : 4), -1), t, sd * 2, L.bass.g, 0.07, 0.01, 0.12);
+    if (extra > 3) { var xm = motif(v.mo + 5); for (i = 0; i < xm.length; i++) if (xm[i].s === ((b + 1) % 2) * 16 + s && i % 3 !== 1) osc('sine', pent(xm[i].i % 6, 0), t + 0.01, sd * xm[i].len, L.arp.g, 0.055, 0.02, 0.3); }
+    if (extra > 4 && (s === 3 || s === 11) && r() < 0.5) kick(t + 0.02, 0.08);
     // 3: arpeggio (a counter-line on the lo-fi track)
     if (L.arp.on) {
       if (k === 'lofi') { var cm = motif(v.mo + 2 + (Math.floor(b / 2) % 2)); for (i = 0; i < cm.length; i++) if (cm[i].s === (b % 2) * 16 + s && i % 2 === 0) osc('triangle', pent(cm[i].i, 1), t, sd * 3, L.arp.g, 0.05, 0.006, 0.3); }
@@ -1852,7 +1858,8 @@ var SND = (function () {
     if (surf !== 'none' && ac.currentTime - surfT > 1.2) surface('none', 0, 0);   // nothing the game set is allowed to stick
     if (tens && ac.currentTime - aimT > 8) aim(null);
     while (nextT < ac.currentTime + 0.22) {
-      if (pending && step === 0) { pending = false; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 12), nextT, 0.05); sd = 60 / track.bpm / 4; }
+      if (step === 0) { var tb = track.st.bpm + pace * 3; track.bpm += Math.max(-1, Math.min(1, tb - track.bpm)); sd = 60 / track.bpm / 4; dly.delayTime.setTargetAtTime(60 / track.bpm * 0.75, nextT, 0.2); }   // the tempo leans toward how fast you are playing, one bpm a bar, never more than 3 either way
+      if (pending && step === 0) { pending = false; extra = 0; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 12), nextT, 0.05); sd = 60 / track.bpm / 4; }
       note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
   }
 
@@ -1864,7 +1871,7 @@ var SND = (function () {
   function applyTrack() {
     track = makeTrack(); var st = track.st;
     if (!ac) return;
-    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none';
+    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none'; extra = 0;
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
     dly.delayTime.setTargetAtTime(60 / st.bpm * 0.75, t, 0.05); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
     // a high pedal note that swells as the ball closes on the cup
@@ -1963,9 +1970,12 @@ var SND = (function () {
     win: function (t) { [-5, 0, 2, 4, 5].forEach(function (n) { osc('sawtooth', pent(n, 0), t, 3.2, L.chords.g, 0.03, 0.5, 1.6); }); [0, 2, 4, 5, 7].forEach(function (n, i) { osc('sine', pent(n, 0), t + i * 0.16, 1.8, sfx, 0.09, 0.012, 1.3); }); }
   };
   function play(name, a) { if (!ac || muted || ac.state !== 'running' || !track) return; try { FX[name](ac.currentTime, a || 0); } catch (e) { /* audio is optional */ } }
+  /* the player steers the track: layers earned on this hole, and how quickly they play (-1 slow and deliberate .. 1 quick) */
+  function layer(n) { extra = Math.max(0, Math.min(5, n | 0)); }
+  function setPace(p) { pace = Math.max(-1, Math.min(1, p)); }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
+  return { init: init, play: play, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();
 
@@ -2106,6 +2116,7 @@ var SND = (function () {
 
   function shoot(ang, pw) {
     var h = G.h, m = G.run.mods, v = shotSpeed(pw, m);
+    var wait = h.t - (h.restT || 0); G.run.pace = clamp((G.run.pace || 0) * 0.6 + clamp((4.5 - wait) / 3.5, -1, 1) * 0.4, -1, 1); SND.setPace(G.run.pace);   // quick shots push the groove on, long looks let it settle
     h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
     h.strokeT = 0; h.sinkT = 0; h.printer = 0; h.pin = 0; h.boosts = m.boost; h.hops = m.hop; h.banks = 0; h.rackSwing = [];
     h.balls = [newBall(h.pos.x, h.pos.z, Math.cos(ang) * v, Math.sin(ang) * v, m)];
@@ -2146,7 +2157,7 @@ var SND = (function () {
       }
       else if (e.type === 'splash') { SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
       else if (e.type === 'skip') { SND.play('skip'); GFX.burst(e.x, 0.05, e.z, C.splash, 5, 1.2, 2); }
-      else if (e.type === 'ticket') { SND.play('ticket'); GFX.burst(e.x, 0.25, e.z, C.amber, 9, 1.6, 3); earn(1); }
+      else if (e.type === 'ticket') { SND.play('ticket'); GFX.burst(e.x, 0.25, e.z, C.amber, 9, 1.6, 3); earn(1); SND.layer(h.layers = (h.layers || 0) + 1); }   // every ticket adds a layer to the track for the rest of the hole
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
       else if (e.type === 'pipe') { SND.play('pipe'); GFX.burst(e.x, 0.1, e.z, C.bone, 6, 1.2, 1.5); GFX.burst(e.ox, 0.1, e.oz, C.amber, 10, 2, 2.5); }
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
@@ -2178,7 +2189,7 @@ var SND = (function () {
     else { h.pos = { x: h.origin.x, z: h.origin.z }; }
     h.pending = []; h.balls = [restBall(h.pos)];
     if (h.strokes >= h.par + 4) return holeDone(true);
-    h.phase = 'aim'; hud();
+    h.phase = 'aim'; h.restT = h.t; hud();
   }
 
   /* a prize won on the hole goes straight into the bag: no counter, no price */
