@@ -2265,7 +2265,7 @@ var GFX = (function () {
      A place that is not open yet is a dark shape. An open one is lit, and its lamps flick on the first time it is seen open. Round the foot of
      each is a row of nine pips, one a hole, brighter for each star; a pale beacon stands on a place whose hidden cup has been found. ---------- */
   var town = null, TX = -3000;
-  var TOWN_AT = { road: [-2.8, 9.6], bowl: [3.2, 6.2], arcade: [-3.3, 2.7], roof: [3.0, -1.3], deck: [-4.2, -5.6], glass: [3.3, -9.4], summit: [-0.4, -15.5] };
+  var TOWN_AT = { road: [-2.8, 9.6], bowl: [3.2, 6.2], arcade: [-3.3, 2.7], roof: [3.0, -1.3], deck: [-5.6, -5.6], glass: [3.3, -9.4], summit: [-0.4, -15.5] };
   function buildTown(list) {
     if (town) { scene.remove(town.grp); town.grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== worldMat) o.material.dispose(); }); }
     var grp = new THREE.Group(); grp.position.set(TX, 0, 0); scene.add(grp);
@@ -2288,20 +2288,24 @@ var GFX = (function () {
       }
     };
     // the ground, a faint grid of streets, the harbour, and the road that runs from the roadside up to the mountain
-    st.flat(-400, -400, 400, 60, -0.02, [0.055, 0.056, 0.078], 0); st.flat(-60, -8.6, -1.6, -2.9, 0, [0.045, 0.085, 0.15], 0.3); line(st, -60, -2.9, -1.6, -2.9, 0.004, 0.05, DIM, 0); line(st, -60, -8.6, -1.6, -8.6, 0.004, 0.05, DIM, 0); line(st, -1.6, -8.6, -1.6, -2.9, 0.004, 0.05, DIM, 0);
-    var inSea = function (x, z) { return x < -1.4 && z < -2.7 && z > -8.8; };
-    for (var gz = -24; gz <= 18; gz += 2.1) { if (gz > -8.8 && gz < -2.7) line(st, -1.4, gz, 22, gz, 0.002, 0.035, [0.15, 0.15, 0.195], 0); else line(st, -22, gz, 22, gz, 0.002, 0.035, [0.15, 0.15, 0.195], 0); }
-    for (var gx = -21; gx <= 21; gx += 2.1) { line(st, gx, -24, gx, gx < -1.4 ? -8.8 : 18, 0.002, 0.035, [0.15, 0.15, 0.195], 0); if (gx < -1.4) line(st, gx, -2.7, gx, 18, 0.002, 0.035, [0.15, 0.15, 0.195], 0); }
-    for (var wv = 0; wv < 40; wv++) { var wx = rr(-26, -3), wz = rr(-8.3, -3.2); always.flat(wx, wz, wx + rr(0.3, 0.9), wz + 0.02, 0.012, [0.42, 0.6, 0.85], 1); }
+    st.flat(-400, -400, 400, 60, -0.02, [0.055, 0.056, 0.078], 0); // the bay: an inlet from the open sea to the west, with a ragged shore
+    var BAY = 7.2, shore = function (z) { var d = Math.abs(z + 5.75) / BAY; return -1.7 - 30 * Math.pow(d, 2.5) + Math.sin(z * 2.3) * 0.22 + Math.sin(z * 5.1 + 1) * 0.12; };
+    var inSea = function (x, z) { return Math.abs(z + 5.75) < BAY && x < shore(z) + 0.45; };
+    for (var bz = -5.75 - BAY; bz < -5.75 + BAY - 0.01; bz += 0.4) { var sa = shore(bz), sb = shore(bz + 0.4), wc = [0.045, 0.085, 0.15];
+      st.quad([-400, 0.003, bz], [-400, 0.003, bz + 0.4], [sb, 0.003, bz + 0.4], [sa, 0.003, bz], wc, 0.3); st.quad([sa, 0.003, bz], [sb, 0.003, bz + 0.4], [-400, 0.003, bz + 0.4], [-400, 0.003, bz], wc, 0.3);
+      line(st, sa, bz, sb, bz + 0.4, 0.0045, 0.06, [0.5, 0.5, 0.52], 0); line(st, sa + 0.16, bz, sb + 0.16, bz + 0.4, 0.004, 0.2, [0.1, 0.1, 0.125], 0); }
+    for (var gz = -24; gz <= 18; gz += 2.1) line(st, -22, gz, 22, gz, 0.002, 0.035, [0.15, 0.15, 0.195], 0);
+    for (var gx = -21; gx <= 21; gx += 2.1) line(st, gx, -24, gx, 18, 0.002, 0.035, [0.15, 0.15, 0.195], 0);
+    for (var wv = 0; wv < 90; wv++) { var wx = rr(-24, -3), wz = rr(-10.5, -1); if (!inSea(wx + 1.6, wz)) continue; always.flat(wx, wz, wx + rr(0.3, 0.9), wz + 0.02, 0.012, [0.42, 0.6, 0.85], 1); }
     var order = ['road', 'bowl', 'arcade', 'roof', 'deck', 'glass', 'summit'], path = [[-2.8, 14]].concat(order.map(function (k) { return [TOWN_AT[k][0] * 0.25, TOWN_AT[k][1] + 1.2]; }));
     for (var sgi = 0; sgi < path.length - 1; sgi++) { var pa = path[sgi], pb = path[sgi + 1], N = 14; for (var q = 0; q < N; q++) {
       var t0 = q / N, t1 = (q + 1) / N, e0 = t0 * t0 * (3 - 2 * t0), e1 = t1 * t1 * (3 - 2 * t1), x0 = pa[0] + (pb[0] - pa[0]) * e0, x1 = pa[0] + (pb[0] - pa[0]) * e1, z0 = pa[1] + (pb[1] - pa[1]) * t0, z1 = pa[1] + (pb[1] - pa[1]) * t1;
-      if (z0 < -3 && z0 > -8.5 && x0 < -1.6) continue;
+      if (inSea(x0 - 0.5, z0)) continue;
       line(st, x0, z0, x1, z1, 0.005, 0.5, [0.1, 0.1, 0.13], 0); line(st, x0 - 0.27, z0, x1 - 0.27, z1, 0.008, 0.022, DIM, 0); line(st, x0 + 0.27, z0, x1 + 0.27, z1, 0.008, 0.022, DIM, 0);
       if (q % 2 === 0) line(always, x0, z0, (x0 + x1) / 2, (z0 + z1) / 2, 0.012, 0.03, [0.9, 0.62, 0.22], 1); } }
     // the rest of the town: small dark houses on the street grid, roofs edged in a thin line, the odd lit window, slim trees
     for (var hq = 0; hq < 420; hq++) {
-      var hx = Math.round(rr(-18, 18) / 2.1) * 2.1 + (R() < 0.5 ? -0.55 : 0.55) + rr(-0.12, 0.12), hz = Math.round(rr(-23, 16) / 2.1) * 2.1 + (R() < 0.5 ? -0.55 : 0.55) + rr(-0.12, 0.12) - 0.9, okh = !inSea(hx - 0.6, hz) && Math.abs(hx - (hz > 10 ? -2.8 : 0)) > 0.9; order.forEach(function (k) { if (Math.hypot(hx - TOWN_AT[k][0], hz - TOWN_AT[k][1]) < (k === 'summit' ? 7 : 3.4)) okh = false; }); if (!okh) continue;
+      var hx = Math.round(rr(-18, 18) / 2.1) * 2.1 + (R() < 0.5 ? -0.55 : 0.55) + rr(-0.12, 0.12), hz = Math.round(rr(-23, 16) / 2.1) * 2.1 + (R() < 0.5 ? -0.55 : 0.55) + rr(-0.12, 0.12) - 0.9, okh = !inSea(hx - 0.7, hz) && Math.abs(hx - (hz > 10 ? -2.8 : 0)) > 0.9; order.forEach(function (k) { if (Math.hypot(hx - TOWN_AT[k][0], hz - TOWN_AT[k][1]) < (k === 'summit' ? 7 : 3.4)) okh = false; }); if (!okh) continue;
       if (R() < 0.28) { st.prism(hx, hz, 0.03, 0, 0.22, 4, POLE, 0); st.prism(hx, hz, 0.2, 0.2, rr(0.7, 1.2), 6, [0.07, 0.15, 0.13], 0, null, 0.01); continue; }
       var hw = rr(0.22, 0.42), hd = rr(0.22, 0.42), hh2 = rr(0.25, 0.8); st.box(hx - hw, 0, hz - hd, hx + hw, hh2, hz + hd, [0.12, 0.12, 0.165], 0, [0.16, 0.16, 0.215]); outline(st, hx - hw, hz - hd, hx + hw, hz + hd, hh2 + 0.004, 0.022, [0.27, 0.27, 0.33], 0);
       if (R() < 0.45) always.quad([hx - 0.05, hh2 * 0.4, hz + hd + 0.01], [hx + 0.05, hh2 * 0.4, hz + hd + 0.01], [hx + 0.05, hh2 * 0.4 + 0.09, hz + hd + 0.01], [hx - 0.05, hh2 * 0.4 + 0.09, hz + hd + 0.01], [0.75, 0.52, 0.26], 1);
