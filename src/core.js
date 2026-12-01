@@ -156,6 +156,21 @@ function tryGen(cfg, seed, attempt) {
     world.pipes.forEach(function (p) { if (Math.hypot(p.x - tx, p.z - tz) < 0.6 || Math.hypot(p.ox - tx, p.oz - tz) < 0.6) ok = false; });
     if (ok) world.tickets.push({ x: tx, z: tz, got: false });
   }
+  // one hole in every run hides a third cup: small, unmarked, tucked into a corner well off the line. The par bot ignores it
+  if (cfg.cup3) {
+    var best3 = null, bs3 = -1;
+    for (var hj = 1; hj < H - 1; hj++) for (var hi3 = 0; hi3 < W; hi3++) {
+      var hid = hj * W + hi3; if (cells[hid] !== T.GRASS || push[hid] || flow[hid] || jump[hid] || world.dist[hid] > 1e8 || (lo && lo[hid] !== hi[hid])) continue;
+      var x3 = hi3 + 0.5, z3 = hj + 0.5, ok3 = Math.hypot(x3 - world.tee.x, z3 - world.tee.z) > 2 && Math.hypot(x3 - world.cup.x, z3 - world.cup.z) > 2 && !(world.cup2 && Math.hypot(x3 - world.cup2.x, z3 - world.cup2.z) < 1.5) && !(world.prize && Math.hypot(x3 - world.prize.x, z3 - world.prize.z) < 1);
+      world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x3, b.z - z3) < b.r + 0.5) ok3 = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x3, p.z - z3) < 0.5) ok3 = false; });
+      world.pipes.forEach(function (p) { if (Math.hypot(p.x - x3, p.z - z3) < 0.9 || Math.hypot(p.ox - x3, p.oz - z3) < 0.9) ok3 = false; });
+      world.tickets.forEach(function (t) { if (Math.hypot(t.x - x3, t.z - z3) < 0.6) ok3 = false; });
+      if (!ok3) continue;
+      var walls3 = 0; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { var ni = hi3 + o[0], nj = hj + o[1], nc = ni < 0 || ni >= W ? T.VOID : cells[nj * W + ni]; if (nc === T.VOID || nc === T.WALL) walls3++; });
+      var sc3 = walls3 * 2 + Math.abs(x3 - world.cup.x) * 0.3 + rng() * 1.5; if (sc3 > bs3) { bs3 = sc3; best3 = { x: x3 + (rng() - 0.5) * 0.3, z: z3 + (rng() - 0.5) * 0.3, r: 0.17 }; }
+    }
+    world.cup3 = best3;
+  }
   var bot = botPlay(world);
   if (bot > 7) return null;
   world.bot = bot;
@@ -302,6 +317,7 @@ function stepBall(ctx, b, dt) {
       b.vx += dx / dc * 14 * dt; b.vz += dz / dc * 14 * dt; b.vx *= 1 - 2.5 * dt; b.vz *= 1 - 2.5 * dt;
     }
     if (!ctx.ghost && w.cup2 && Math.abs(b.x - w.cup2.x) < 0.3 && Math.hypot(b.x - w.cup2.x, b.z - w.cup2.z) < w.cup2.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, alt: true }); return; }
+    if (!ctx.ghost && w.cup3 && Math.abs(b.x - w.cup3.x) < 0.3 && Math.hypot(b.x - w.cup3.x, b.z - w.cup3.z) < w.cup3.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, hid: true }); return; }
   }
   // grid: face contacts first, then corners (avoids seam snags)
   var i0 = Math.floor(b.x), j0 = Math.floor(b.z);

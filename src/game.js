@@ -4,10 +4,11 @@
   var $ = function (id) { return document.getElementById(id); };
   var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
-  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, stars: {}, hidden: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
   var cv, slugT = 0, toastT = 0;
   /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
   var ICON = {
+    hidden: '<ellipse cx="12" cy="16" rx="8" ry="3.4"/><path d="M4 16v2a8 3.4 0 0 0 16 0v-2"/><path class="a" d="M12 2v8M8 6h8M9.4 3.4l5.2 5.2M14.6 3.4l-5.2 5.2"/>',
     magnet: '<path d="M6 4v9a6 6 0 0 0 12 0V4h-4v9a2 2 0 0 1-4 0V4z"/><path class="a" d="M6 7h4M14 7h4"/>',
     wide: '<ellipse cx="12" cy="13" rx="9" ry="4"/><path class="a" d="M3 6h18M3 6l3-2M3 6l3 2M21 6l-3-2M21 6l-3 2"/>',
     deep: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v10a7 3 0 0 0 14 0V7"/><path class="a" d="M12 11v7M12 18l-2-2M12 18l2-2"/>',
@@ -36,7 +37,7 @@
 
   /* ---------- save: unlocks and records live on this device ---------- */
   function loadSave() {
-    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused', 'stars', 'hidden'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
   function checkUnlocks() {
@@ -191,7 +192,7 @@
       else if (e.type === 'land') { SND.air(false); SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
-        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; h.alt = !!e.alt; G.run.bright = h.alt; }   // the amber cup sends the next hole into a brighter mode else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
+        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; h.alt = !!e.alt; h.hid = !!e.hid; G.run.bright = h.alt; if (h.hid) { SND.play('ace'); GFX.burst(e.x, 0.3, e.z, C.bone, 30, 2.6, 5); } }   // the amber cup sends the next hole into a brighter mode else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
       }
     }
     ev.length = 0;
@@ -244,17 +245,21 @@
     var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
     var dead = r.spare < 0, last = r.hole === HOLES - 1;
     if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
+    var bits = picked ? 0 : 1 | (diff <= 0 ? 2 : 0) | (h.world.tickets.length && h.world.tickets.every(function (t) { return t.got; }) ? 4 : 0), foundHid = false;   // three stars: holed out, par or better, every ticket on the green
+    { var sc = S.stars[r.course] = S.stars[r.course] || []; sc[r.hole] = (sc[r.hole] || 0) | bits; }
+    if (h.hid && !picked) { foundHid = !S.hidden[r.course]; S.hidden[r.course] = (S.hidden[r.course] || 0) + 1; gain += 5; r.tickets += 5; r.earned += 5; }
     var won = !picked && h.prizeA ? grant(h.alt ? h.prizeB : h.prizeA) : null;   // the cup you sank decides the prize
     var fresh = checkUnlocks(); save();
     $('st-name').textContent = scoreName(s, diff, picked);
     $('st-sub').textContent = (diff === 0 ? 'EVEN' : (diff > 0 ? '+' + diff : '' + diff)) + '  ·  ' + s + (s === 1 ? ' STROKE' : ' STROKES') + ' ON A PAR ' + h.par;
     var idOf = function (n) { for (var q = 0; q < UPGRADES.length; q++) if (UPGRADES[q].name === n) return UPGRADES[q].id; return ''; };
-    var html = '';   // tickets and spare strokes are not listed: the counters at the top change as you watch
+    $('st-stars').innerHTML = [1, 2, 4].map(function (b2) { return '<i class="' + (bits & b2 ? 'on' : '') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg></i>'; }).join('');
+    var html = h.hid && !picked ? '<li class="new">' + icon('hidden') + '<b>HIDDEN CUP</b></li>' : '';   // tickets and spare strokes are not listed: the counters at the top change as you watch
     if (won) html += '<li class="new">' + icon(won.id) + '<b>' + esc(won.name.toUpperCase()) + '</b></li>';
     fresh.forEach(function (n) { html += '<li class="new">' + icon(idOf(n)) + '<b>' + esc(n.toUpperCase()) + '</b></li>'; });
     $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
-    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; var falls = !!(COURSE_BY_ID[r.course] || {}).fall && !dead && !last; GFX.setMode('dive', h.alt, falls);   // the camera is already following the ball down while the score shows
-    var hold = (SND.beat(1.2) + (won || fresh.length ? 1.4 : 0)) * 1000;
+    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; var falls = !!(COURSE_BY_ID[r.course] || {}).fall && !dead && !last; GFX.setMode('dive', h.hid ? 2 : h.alt, falls);   // the camera is already following the ball down while the score shows
+    var hold = (SND.beat(1.2) + (won || fresh.length || h.hid ? 1.4 : 0)) * 1000;
     if (falls) {   // the sky places: no pause. As soon as the camera is in the cup it is falling onto the next hole, with the flash still showing
       var went = false, go = function () { if (went) return; went = true; clearTimeout(G.stampT); r.hole++; startHole(true); $('stamp').hidden = false; later(function () { if (G.screen === 'play') $('stamp').hidden = true; }, hold); };
       G.after = go; G.stampT = later(go, 750); return;
@@ -295,9 +300,9 @@
   function courses() {
     G.screen = 'courses'; if (!G.h || G.h.phase !== 'demo') backdrop();
     $('courses').innerHTML = COURSES.map(function (c, i) {
-      var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, cl = S.cleared[c.id] || 0, re = S.reached[c.id] || 0;
+      var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, cl = S.cleared[c.id] || 0, re = S.reached[c.id] || 0, sn = 0; (S.stars[c.id] || []).forEach(function (b2) { sn += (b2 & 1) + (b2 >> 1 & 1) + (b2 >> 2 & 1); });
       return '<button class="card place' + (open ? '' : ' lock') + '" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '><span class="c-name">' + esc(c.name) + '</span><span class="c-rar">' + (i + 1) + ' OF ' + COURSES.length + '</span>' +
-        '<span class="c-desc">' + esc(open ? c.blurb : 'Locked. Finish hole 5 at ' + need.name + '.') + '</span><span class="c-foot"><span>' + esc(c.slug) + '</span><span>' + (S.paused[c.id] ? 'RESUME HOLE ' + (S.paused[c.id].hole + 1) : cl ? 'CLOSED ' + cl + 'x · BEST ' + S.best[c.id] : re ? 'REACHED HOLE ' + re : open ? 'NEW' : '') + '</span></span></button>';
+        '<span class="c-desc">' + esc(open ? c.blurb : 'Locked. Finish hole 5 at ' + need.name + '.') + '</span><span class="c-foot"><span>' + esc(c.slug) + '</span><span>' + (S.paused[c.id] ? 'RESUME HOLE ' + (S.paused[c.id].hole + 1) : cl ? 'CLOSED ' + cl + 'x · BEST ' + S.best[c.id] : re ? 'REACHED HOLE ' + re : open ? 'NEW' : '') + '</span></span>' + (open && (sn || S.hidden[c.id]) ? '<span class="c-stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg><b>' + sn + '</b>/' + HOLES * 3 + (S.hidden[c.id] ? icon('hidden') : '') + '</span>' : '') + '</button>';
     }).join('');
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
@@ -456,7 +461,7 @@
     if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();
     requestAnimationFrame(function (t) { G.last = t; frame(t); });
   }
-  window.AH = { G: G, S: S, startHole: startHole, newRun: newRun, endRun: endRun, shoot: shoot, afterStamp: afterStamp, save: save };
+  window.AH = { G: G, S: S, courses: courses, startHole: startHole, newRun: newRun, endRun: endRun, shoot: shoot, afterStamp: afterStamp, save: save };
   var hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(function () {
     var r = G.run; if (!r || G.screen !== 'play') return {};

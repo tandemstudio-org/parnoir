@@ -917,6 +917,11 @@ var GFX = (function () {
     var fg = new GB(); fg.tri([0, -0.16, 0], [0.5, 0, 0], [0, 0.16, 0], COL.red, 1); fg.tri([0, 0.16, 0], [0.5, 0, 0], [0, -0.16, 0], COL.red, 1);
     hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08 + fy(cup.x, cup.z), cup.z);
     // the flagstick is its own piece so it can drop out of the way when the camera follows the ball down the cup
+    hole.glint = null;
+    if (world.cup3) {   // the hidden cup: a bare dark hole, no ring and no flag. Now and then its rim catches the light
+      var c3 = world.cup3, y3 = fy(c3.x, c3.z), gl3 = new GB(); st.prism(c3.x, c3.z, c3.r, y3 + 0.008, y3 + 0.009, 10, COL.shadow, 1);
+      gl3.ring(0, 0, c3.r, c3.r + 0.035, 0.011, 10, [1.6, 1.5, 1.3], 1); hole.glint = mesh(gl3.geo(), glowMat(1)); hole.glint.position.set(c3.x, y3, c3.z); hole.glint.visible = false; hole.glintT = 3 + (world.seed % 5);
+    }
     var pole = new GB(); pole.box(-0.02, 0, -0.02, 0.02, 1.25, 0.02, COL.bone, 0.4); hole.pole = mesh(pole.geo(), worldMat); hole.pole.position.set(cup.x, fy(cup.x, cup.z), cup.z); hole.poleY = fy(cup.x, cup.z); hole.pull = 0;
     hole.pole2 = null;
     if (world.cup2) {   // the amber pin is its own piece too, so it lifts out when the ball goes down the amber cup
@@ -1024,7 +1029,8 @@ var GFX = (function () {
     hole.mats.cupRing.uniforms.uGlow.value = 0.5 + 0.5 * pulse;
     hole.flag.rotation.y = Math.sin(time * 2.2) * 0.25;
     hole.pull += ((cam.mode === 'dive' ? 1 : 0) - hole.pull) * (1 - Math.exp(-dt * 6));   // into the cup: the pin lifts out and away, and the view goes black
-    var pr = cam.alt ? 0 : hole.pull, pa = cam.alt ? hole.pull : 0;   // only the pin of the cup the ball went into
+    if (hole.glint) { hole.glintT -= dt; if (hole.glintT < -0.35) hole.glintT = 6 + (Math.sin(hole.glintT * 91.7 + time) + 1) * 2.5; hole.glint.visible = hole.glintT < 0 && cam.mode === 'play' && !cam.tour; }
+    var pr = cam.alt ? 0 : hole.pull, pa = cam.alt === true ? hole.pull : 0;   // only the pin of the cup the ball went into
     hole.pole.position.y = hole.poleY + pr * 2.4; hole.flag.position.y = hole.poleY + 1.08 + pr * 2.4; hole.pole.visible = hole.flag.visible = pr < 0.6;
     if (hole.pole2) { hole.pole2.position.y = hole.flag2.position.y = hole.pole2Y + pa * 2.4; hole.pole2.visible = hole.flag2.visible = pa < 0.6; }
     // everything that wakes
@@ -1084,7 +1090,7 @@ var GFX = (function () {
       cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
     } else if (cam.mode === 'win') {
       dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
-    } else if (cam.mode === 'dive') { cam.diveT += dt; var dc = cam.alt && w.cup2 ? w.cup2 : w.cup, cyb = floorAt(w, dc.x, dc.z); dl = [dc.x, cyb, dc.z]; dp = [dc.x, 0.05 + cyb, dc.z + 0.02];   // in the sky places the camera keeps falling, through the cup and out into the open sky   // follow the ball down the cup until the black of the cup fills the screen
+    } else if (cam.mode === 'dive') { cam.diveT += dt; var dc = cam.alt === 2 && w.cup3 ? w.cup3 : cam.alt && w.cup2 ? w.cup2 : w.cup, cyb = floorAt(w, dc.x, dc.z); dl = [dc.x, cyb, dc.z]; dp = [dc.x, 0.05 + cyb, dc.z + 0.02];   // in the sky places the camera keeps falling, through the cup and out into the open sky   // follow the ball down the cup until the black of the cup fills the screen
     } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); var fyb = f.y !== undefined ? f.y : floorAt(w, f.x, f.z); dl = [f.x + sy * lead, airY * 0.6 + fyb, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt + fyb, f.z + cy * (back - lead)]; }
     var kk = 1 - Math.exp(-cam.k * dt);
     if (cam.tour && cam.mode === 'play') {   // the fly-over: from high behind the last hole, low over each hole in turn, and down into the play view on the first
@@ -1130,7 +1136,7 @@ var GFX = (function () {
     if (reduced) { cam.k = 60; return; }
     cam.fall = { t: 0, dur: 2.8, yaw: 0.8, p0: [t.x, 80, t.z + 1.5], l0: [t.x, 0, t.z - 0.5] }; cam.p = cam.fall.p0.slice(); cam.l = cam.fall.l0.slice();
   }
-  function setMode(m, alt, fall) { cam.mode = m; cam.alt = !!alt; cam.fallDive = !!fall; cam.diveT = 0; if (m !== 'play') { cam.fall = null; cam.tour = null; } if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = fall ? 3.6 : 2.2; }
+  function setMode(m, alt, fall) { cam.mode = m; cam.alt = alt === 2 ? 2 : !!alt; cam.fallDive = !!fall; cam.diveT = 0; if (m !== 'play') { cam.fall = null; cam.tour = null; } if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = fall ? 3.6 : 2.2; }
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
