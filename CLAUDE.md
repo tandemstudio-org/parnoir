@@ -86,6 +86,7 @@ These came from direct feedback. Do not undo them without asking.
 - Poster worlds use `MOOD[theme]` in `render.js` (sky, fog, grain, lamp strength) instead of the noir rain, moon and skyline. The Rooftop: buildings down to a street with crawling car lights, a hazy three-band skyline, one roof set piece per hole (`roofSet`), and a free fall between holes (`fall: true` on the course; `GFX.fallShot`). The Sun Deck: a liner deck over a pale sea, stepped coral clouds, a red life ring on the mast as its one red thing, and a deck that rolls (`roll: 1`; `rollAt()` and `ROLL_A` in `core.js` push a moving ball sideways, the camera leans with it, `SND.sway` bends the keys).
 - The track is steered by play: each ticket adds a layer for the rest of the hole (`SND.layer`), quick or slow shots lean the tempo up to 3 bpm and change the hats (`SND.setPace`), the amber cup sends the next hole into a brighter mode, air time opens the filter (`SND.air`). The full plan is a table in the direction doc.
 - A back icon mid-run keeps the run in `S.paused[course]`; that place's card resumes it.
+- A new run opens with a fly-over (`GFX.tourShot`): holes 4-9 are drawn behind the tee (`buildHole`'s `tour` list; the deck grows astern to hold them), and the camera flies from the last hole to the first. A tap skips it. Resumed runs skip it.
 
 ## Decided
 

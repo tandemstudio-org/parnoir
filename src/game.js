@@ -105,16 +105,17 @@
     G.run = saved || { course: courseId, seed: (Math.random() * 2147483647) | 0, hole: hole || 0, spare: SPARE0, tickets: 0, owned: {}, strokes: 0, aces: 0, earned: 0, lost: 0, news: [] };
     if (!G.run.news) G.run.news = [];
     G.sun = 0; GFX.setSunrise(0);
-    startHole();
+    startHole(false, !saved);
   }
-  function startHole(fall) {
+  function startHole(fall, tour) {
     var r = G.run, c = COURSE_BY_ID[r.course] || COURSES[0]; r.mods = computeMods(r.owned);
     var w = worldFor(r, r.hole), p = power(), i, cl = clamp(r.hole / (HOLES - 1) * 0.85 + upgradeCount(r.owned) * 0.05, 0, 1);
     var h = G.h = { world: w, par: w.par, strokes: 0, balls: [], pending: [], phase: 'aim', pos: { x: w.tee.x, z: w.tee.z }, origin: { x: w.tee.x, z: w.tee.z }, t: 0, printer: 0, pin: 0, brakes: r.mods.brake, boosts: 0, hops: 0, sunk: 0, strokeT: 0, sinkT: 0, gain: 0, banks: 0, pinTick: 0, rackTotal: [], rackSwing: [], strikes: 0, sinkBanks: 0 };
     for (i = 0; i < w.pins.length; i++) h.rackTotal[w.pins[i].rack] = (h.rackTotal[w.pins[i].rack] || 0) + 1;
     h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
     h.balls = [restBall(h.pos)];
-    GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)]); GFX.setMode('play'); if (fall) GFX.fallShot(w); else GFX.introShot(w);
+    var rest = []; if (tour) for (i = r.hole + 3; i < HOLES; i++) rest.push(worldFor(r, i));   // a new run opens with a fly-over of the holes still to come
+    GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)], rest); GFX.setMode('play'); if (fall) GFX.fallShot(w); else if (rest.length) GFX.tourShot(w); else GFX.introShot(w);
     SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0, !!r.bright); r.bright = false; SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
     $('b-map').classList.remove('on');
     G.screen = 'play'; show(null); hud(); track();
@@ -347,6 +348,7 @@
   }
   function onDown(e) {
     SND.init();
+    if (GFX.touring()) { GFX.skipTour(); return; }   // a tap during the fly-over skips it
     if (G.drag && e.pointerType === 'mouse' && G.drag.mouse) G.drag = null;   // a mouse drag whose release was lost off the page never blocks the next one
     if (G.screen !== 'play' || !G.h || G.h.phase !== 'aim' || G.drag) return;
     if (legT > 0 && legT < 900) legT = 0.01;   // the notes clear the moment you start to aim
