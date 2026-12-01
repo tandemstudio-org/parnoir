@@ -8,7 +8,7 @@
 var SND = (function () {
   var swayS = null, ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
-  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0, flowN = 0, flowDir = 1;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
@@ -26,6 +26,8 @@ var SND = (function () {
     /* the Sun Deck: first light at sea. Lydian for the lift of a sunrise, vibes on top, and the keys sway in pitch with the deck's roll */
     deck: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.32, drunk: 0.8, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [48, 50, 53], progs: [[0, 1, 0, 4], [0, 5, 3, 4], [3, 4, 0, 0], [0, 2, 1, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 850, chords: 2500, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
+    glass: { kind: 'lofi', flavor: 'kalimba', bpm: 84, swing: 0.3, drunk: 0.85, scale: [0, 2, 4, 5, 7, 9, 10], pent: [0, 2, 4, 7, 9], roots: [50, 53, 48], progs: [[0, 3, 4, 0], [0, 6, 3, 4], [3, 0, 6, 4], [0, 4, 3, 3]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 850, chords: 2400, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
@@ -159,6 +161,9 @@ var SND = (function () {
     if (extra > 2 && (s === 7 || s === 13) && b % 2 === 1) osc('triangle', deg(d + (s === 7 ? 2 : 4), -1), t, sd * 2, L.bass.g, 0.07, 0.01, 0.12);
     if (extra > 3) { var xm = motif(v.mo + 5); for (i = 0; i < xm.length; i++) if (xm[i].s === ((b + 1) % 2) * 16 + s && i % 3 !== 1) osc('sine', pent(xm[i].i % 6, 0), t + 0.01, sd * xm[i].len, L.arp.g, 0.055, 0.02, 0.3); }
     if (extra > 4 && (s === 3 || s === 11) && r() < 0.5) kick(t + 0.02, 0.08);
+    // riding a current: a run of plucked notes that climbs or falls the way the water flows
+    if (flowN > 0 && s % 2 === 0) { var fi = 12 - flowN; osc('sine', pent(flowDir > 0 ? fi % 6 : 5 - fi % 6, 1), t, sd * 1.6, L.chords.g, 0.05, 0.004, 0.25); flowN--; }
+    if (L.chords.on && fl === 'kalimba' && (s === 0 || s === 10)) osc('sine', deg(d + 4, 0), t + 0.03, sd * 2, L.chords.g, 0.05, 0.002, 0.4);
     // 3: arpeggio (a counter-line on the lo-fi track)
     if (L.arp.on) {
       if (k === 'lofi') { var cm = motif(v.mo + 2 + (Math.floor(b / 2) % 2)); for (i = 0; i < cm.length; i++) if (cm[i].s === (b % 2) * 16 + s && i % 2 === 0) osc('triangle', pent(cm[i].i, 1), t, sd * 3, L.arp.g, 0.05, 0.006, 0.3); }
@@ -169,7 +174,7 @@ var SND = (function () {
       var p = Math.floor(b / 2), ph = motif(v.mo + [0, 0, 1, 0][p % 4]), at = (b % 2) * 16 + s;
       if (p % 4 !== 3 || k !== 'lofi') for (i = 0; i < ph.length; i++) if (ph[i].s === at) {
         var m = pent(ph[i].i % 7, 1) - (k === 'lofi' ? 0 : 12), du = sd * ph[i].len * 1.1;
-        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); }
+        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); if (fl === 'kalimba') osc('sine', m + 12, t, du * 0.3, L.lead.g, 0.035, 0.002, 0.2); }
         else if (k === 'synth') { osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, -9); osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, 9); }
         else { osc('square', m, t, du, L.lead.g, 0.06, 0.006, 0.15); osc('square', m + 12, t, du * 0.5, L.lead.g, 0.012, 0.006, 0.1); }
       }
@@ -197,7 +202,7 @@ var SND = (function () {
   function applyTrack() {
     track = makeTrack(); var st = track.st;
     if (!ac) return;
-    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none'; extra = 0;
+    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none'; extra = 0; flowN = 0;
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
     dly.delayTime.setTargetAtTime(60 / st.bpm * 0.75, t, 0.05); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
     // a high pedal note that swells as the ball closes on the cup
@@ -300,10 +305,11 @@ var SND = (function () {
   /* the ball is in the air: the filter opens and the pedal swells while it flies, and settles back when it lands */
   function air(on) { if (!ac || !track) return; var t = ac.currentTime; tone.frequency.setTargetAtTime(on ? Math.min(3200, baseTone * 1.8) : baseTone, t, on ? 0.12 : 0.3); if (halo) halo.g.gain.setTargetAtTime(on ? 0.018 : 0, t, on ? 0.15 : 0.3); }
   function sway(v) { if (swayS) swayS.offset.setTargetAtTime(1.4 * Math.max(-1, Math.min(1, v)), ac.currentTime, 0.3); }
+  function flow(dir) { flowDir = dir; if (flowN <= 0) flowN = 12; }
   function layer(n) { extra = Math.max(0, Math.min(5, n | 0)); }
   function setPace(p) { pace = Math.max(-1, Math.min(1, p)); }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, sway: sway, air: air, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
+  return { init: init, play: play, sway: sway, air: air, flow: flow, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();

@@ -10,7 +10,7 @@ function draw(w) {
     let row = '';
     for (let i = 0; i < w.w; i++) {
       const id = j * w.w + i; let ch = chars[w.cells[id]];
-      if (w.push[id]) ch = ' ^v<>'[w.push[id]]; if (w.jump[id]) ch = 'J';
+      if (w.push[id]) ch = ' ^v<>'[w.push[id]]; if (w.flow && w.flow[id]) ch = ' nsew'[w.flow[id]]; if (w.jump[id]) ch = 'J';
       w.tickets.forEach(b => { if (Math.floor(b.x) === i && Math.floor(b.z) === j) ch = 't'; });
       w.bumpers.forEach(b => { if (Math.floor(b.x) === i && Math.floor(b.z) === j) ch = b.r < 0.2 ? 'o' : 'b'; });
       w.bars.forEach(b => { if (Math.floor(b.x) === i && Math.floor(b.z) === j) ch = b.kind === 'flip' ? 'F' : '+'; });
@@ -30,7 +30,7 @@ if (mode === 'pieces') {
   const used = {}; Object.values(HL.DECKS).forEach(d => d.mids.concat(d.cups).forEach(n => used[n] = 1));
   for (const [name, ch] of Object.entries(HL.CHUNKS)) {
     const errs = [];
-    ch.rows.forEach((r, i) => { if (r.length !== 7) errs.push('row ' + i + ' is ' + r.length + ' wide, not 7'); if (/[^ .#~:=^v<>bo+LRJ1234iItTO]/.test(r)) errs.push('row ' + i + ' has a character that is not in the legend'); });
+    ch.rows.forEach((r, i) => { if (r.length !== 7) errs.push('row ' + i + ' is ' + r.length + ' wide, not 7'); if (/[^ .#~:=^v<>bo+LRJ1234iItTOnsew]/.test(r)) errs.push('row ' + i + ' has a character that is not in the legend'); });
     const open = c => c && !' #~'.includes(c);
     if (!open(ch.rows[ch.rows.length - 1][3])) errs.push('bottom row, middle column is not open floor');
     if (ch.kind !== 'cup' && !open(ch.rows[0][3])) errs.push('top row, middle column is not open floor');

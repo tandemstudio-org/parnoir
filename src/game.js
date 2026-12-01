@@ -80,8 +80,9 @@
 
   /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
   var HAZ = [
-    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL' }, 'Swallows the ball. You replay the stroke from where you stood.'],
-    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT' }, 'Slows the ball hard.'],
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT', glass: 'BARK' }, 'Slows the ball hard.'],
+    ['flow', function (w) { return any(w.flow); }, { road: 'CURRENT' }, 'A shallow channel carries the ball the way the ripples run, even from a standstill.'],
     ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back. Feeling queasy? Pull the cord to steady the view.'],
     ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL', deck: 'WET DECK' }, 'The ball barely slows down.'],
     ['slope', function (w) { return any(w.push); }, { road: 'SLOPE' }, 'Pushes the ball the way the arrows point.'],
@@ -186,6 +187,7 @@
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
       else if (e.type === 'prize') { var pu = grant(h.pick); GFX.burst(e.x, 0.5, e.z, C.amber, 24, 2.4, 4); if (pu) { toast(pu.name); hud(); } }
       else if (e.type === 'fly') SND.air(true);
+      else if (e.type === 'flow') SND.flow(e.dir === 1 || e.dir === 4 ? 1 : -1);   // a current: the plucked run follows the water
       else if (e.type === 'land') { SND.air(false); SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;

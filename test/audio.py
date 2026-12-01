@@ -37,7 +37,7 @@ BANDS = [(20, 150), (150, 600), (600, 2500), (2500, 6000), (6000, 16000)]
 rows, bad = [], []
 def steps(pg, out):
     pg.wait_for_timeout(1200)
-    for cid in ['title', 'road', 'bowl', 'arcade', 'roof', 'deck']:
+    for cid in ['title', 'road', 'bowl', 'arcade', 'roof', 'deck', 'glass']:
         for p, lay in [(0, 0), (0.5, 0), (1, 0), (1, 5)]:   # the last row is the full mix plus every ticket layer, played quickly
             b64 = pg.evaluate(REC, [cid, p, 14 if p >= 1 else 9, lay])   # tracks vary from bar to bar now, so the full mix gets a longer listen
             webm = os.path.join(out, 'a.webm'); wav = os.path.join(out, 'audio-%s-%d.wav' % (cid, (round(p * 4) + lay)))
@@ -66,7 +66,7 @@ errs = [e for e in run(steps2) if 'ReadPixels' not in e and 'ERR_FAILED' not in 
 print('place   level   rms    peak   pulse   <150   150-600  600-2.5k  2.5-6k  6k+')
 for r in rows: print('%-7s %d      %.3f  %.2f   %.2f    ' % r[:5] + '  '.join('%4.0f%%' % (100 * v) for v in r[5]))
 if all(max(r[5]) > 0.95 for r in rows): bad.append('one band holds nearly all the energy at every level: a stuck tone. Check that osc() still sets type and frequency')
-for cid in ['title', 'road', 'bowl', 'arcade', 'roof', 'deck']:
+for cid in ['title', 'road', 'bowl', 'arcade', 'roof', 'deck', 'glass']:
     lv = [r[2] for r in rows if r[0] == cid]
     # the pads swell and the drum crunch comes and goes by design, so the full mix only has to stay in the same range as the half mix
     if not (lv[0] < lv[1] and lv[2] > 0.75 * lv[1]): bad.append('%s does not get louder as it wakes: %s' % (cid, ['%.3f' % v for v in lv]))

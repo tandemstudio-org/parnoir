@@ -41,6 +41,14 @@ var COURSES = [
     lines: ['The deck leaned one way, thought about it, and leaned back.', 'Nobody was up yet but the gulls and me.', 'The pool kept its own small weather.', 'The sea was the colour of a promise nobody made.',
       'Shuffleboard is golf for people who stopped worrying.', 'Every chair faced the sunrise. I faced the cup.', 'The rail was cold and the sky was not.', 'You do not fight a swell. You wait for it.'],
     stages: ['The deck lamps came on, though the sky was already doing their job.', 'The portholes lit along the hull.', 'High on the mast the red ring caught the first sun.', 'The rails glowed end to end. The ship was open for nobody.']
+  },
+  {
+    id: 'glass', name: 'The Glasshouse', slug: 'INT. GLASSHOUSE - DAWN', indoor: false, dry: false, ease: 2, d: [0.2, 0.7], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'deck',
+    blurb: 'A greenhouse at dawn. Shallow channels carry the ball wherever the water is going.',
+    open: 'The glass had fogged over in the night. Somebody left the sprinklers on.',
+    lines: ['Everything in here was growing except my patience.', 'The water knew where it was going. I envied it.', 'A palm leaned over the green like it had money on the hole.', 'Rain tapped the roof and kept the count.',
+      'The ferns did not care about par.', 'Steam came off the beds as the light came up.', 'I let the current do the talking.', 'Somewhere a pipe sighed and the channels filled again.'],
+    stages: ['The hanging lamps came on, small and warm under the glass.', 'Light came through the panes in long pale bars.', 'In the middle bed the red flower opened.', 'The fountain ran and the whole house breathed out.']
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });

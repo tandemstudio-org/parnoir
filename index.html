@@ -294,6 +294,7 @@ html.fl .ov, html.fl #hud { opacity: 0; }
      'J' jump pad     '1'->'2' and '3'->'4' pipe mouth and its exit (the ball leaves heading toward the cup unless `out` says otherwise)
      'i' one pin      'I' a rack of six pins, head pin facing the tee
      't' a ticket     'T' the tee      'O' the cup
+     'n' 's' 'e' 'w'  a current: a shallow channel that carries the ball north (toward the cup), south, east (right) or west, even from rest
    An optional `lift` list, the same shape as `rows`, raises the floor: '0'-'9' a flat floor that many levels up (a level is LEV in core.js),
    'a'-'d' a ramp rising 1-4 levels toward the cup from the cell below it, 'A'-'D' a ramp falling. A ball rolls off any edge that drops away,
    and a raised edge is a wall. Both end rows of a piece stay at level 0 so pieces still join
@@ -309,6 +310,7 @@ var CHUNKS = {
   cupGuard: { kind: 'cup', d: 0.4, rows: ['  ...  ', ' b.O.b ', ' ..b.. ', '  ...  '] },
   cupBehind: { kind: 'cup', d: 0.45, rows: [' ..... ', ' .#O#. ', ' .###. ', ' ..... ', '  ...  '] },
   cupIsland: { kind: 'cup', d: 0.55, rows: [' ~...~ ', ' ~O..~ ', ' ~~~.~ ', '  ...  '] },
+  cupRill: { kind: 'cup', d: 0.35, rows: [' ..... ', ' eeO.. ', ' n.#.. ', ' n.... ', '  ...  '] },
   cupMound: { kind: 'cup', d: 0.65, rows: [' <^^^> ', ' <<O>> ', ' <vvv> ', '  ...  '] },
 
   /* ---- middle pieces ---- */
@@ -325,6 +327,12 @@ var CHUNKS = {
   deckchairs: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' #.t.# ', ' ..#.. ', ' #...# ', ' ..... ', '  ...  '] },
   shuffle: { d: 0.3, rows: ['  ...  ', ' .===. ', ' .=#=. ', ' .===t ', ' ..... ', '  ...  '] },
   lido: { d: 0.4, rows: ['  ...  ', ' ..t.. ', ' ~~#.. ', ' ~~... ', ' ...#~ ', ' ...~~ ', '  ...  '] },
+  /* the Glasshouse: a greenhouse at dawn. Shallow channels carry the ball (core.js FLOW_V), so every current must run out onto dry floor, never round in a loop */
+  rill: { d: 0.25, rows: ['  ...  ', ' ..... ', ' .wwww ', ' ..#.. ', ' ..t.. ', '  ...  '] },
+  millrace: { d: 0.35, rows: ['  ...  ', ' ..... ', ' n..t. ', ' n.##. ', ' n.... ', ' n.#.. ', ' ..... ', '  ...  '] },
+  fountain: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .eee. ', ' .n#s. ', ' .nww. ', ' ..t.. ', '  ...  '] },
+  sluice: { d: 0.45, rows: ['  ...  ', ' ..t.. ', ' eeee. ', ' #.#.# ', ' .wwww ', ' ..... ', '  ...  '] },
+  stream: { d: 0.55, rows: ['  ...  ', ' ..t.. ', ' n~~~~ ', ' n~#~~ ', ' n~~~. ', ' ..... ', '  ...  '] },
   gangway: { d: 0.5, rows: ['  ...  ', ' ~.t.~ ', ' ~.#.~ ', ' ~...~ ', ' ~~.~~ ', ' ..... ', '  ...  '] },
   pond: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .~~~. ', ' .~~~t ', ' ..... ', '  ...  '] },
   split: { d: 0.4, rows: ['  ...  ', ' ..... ', ' :##.~ ', ' :##t~ ', ' :##.~ ', ' ..... ', '  ...  '] },
@@ -367,6 +375,7 @@ var DECKS = {
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   roof: { mids: ['funnel', 'planter', 'terrace', 'ricochet', 'needle', 'mesa', 'sbend', 'cascade', 'bridge', 'pond', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland'] },
+  glass: { mids: ['rill', 'funnel', 'millrace', 'ricochet', 'fountain', 'needle', 'sluice', 'sbend', 'bumpers', 'stream', 'pond', 'split', 'sweeper'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupRill', 'cupGuard', 'cupBehind', 'cupIsland'] },
   deck: { mids: ['funnel', 'deckchairs', 'shuffle', 'ricochet', 'lido', 'needle', 'sbend', 'bumpers', 'pond', 'gangway', 'split', 'sweeper', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupGuard', 'cupBehind', 'cupIsland'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
 };
@@ -425,7 +434,7 @@ function barState(b, t) {
 /* ---------- generation: stack hand-drawn set pieces (see holes.js) ----------
    cfg: { theme, hole (0-8), d (0..1), big, tight, plain, deck (the run's seed, so pieces are dealt across the nine holes without repeats) } */
 var HL = (typeof module !== 'undefined' && typeof require === 'function') ? require('./holes.js') : { CHUNKS: CHUNKS, DECKS: DECKS, PIECES: PIECES };
-var PUSH = 6, PXV = [0, 0, 0, -1, 1], PZV = [0, -1, 1, 0, 0], CW = 7;
+var FLOW_V = 1.9, FLOW_K = 2.2, PUSH = 6, PXV = [0, 0, 0, -1, 1], PZV = [0, -1, 1, 0, 0], CW = 7;
 /* height: a piece may lift its floor. LEV is one level; GRAV pulls a ball back down a ramp and out of the air; STEP is the lip a ball can roll over */
 var LEV = 0.25, GRAV = 16, STEP = 0.07;
 /* the Sun Deck rolls: a slow swell that leans the whole deck one way, then the other. rollAt is -1..1, and a moving ball feels ROLL_A of it sideways */
@@ -463,10 +472,10 @@ function genCourse(cfg, seed) {
 function tryGen(cfg, seed, attempt) {
   var rng = mulberry32(seed), d = clamp(cfg.d, 0, 1), theme = cfg.theme || 'road', stack = pickPieces(cfg, seed, attempt || 0), i, r, c;
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
-  var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H);
+  var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
-  var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
+  var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
     zTop -= rows.length;
@@ -476,6 +485,7 @@ function tryGen(cfg, seed, attempt) {
       var gi = 1 + c, gj = zTop + r, id = gj * W + gi, cx = gi + 0.5, cz = gj + 0.5;
       cells[id] = k === '#' ? T.BLOCK : k === '~' ? T.WATER : k === ':' ? T.SAND : k === '=' ? T.SLICK : T.GRASS;
       if (PU[k]) push[id] = PU[k];
+      else if (FU[k]) flow[id] = FU[k];
       else if (k === 'J') jump[id] = 1;
       else if (k === 'b') world.bumpers.push({ x: cx, z: cz, r: 0.3 });
       else if (k === 'o') world.bumpers.push({ x: cx, z: cz, r: 0.14 });
@@ -509,7 +519,7 @@ function tryGen(cfg, seed, attempt) {
   if (cfg.cup2) {
     var best2 = null, bs2 = -1;
     for (var cj = 1; cj < H - 1; cj++) for (var ci = 1; ci < W - 1; ci++) {
-      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || jump[cid] || dd < 3 || dd > 7) continue;
+      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || flow[cid] || jump[cid] || dd < 3 || dd > 7) continue;
       var x2 = ci + 0.5, z2 = cj + 0.5, okc = true;
       world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x2, b.z - z2) < b.r + 0.5) okc = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.5) okc = false; });
       world.pipes.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.9 || Math.hypot(p.ox - x2, p.oz - z2) < 0.9) okc = false; });
@@ -523,7 +533,7 @@ function tryGen(cfg, seed, attempt) {
   var nT = 3 + (world.big ? 2 : 0), tries = 0;
   while (world.tickets.length < nT && tries++ < 200) {
     var ti = Math.floor(rng() * W), tj = Math.floor(rng() * H), tid = tj * W + ti;
-    if (cells[tid] !== T.GRASS || push[tid] || jump[tid] || world.dist[tid] > 1e8) continue;
+    if (cells[tid] !== T.GRASS || push[tid] || flow[tid] || jump[tid] || world.dist[tid] > 1e8) continue;
     var tx = ti + 0.3 + rng() * 0.4, tz = tj + 0.3 + rng() * 0.4, ok = Math.hypot(tx - world.tee.x, tz - world.tee.z) > 0.9 && Math.hypot(tx - world.cup.x, tz - world.cup.z) > 0.7;
     world.tickets.forEach(function (t) { if (Math.hypot(t.x - tx, t.z - tz) < 1.1) ok = false; });
     world.bumpers.forEach(function (b) { if (Math.hypot(b.x - tx, b.z - tz) < b.r + 0.3) ok = false; });
@@ -653,6 +663,12 @@ function stepBall(ctx, b, dt) {
     if (w.roll && sp > 0.05) b.vx += rollAt(w, ctx.t) * ROLL_A * w.roll * dt;
     pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
     if (pu) { b.vx += PXV[pu] * PUSH * dt; b.vz += PZV[pu] * PUSH * dt; }
+    var fw = w.flow ? w.flow[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
+    if (fw) {   // a current: the shallow channel carries the ball along at its own pace, even from rest
+      b.vx += (PXV[fw] * FLOW_V - b.vx) * FLOW_K * dt; b.vz += (PZV[fw] * FLOW_V - b.vz) * FLOW_K * dt; pu = pu || fw;
+      if (b.flow !== fw && !ctx.ghost) ctx.events.push({ type: 'flow', x: b.x, z: b.z, dir: fw });
+    }
+    b.flow = fw;
     if (slope) b.vz += GRAV * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
   } else if (fly) {
     // off a ledge or a ramp lip: fall under gravity until the floor comes up
@@ -851,6 +867,14 @@ var COURSES = [
     lines: ['The deck leaned one way, thought about it, and leaned back.', 'Nobody was up yet but the gulls and me.', 'The pool kept its own small weather.', 'The sea was the colour of a promise nobody made.',
       'Shuffleboard is golf for people who stopped worrying.', 'Every chair faced the sunrise. I faced the cup.', 'The rail was cold and the sky was not.', 'You do not fight a swell. You wait for it.'],
     stages: ['The deck lamps came on, though the sky was already doing their job.', 'The portholes lit along the hull.', 'High on the mast the red ring caught the first sun.', 'The rails glowed end to end. The ship was open for nobody.']
+  },
+  {
+    id: 'glass', name: 'The Glasshouse', slug: 'INT. GLASSHOUSE - DAWN', indoor: false, dry: false, ease: 2, d: [0.2, 0.7], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'deck',
+    blurb: 'A greenhouse at dawn. Shallow channels carry the ball wherever the water is going.',
+    open: 'The glass had fogged over in the night. Somebody left the sprinklers on.',
+    lines: ['Everything in here was growing except my patience.', 'The water knew where it was going. I envied it.', 'A palm leaned over the green like it had money on the hole.', 'Rain tapped the roof and kept the count.',
+      'The ferns did not care about par.', 'Steam came off the beds as the light came up.', 'I let the current do the talking.', 'Somewhere a pipe sighed and the channels filled again.'],
+    stages: ['The hanging lamps came on, small and warm under the glass.', 'Light came through the panes in long pale bars.', 'In the middle bed the red flower opened.', 'The fountain ran and the whole house breathed out.']
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
@@ -946,6 +970,9 @@ var GFX = (function () {
     '  vFog = clamp((-mv.z - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0) * 0.5; }'
   ].join('\n');
   var GLOW_FS = 'precision highp float; uniform vec3 uFogCol; uniform float uGlow; uniform vec3 uTint; varying vec3 vCol; varying float vFog;\nvoid main(){ gl_FragColor = vec4(mix(vCol * uTint * uGlow, uFogCol, vFog), 1.0); }';
+  // a current: a shallow channel whose ripples run the way the water carries the ball
+  var FLOW_VS = 'attribute vec2 aDir; uniform float uFogNear; uniform float uFogFar; varying vec2 vDir; varying vec2 vW; varying float vFog;\nvoid main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; vDir = aDir; vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv; vFog = clamp((-mv.z - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0) * 0.5; }';
+  var FLOW_FS = 'precision highp float; uniform vec3 uFogCol; uniform vec3 uBase; uniform vec3 uHi; uniform float uTime; varying vec2 vDir; varying vec2 vW; varying float vFog;\nvoid main(){ vec2 pp = vec2(-vDir.y, vDir.x); float ph = dot(vW, vDir) * 2.2 - uTime * 4.2 + sin(dot(vW, pp) * 5.0) * 0.35; float s = smoothstep(0.86, 0.96, fract(ph)); gl_FragColor = vec4(mix(mix(uBase, uHi, s * 0.8), uFogCol, vFog), 1.0); }';
   var SKY_VS = 'varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   var SKY_FS = 'precision highp float; uniform vec3 uTop; uniform vec3 uBot; uniform float uSkyGr; uniform float uGr; varying float vY;\nvoid main(){ float t = clamp((vY + 97.0) / 46.0, 0.0, 1.0); vec3 c = mix(uBot, uTop, pow(t, 0.7));\n  float g = fract(sin(dot(floor(gl_FragCoord.xy * uGr), vec2(12.9898, 78.233))) * 43758.5453); c += (g - 0.5) * uSkyGr * (0.3 + dot(c, vec3(0.6)));\n  gl_FragColor = vec4(c, 1.0); }';
 
@@ -960,6 +987,7 @@ var GFX = (function () {
     bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.06, 0.06, 0.075], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
     roof: { ground: [0.34, 0.38, 0.5], turf: [[0.56, 0.6, 0.7], [0.5, 0.54, 0.65]], sand: [0.74, 0.6, 0.52], water: [0.16, 0.26, 0.56], slick: [0.62, 0.66, 0.76], rail: [0.92, 0.88, 0.8], block: [0.66, 0.7, 0.82] },
     deck: { ground: [0.74, 0.69, 0.62], turf: [[0.6, 0.72, 0.68], [0.55, 0.67, 0.63]], sand: [0.86, 0.76, 0.6], water: [0.24, 0.42, 0.58], slick: [0.8, 0.84, 0.86], rail: [0.96, 0.92, 0.84], block: [0.9, 0.62, 0.54] },
+    glass: { ground: [0.55, 0.5, 0.46], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
 
@@ -969,10 +997,12 @@ var GFX = (function () {
     bowl: { ground: [0.05, 0.09, 0.13], turf: [[0.8, 0.6, 0.36], [0.72, 0.52, 0.3]], sand: [0.34, 0.16, 0.42], slick: [0.95, 0.86, 0.6], block: [0.2, 0.5, 0.55], lampA: [1.2, 0.4, 0.9], lampB: [0.4, 1.0, 1.2] },
     roof: { ground: [0.32, 0.36, 0.52], turf: [[0.62, 0.66, 0.76], [0.55, 0.6, 0.71]], sand: [0.86, 0.6, 0.5], slick: [0.7, 0.74, 0.84], block: [0.86, 0.56, 0.46], lampA: [1.3, 0.72, 0.4], lampB: [1.15, 1.02, 0.86] },
     deck: { ground: [0.76, 0.7, 0.62], turf: [[0.56, 0.74, 0.68], [0.5, 0.68, 0.62]], sand: [0.9, 0.76, 0.56], slick: [0.82, 0.86, 0.9], block: [0.94, 0.6, 0.5], lampA: [1.3, 0.86, 0.6], lampB: [1.2, 1.08, 0.9] },
+    glass: { ground: [0.6, 0.5, 0.44], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    glass: { amb: [0.5, 0.54, 0.48], key: [0.82, 0.74, 0.62], fog: [0.82, 0.84, 0.76], top: [0.62, 0.74, 0.78], bot: [0.98, 0.84, 0.72], grain: 0.12, skyGr: 0.07, fogNear: 14, fogFar: 72, stars: 0, lamp: 0.4 },
     deck: { amb: [0.52, 0.48, 0.48], key: [0.86, 0.74, 0.64], fog: [0.88, 0.7, 0.62], top: [0.36, 0.45, 0.64], bot: [0.96, 0.72, 0.6], grain: 0.12, skyGr: 0.08, fogNear: 22, fogFar: 100, stars: 0.12, lamp: 0.35 },
     roof: { amb: [0.36, 0.38, 0.5], key: [0.62, 0.58, 0.54], fog: [0.32, 0.41, 0.7], top: [0.05, 0.08, 0.34], bot: [0.36, 0.48, 0.78], grain: 0.13, skyGr: 0.09, fogNear: 18, fogFar: 80, stars: 0.95 }
   };
@@ -1155,7 +1185,7 @@ var GFX = (function () {
     var pal = { ground: mixc(pg.ground, pc.ground, cl), turf: [mixc(pg.turf[0], pc.turf[0], cl), mixc(pg.turf[1], pc.turf[1], cl)], sand: mixc(pg.sand, pc.sand, cl), slick: mixc(pg.slick, pc.slick, cl), block: mixc(pg.block, pc.block, cl), water: pg.water, rail: pg.rail };
     setWire(false); gridMesh.position.set(W / 2, -0.132, H / 2); gridMat.uniforms.uC.value.set(W / 2, H / 2); gridMat.uniforms.uR.value = Math.max(W, H) / 2 + 2; gridMat.uniforms.uCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]); shared.uWireCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]);
     hole = { group: grp, world: world, indoor: indoor, cl: cl, acc: pc.lampA, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
-    var st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14, lifted = !!world.lo;
+    var flowQ = [], st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14, lifted = !!world.lo;
     function fy(x, z) { return floorAt(world, x, z); }
     // the fly-over at the start of a run: the rest of the course laid out behind the tee, the last hole furthest away
     var tourAt = [], tz = H + 8, ZB = H + 3;
@@ -1206,6 +1236,14 @@ var GFX = (function () {
       if (pu) {   // sloped floor: dark chevrons point the way the ball will be pushed, and one of them glows
         var px = [0, 0, 0, -1, 1][pu], pz = [0, -1, 1, 0, 0][pu];
         chev(st, i + 0.5 - px * 0.22, j + 0.5 - pz * 0.22, px, pz, 0.003, 0.2, [0.2, 0.2, 0.21], 0); chev(wat, i + 0.5 + px * 0.2, j + 0.5 + pz * 0.2, px, pz, 0.004, 0.2, [1, 1, 1], 1);
+      }
+      var fw = t === T.GRASS && world.flow ? world.flow[j * W + i] : 0;
+      if (fw) {   // a current: a shallow channel, with a pale stone lip where it meets dry floor
+        var fdx = [0, 0, 0, -1, 1][fw], fdz = [0, -1, 1, 0, 0][fw], dry = function (a, b) { return ins(a, b) && !(world.flow[b * W + a]); };
+        flowQ.push([i, j, fdx, fdz]);
+        chev(wat, i + 0.5, j + 0.5, fdx, fdz, 0.02, 0.16, [1.3, 1.35, 1.3], 1);   // which way it runs
+        if (dry(i, j - 1)) st.box(i, 0, j, i + 1, 0.03, j + 0.06, COL.bone, 0); if (dry(i, j + 1)) st.box(i, 0, j + 0.94, i + 1, 0.03, j + 1, COL.bone, 0);
+        if (dry(i - 1, j)) st.box(i, 0, j, i + 0.06, 0.03, j + 1, COL.bone, 0); if (dry(i + 1, j)) st.box(i + 0.94, 0, j, i + 1, 0.03, j + 1, COL.bone, 0);
       }
       if (t === T.GRASS && world.jump && world.jump[j * W + i]) {   // jump pad: a raised dark plate with amber arrows
         st.box(i + 0.08, 0, j + 0.08, i + 0.92, 0.035, j + 0.92, COL.dark, 0, [0.16, 0.16, 0.18]);
@@ -1446,6 +1484,40 @@ var GFX = (function () {
       }
       for (i = 0; i < 3; i++) { s = spot(mid + (i - 1) * 3, i & 1 ? tSide : -tSide, 2.0, 0.8); if (s) for (k = 0; k < 3; k++) { st.box(s[0] - 0.2, G0, s[1] - 0.6 + k * 0.42, s[0] + 0.2, 0.3, s[1] - 0.24 + k * 0.42, [0.3, 0.3, 0.32], 0, COL.bone); sh(s[0] - 0.2, s[1] - 0.6 + k * 0.42, s[0] + 0.2, s[1] - 0.24 + k * 0.42, 0, 0.3); } }
       for (i = 0; i < 9; i++) st.box(-6 + i * 2.6, 0.3, wz, -4.6 + i * 2.6, 0.9, wz + 0.02, [0.03, 0.03, 0.04], 0);
+    } else if (theme === 'glass') {
+      // the Glasshouse: white iron ribs arching over the course, a frosted gable at the far end, palms, hanging ferns, benches of pots, a fountain past the cup, one red flower
+      var iron = [0.94, 0.93, 0.88], leaf = [0.36, 0.52, 0.4], leaf2 = [0.46, 0.6, 0.44], terra = [0.78, 0.5, 0.4], frost = [0.96, 0.9, 0.84], HW = W / 2 + 15, cxm = W / 2, RH = 13, zEnd = Math.max(H + 10, tz + 6), zFar = -46;
+      var rib = function (z) {   // one arch: straight glazed walls up to the eaves, then a curved roof to the ridge
+        var pts = [[-HW, G0], [-HW, 5]]; for (var q = 0; q <= 8; q++) { var a = Math.PI - q / 8 * Math.PI; pts.push([Math.cos(a) * HW, 5 + Math.sin(a) * (RH - 5)]); } pts.push([HW, 5], [HW, G0]);
+        for (q = 0; q < pts.length - 1; q++) { var A = pts[q], B = pts[q + 1]; st.box(cxm + Math.min(A[0], B[0]) - 0.06, Math.min(A[1], B[1]) - 0.06, z - 0.06, cxm + Math.max(A[0], B[0]) + 0.06, Math.max(A[1], B[1]) + 0.06, z + 0.06, iron, 0); }
+      };
+      for (var zr = zEnd; zr > zFar; zr -= 4) rib(zr);
+      [-HW, HW].forEach(function (sx) { [1.2, 5].forEach(function (yy) { st.box(cxm + sx - 0.06, yy - 0.05, zFar, cxm + sx + 0.06, yy + 0.05, zEnd, iron, 0); }); st.box(cxm + sx - 0.3, G0, zFar, cxm + sx + 0.3, 1.2, zEnd, [0.74, 0.66, 0.6], 0); });   // a low brick knee wall and two rails along each side
+      st.box(cxm - 0.08, RH - 0.1, zFar, cxm + 0.08, RH + 0.1, zEnd, iron, 0);   // the ridge
+      // the far gable: frosted panes in a white grid, lit from behind by the dawn
+      var gab = new GB();
+      for (var gx2 = -HW; gx2 < HW - 1; gx2 += 2.4) for (var gy = 0; gy < RH; gy += 2.2) { var mxp = Math.max(Math.abs(gx2), Math.abs(gx2 + 2.4)) / HW, top2 = mxp >= 1 ? 5 : 5 + Math.sqrt(1 - mxp * mxp) * (RH - 5); if (gy + 2.0 > top2) continue; gab.quad([cxm + gx2 + 0.08, gy + 0.08, zFar], [cxm + gx2 + 2.32, gy + 0.08, zFar], [cxm + gx2 + 2.32, gy + 2.12, zFar], [cxm + gx2 + 0.08, gy + 2.12, zFar], gy > 6 ? [1.1, 0.98, 0.86] : frost, 1); }
+      glow(gab, 0, 0.72, 0.95, 0);
+      // light through the panes: long pale bars across the floor, never on the green
+      for (k = 0; k < 14; k++) { var lz = zFar + 4 + k * 5.3, lx = -HW + 2 + ((k * 7) % 11); if (!free(cxm + lx + 3, lz, 0.1)) continue; st.quad([cxm + lx, G0 + 0.004, lz], [cxm + lx + 1.4, G0 + 0.004, lz], [cxm + lx + 6.4, G0 + 0.004, lz - 1.6], [cxm + lx + 5, G0 + 0.004, lz - 1.6], mixc(pal.ground, [1, 0.9, 0.78], 0.35), 0); }
+      // the fountain past the cup: a basin of water and three tiers
+      var fz = cup.z - 6, stone = [0.86, 0.82, 0.76]; if (free(cxm, fz, 2.2)) { st.prism(cxm, fz, 2.2, G0, 0.5, 14, stone, 0, null, 2.2); st.prism(cxm, fz, 1.95, 0.5, 0.52, 14, [0.5, 0.68, 0.7], 0.15, null, 1.95); st.prism(cxm, fz, 0.25, 0.5, 2.2, 8, stone, 0, null, 0.2); st.prism(cxm, fz, 1, 1.5, 1.7, 12, stone, 0, null, 1.1); st.prism(cxm, fz, 0.5, 2.2, 2.35, 10, stone, 0, null, 0.55); placed.push([cxm, fz, 2.4]); }
+      // palms: a ringed trunk and drooping fronds
+      var palm = function (x, z, hgt) {
+        for (var q = 0; q < 6; q++) st.prism(x + q * 0.04, z, 0.2 - q * 0.015, G0 + q * hgt / 6, G0 + (q + 1) * hgt / 6 - 0.04, 6, q & 1 ? [0.56, 0.46, 0.38] : [0.5, 0.4, 0.33], 0, null, 0.17 - q * 0.015);
+        var tx = x + 0.24, ty = G0 + hgt;
+        for (q = 0; q < 8; q++) { var a = q / 8 * 6.283 + x, ex = Math.cos(a), ez = Math.sin(a), L = 2.2, c1 = q & 1 ? leaf : leaf2;
+          st.tri([tx, ty, z], [tx + ex * L - ez * 0.4, ty - 0.9, z + ez * L + ex * 0.4], [tx + ex * L * 0.5, ty + 0.25, z + ez * L * 0.5], c1, 0); st.tri([tx, ty, z], [tx + ex * L * 0.5, ty + 0.25, z + ez * L * 0.5], [tx + ex * L - ez * 0.4, ty - 0.9, z + ez * L + ex * 0.4], c1, 0);
+          st.tri([tx, ty, z], [tx + ex * L * 0.5, ty + 0.25, z + ez * L * 0.5], [tx + ex * L + ez * 0.4, ty - 0.9, z + ez * L - ex * 0.4], c1, 0); st.tri([tx, ty, z], [tx + ex * L + ez * 0.4, ty - 0.9, z + ez * L - ex * 0.4], [tx + ex * L * 0.5, ty + 0.25, z + ez * L * 0.5], c1, 0); }
+        sh(x - 1.2, z - 1.2, x + 1.2, z + 1.2, 0, hgt);
+      };
+      for (i = 0; i < 5; i++) { s = spot(Math.floor(r() * H), i & 1 ? 1 : -1, 3 + r() * 2.5, 1.4); if (s) palm(s[0], s[1], 4 + r() * 3); }
+      // potting benches with a row of terracotta pots
+      for (i = 0; i < 3; i++) { s = spot(mid + (i - 1) * 4, i & 1 ? tSide : -tSide, 2.2, 0.9); if (s) { st.box(s[0] - 0.35, G0, s[1] - 1, s[0] + 0.35, 0.7, s[1] + 1, [0.58, 0.46, 0.38], 0); for (k = 0; k < 3; k++) { st.prism(s[0], s[1] - 0.65 + k * 0.65, 0.16, 0.7, 0.98, 8, terra, 0, null, 0.22); st.prism(s[0], s[1] - 0.65 + k * 0.65, 0.26, 0.98, 1.4, 6, k & 1 ? leaf : leaf2, 0, null, 0.05); } sh(s[0] - 0.35, s[1] - 1, s[0] + 0.35, s[1] + 1, 0, 0.7); } }
+      // ferns hanging from the roof on long wires above the edges of the course
+      for (zr = H + 2; zr > -10; zr -= 4) [-3, W + 3].forEach(function (fx) { st.box(fx - 0.01, 3.4, zr - 0.01, fx + 0.01, RH - 2.5, zr + 0.01, [0.3, 0.3, 0.3], 0); st.prism(fx, zr, 0.22, 3.1, 3.45, 8, terra, 0, null, 0.3); st.prism(fx, zr, 0.7, 2.3, 3.45, 7, leaf, 0, null, 0.35); });
+      // one red thing: an anthurium by the green, that wakes third
+      s = spot(mid, -tSide, 1.6, 0.6); if (s) { st.prism(s[0], s[1], 0.3, G0, 0.4, 8, terra, 0, null, 0.38); st.prism(s[0], s[1], 0.4, 0.4, 0.9, 6, leaf, 0, null, 0.1); var fl2 = new GB(); fl2.tri([s[0] - 0.22, 1.0, s[1]], [s[0] + 0.22, 1.0, s[1]], [s[0], 1.38, s[1] - 0.05], COL.red, 1); fl2.tri([s[0] + 0.22, 1.0, s[1]], [s[0] - 0.22, 1.0, s[1]], [s[0], 1.38, s[1] - 0.05], COL.red, 1); glow(fl2, 0.75, 0.5, 1.2, 0); }
     } else if (theme === 'deck') {
       // the Sun Deck: deco rails down both sides, two big funnels and a mast ahead, deckchairs by the green, stepped coral clouds and a low sun on the horizon
       var cream = [0.95, 0.91, 0.84], coral = [0.9, 0.58, 0.5], teak = [0.62, 0.46, 0.36], navy = [0.24, 0.3, 0.42];
@@ -1536,6 +1608,13 @@ var GFX = (function () {
     hole.mats.shadow = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }); hole.mats.shadow.polygonOffset = true; hole.mats.shadow.polygonOffsetFactor = -2; hole.mats.shadow.polygonOffsetUnits = -2; mesh(shd.geo(), hole.mats.shadow);
     glow(neon, 1, 0, 0.95, 2); hole.neonW = hole.wakes[hole.wakes.length - 1];
     hole.mats.wat = glowMat(0.3); mesh(wat.geo(), hole.mats.wat);
+    if (flowQ.length) {   // the currents, drawn as one mesh with their own moving ripples
+      var fpos = [], fdir = [], fwc = pg.flow || [0.42, 0.62, 0.62];
+      flowQ.forEach(function (f) { var x0 = f[0], z0 = f[1], y = 0.012 + (lifted ? floorAt(world, x0 + 0.5, z0 + 0.5) : 0); [[x0, z0], [x0, z0 + 1], [x0 + 1, z0 + 1], [x0, z0], [x0 + 1, z0 + 1], [x0 + 1, z0]].forEach(function (v) { fpos.push(v[0], y, v[1]); fdir.push(f[2], f[3]); }); });
+      var fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3)); fg.setAttribute('aDir', new THREE.Float32BufferAttribute(fdir, 2));
+      hole.flowMat = new THREE.ShaderMaterial({ uniforms: { uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uFogCol: shared.uFogCol, uTime: { value: 0 }, uBase: { value: V3(fwc[0], fwc[1], fwc[2]) }, uHi: { value: V3(0.95, 1, 0.98) } }, vertexShader: FLOW_VS, fragmentShader: FLOW_FS, side: THREE.DoubleSide });
+      mesh(fg, hole.flowMat);
+    }
     hole.mats.bcap = glowMat(0.5); mesh(bcap.geo(), hole.mats.bcap);
     // sweepers and flippers: striped arms that turn on a hub
     world.bars.forEach(function (b) {
@@ -1608,6 +1687,7 @@ var GFX = (function () {
   function update(dt, time, s) {
     if (!hole) return;
     var w = hole.world, p = power, i, day = sunrise, indoor = hole.indoor;
+    if (hole.flowMat) hole.flowMat.uniforms.uTime.value = reduced ? 0 : time;
     // mood: lightning outside, then light levels
     if (!reduced && !indoor && !hole.mood && day < 0.05) { ltT -= dt; if (ltT <= 0) { ltT = 22 + Math.random() * 24; flash = 1; if (thunderCb) thunderCb(); } }
     flash *= Math.exp(-dt * 3.2);
@@ -1780,7 +1860,7 @@ var GFX = (function () {
 var SND = (function () {
   var swayS = null, ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
-  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0, flowN = 0, flowDir = 1;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
@@ -1798,6 +1878,8 @@ var SND = (function () {
     /* the Sun Deck: first light at sea. Lydian for the lift of a sunrise, vibes on top, and the keys sway in pitch with the deck's roll */
     deck: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.32, drunk: 0.8, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [48, 50, 53], progs: [[0, 1, 0, 4], [0, 5, 3, 4], [3, 4, 0, 0], [0, 2, 1, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 850, chords: 2500, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
+    glass: { kind: 'lofi', flavor: 'kalimba', bpm: 84, swing: 0.3, drunk: 0.85, scale: [0, 2, 4, 5, 7, 9, 10], pent: [0, 2, 4, 7, 9], roots: [50, 53, 48], progs: [[0, 3, 4, 0], [0, 6, 3, 4], [3, 0, 6, 4], [0, 4, 3, 3]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 850, chords: 2400, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
@@ -1931,6 +2013,9 @@ var SND = (function () {
     if (extra > 2 && (s === 7 || s === 13) && b % 2 === 1) osc('triangle', deg(d + (s === 7 ? 2 : 4), -1), t, sd * 2, L.bass.g, 0.07, 0.01, 0.12);
     if (extra > 3) { var xm = motif(v.mo + 5); for (i = 0; i < xm.length; i++) if (xm[i].s === ((b + 1) % 2) * 16 + s && i % 3 !== 1) osc('sine', pent(xm[i].i % 6, 0), t + 0.01, sd * xm[i].len, L.arp.g, 0.055, 0.02, 0.3); }
     if (extra > 4 && (s === 3 || s === 11) && r() < 0.5) kick(t + 0.02, 0.08);
+    // riding a current: a run of plucked notes that climbs or falls the way the water flows
+    if (flowN > 0 && s % 2 === 0) { var fi = 12 - flowN; osc('sine', pent(flowDir > 0 ? fi % 6 : 5 - fi % 6, 1), t, sd * 1.6, L.chords.g, 0.05, 0.004, 0.25); flowN--; }
+    if (L.chords.on && fl === 'kalimba' && (s === 0 || s === 10)) osc('sine', deg(d + 4, 0), t + 0.03, sd * 2, L.chords.g, 0.05, 0.002, 0.4);
     // 3: arpeggio (a counter-line on the lo-fi track)
     if (L.arp.on) {
       if (k === 'lofi') { var cm = motif(v.mo + 2 + (Math.floor(b / 2) % 2)); for (i = 0; i < cm.length; i++) if (cm[i].s === (b % 2) * 16 + s && i % 2 === 0) osc('triangle', pent(cm[i].i, 1), t, sd * 3, L.arp.g, 0.05, 0.006, 0.3); }
@@ -1941,7 +2026,7 @@ var SND = (function () {
       var p = Math.floor(b / 2), ph = motif(v.mo + [0, 0, 1, 0][p % 4]), at = (b % 2) * 16 + s;
       if (p % 4 !== 3 || k !== 'lofi') for (i = 0; i < ph.length; i++) if (ph[i].s === at) {
         var m = pent(ph[i].i % 7, 1) - (k === 'lofi' ? 0 : 12), du = sd * ph[i].len * 1.1;
-        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); }
+        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); if (fl === 'kalimba') osc('sine', m + 12, t, du * 0.3, L.lead.g, 0.035, 0.002, 0.2); }
         else if (k === 'synth') { osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, -9); osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, 9); }
         else { osc('square', m, t, du, L.lead.g, 0.06, 0.006, 0.15); osc('square', m + 12, t, du * 0.5, L.lead.g, 0.012, 0.006, 0.1); }
       }
@@ -1969,7 +2054,7 @@ var SND = (function () {
   function applyTrack() {
     track = makeTrack(); var st = track.st;
     if (!ac) return;
-    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none'; extra = 0;
+    var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none'; extra = 0; flowN = 0;
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
     dly.delayTime.setTargetAtTime(60 / st.bpm * 0.75, t, 0.05); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
     // a high pedal note that swells as the ball closes on the cup
@@ -2072,11 +2157,12 @@ var SND = (function () {
   /* the ball is in the air: the filter opens and the pedal swells while it flies, and settles back when it lands */
   function air(on) { if (!ac || !track) return; var t = ac.currentTime; tone.frequency.setTargetAtTime(on ? Math.min(3200, baseTone * 1.8) : baseTone, t, on ? 0.12 : 0.3); if (halo) halo.g.gain.setTargetAtTime(on ? 0.018 : 0, t, on ? 0.15 : 0.3); }
   function sway(v) { if (swayS) swayS.offset.setTargetAtTime(1.4 * Math.max(-1, Math.min(1, v)), ac.currentTime, 0.3); }
+  function flow(dir) { flowDir = dir; if (flowN <= 0) flowN = 12; }
   function layer(n) { extra = Math.max(0, Math.min(5, n | 0)); }
   function setPace(p) { pace = Math.max(-1, Math.min(1, p)); }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, sway: sway, air: air, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
+  return { init: init, play: play, sway: sway, air: air, flow: flow, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();
 
@@ -2162,8 +2248,9 @@ var SND = (function () {
 
   /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
   var HAZ = [
-    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL' }, 'Swallows the ball. You replay the stroke from where you stood.'],
-    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT' }, 'Slows the ball hard.'],
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT', glass: 'BARK' }, 'Slows the ball hard.'],
+    ['flow', function (w) { return any(w.flow); }, { road: 'CURRENT' }, 'A shallow channel carries the ball the way the ripples run, even from a standstill.'],
     ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back. Feeling queasy? Pull the cord to steady the view.'],
     ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL', deck: 'WET DECK' }, 'The ball barely slows down.'],
     ['slope', function (w) { return any(w.push); }, { road: 'SLOPE' }, 'Pushes the ball the way the arrows point.'],
@@ -2268,6 +2355,7 @@ var SND = (function () {
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
       else if (e.type === 'prize') { var pu = grant(h.pick); GFX.burst(e.x, 0.5, e.z, C.amber, 24, 2.4, 4); if (pu) { toast(pu.name); hud(); } }
       else if (e.type === 'fly') SND.air(true);
+      else if (e.type === 'flow') SND.flow(e.dir === 1 || e.dir === 4 ? 1 : -1);   // a current: the plucked run follows the water
       else if (e.type === 'land') { SND.air(false); SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;

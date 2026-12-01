@@ -10,6 +10,7 @@
      'J' jump pad     '1'->'2' and '3'->'4' pipe mouth and its exit (the ball leaves heading toward the cup unless `out` says otherwise)
      'i' one pin      'I' a rack of six pins, head pin facing the tee
      't' a ticket     'T' the tee      'O' the cup
+     'n' 's' 'e' 'w'  a current: a shallow channel that carries the ball north (toward the cup), south, east (right) or west, even from rest
    An optional `lift` list, the same shape as `rows`, raises the floor: '0'-'9' a flat floor that many levels up (a level is LEV in core.js),
    'a'-'d' a ramp rising 1-4 levels toward the cup from the cell below it, 'A'-'D' a ramp falling. A ball rolls off any edge that drops away,
    and a raised edge is a wall. Both end rows of a piece stay at level 0 so pieces still join
@@ -25,6 +26,7 @@ var CHUNKS = {
   cupGuard: { kind: 'cup', d: 0.4, rows: ['  ...  ', ' b.O.b ', ' ..b.. ', '  ...  '] },
   cupBehind: { kind: 'cup', d: 0.45, rows: [' ..... ', ' .#O#. ', ' .###. ', ' ..... ', '  ...  '] },
   cupIsland: { kind: 'cup', d: 0.55, rows: [' ~...~ ', ' ~O..~ ', ' ~~~.~ ', '  ...  '] },
+  cupRill: { kind: 'cup', d: 0.35, rows: [' ..... ', ' eeO.. ', ' n.#.. ', ' n.... ', '  ...  '] },
   cupMound: { kind: 'cup', d: 0.65, rows: [' <^^^> ', ' <<O>> ', ' <vvv> ', '  ...  '] },
 
   /* ---- middle pieces ---- */
@@ -41,6 +43,12 @@ var CHUNKS = {
   deckchairs: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' #.t.# ', ' ..#.. ', ' #...# ', ' ..... ', '  ...  '] },
   shuffle: { d: 0.3, rows: ['  ...  ', ' .===. ', ' .=#=. ', ' .===t ', ' ..... ', '  ...  '] },
   lido: { d: 0.4, rows: ['  ...  ', ' ..t.. ', ' ~~#.. ', ' ~~... ', ' ...#~ ', ' ...~~ ', '  ...  '] },
+  /* the Glasshouse: a greenhouse at dawn. Shallow channels carry the ball (core.js FLOW_V), so every current must run out onto dry floor, never round in a loop */
+  rill: { d: 0.25, rows: ['  ...  ', ' ..... ', ' .wwww ', ' ..#.. ', ' ..t.. ', '  ...  '] },
+  millrace: { d: 0.35, rows: ['  ...  ', ' ..... ', ' n..t. ', ' n.##. ', ' n.... ', ' n.#.. ', ' ..... ', '  ...  '] },
+  fountain: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .eee. ', ' .n#s. ', ' .nww. ', ' ..t.. ', '  ...  '] },
+  sluice: { d: 0.45, rows: ['  ...  ', ' ..t.. ', ' eeee. ', ' #.#.# ', ' .wwww ', ' ..... ', '  ...  '] },
+  stream: { d: 0.55, rows: ['  ...  ', ' ..t.. ', ' n~~~~ ', ' n~#~~ ', ' n~~~. ', ' ..... ', '  ...  '] },
   gangway: { d: 0.5, rows: ['  ...  ', ' ~.t.~ ', ' ~.#.~ ', ' ~...~ ', ' ~~.~~ ', ' ..... ', '  ...  '] },
   pond: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .~~~. ', ' .~~~t ', ' ..... ', '  ...  '] },
   split: { d: 0.4, rows: ['  ...  ', ' ..... ', ' :##.~ ', ' :##t~ ', ' :##.~ ', ' ..... ', '  ...  '] },
@@ -83,6 +91,7 @@ var DECKS = {
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   roof: { mids: ['funnel', 'planter', 'terrace', 'ricochet', 'needle', 'mesa', 'sbend', 'cascade', 'bridge', 'pond', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland'] },
+  glass: { mids: ['rill', 'funnel', 'millrace', 'ricochet', 'fountain', 'needle', 'sluice', 'sbend', 'bumpers', 'stream', 'pond', 'split', 'sweeper'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupRill', 'cupGuard', 'cupBehind', 'cupIsland'] },
   deck: { mids: ['funnel', 'deckchairs', 'shuffle', 'ricochet', 'lido', 'needle', 'sbend', 'bumpers', 'pond', 'gangway', 'split', 'sweeper', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupGuard', 'cupBehind', 'cupIsland'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
 };
