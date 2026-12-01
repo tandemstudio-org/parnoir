@@ -79,6 +79,9 @@ var CHUNKS = {
   saddle: { d: 0.3, rows: ['  ...  ', ' ..... ', ' ~...~ ', ' ~.#.~ ', ' ~...~ ', ' ..... ', '  ...  '],
     lift: ['  000  ', ' 00000 ', ' 0AAA0 ', ' 01110 ', ' 0aaa0 ', ' 00000 ', '  000  '] },
   ledges: { d: 0.5, rows: ['  ...  ', ' ..... ', ' ...~~ ', ' .t.~~ ', ' ~~... ', ' ~~... ', ' ..... ', '  ...  '] },
+  /* the Skee-ball room behind Roadside's hidden cup: a short lane, a lip, and a board of ringed holes (the rings are set in core.js) */
+  skeeLane: { d: 0, bonus: true, rows: ['  ...  ', '  ...  ', '  ...  ', '  ...  '], lift: ['  000  ', '  bbb  ', '  000  ', '  000  '] },
+  skeeTop: { kind: 'cup', d: 0, bonus: true, rows: [' ..... ', ' ..O.. ', ' ..... ', ' ..... ', ' ..... ', ' ..... ', '  ...  '] },
   /* the bowling alley */
   lane: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' ..I.. ', ' ~===~ ', ' ~===~ ', ' ~===~ ', '  ...  '] },
   pinwall: { d: 0.35, rows: ['  ...  ', ' ..t.. ', ' iiiii ', ' ..... ', '  ...  '] },

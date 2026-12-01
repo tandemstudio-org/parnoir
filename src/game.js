@@ -4,7 +4,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
-  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, stars: {}, hidden: {}, seenOpen: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, stars: {}, hidden: {}, seenOpen: {}, bonus: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
   var cv, slugT = 0, toastT = 0;
   /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
   var ICON = {
@@ -37,7 +37,7 @@
 
   /* ---------- save: unlocks and records live on this device ---------- */
   function loadSave() {
-    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused', 'stars', 'hidden', 'seenOpen'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused', 'stars', 'hidden', 'seenOpen', 'bonus'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
   function checkUnlocks() {
@@ -109,15 +109,15 @@
     G.sun = 0; GFX.setSunrise(0);
     startHole(false, !saved);
   }
-  function startHole(fall, tour) {
+  function startHole(fall, tour, bw) {
     var r = G.run, c = COURSE_BY_ID[r.course] || COURSES[0]; r.mods = computeMods(r.owned);
-    var w = worldFor(r, r.hole), p = power(), i, cl = clamp(r.hole / (HOLES - 1) * 0.85 + upgradeCount(r.owned) * 0.05, 0, 1);
+    var w = bw || worldFor(r, r.hole), p = power(), i, cl = clamp(r.hole / (HOLES - 1) * 0.85 + upgradeCount(r.owned) * 0.05, 0, 1);
     var h = G.h = { world: w, par: w.par, strokes: 0, balls: [], pending: [], phase: 'aim', pos: { x: w.tee.x, z: w.tee.z }, origin: { x: w.tee.x, z: w.tee.z }, t: 0, printer: 0, pin: 0, brakes: r.mods.brake, boosts: 0, hops: 0, sunk: 0, strokeT: 0, sinkT: 0, gain: 0, banks: 0, pinTick: 0, rackTotal: [], rackSwing: [], strikes: 0, sinkBanks: 0 };
     for (i = 0; i < w.pins.length; i++) h.rackTotal[w.pins[i].rack] = (h.rackTotal[w.pins[i].rack] || 0) + 1;
     h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
-    h.balls = [restBall(h.pos)];
+    h.balls = [restBall(h.pos)]; h.bonus = bw ? bw.bonus : null;
     var rest = []; if (tour) for (i = r.hole + 3; i < HOLES; i++) rest.push(worldFor(r, i));   // a new run opens with a fly-over of the holes still to come
-    GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)], rest); GFX.setMode('play'); if (fall) GFX.fallShot(w); else if (rest.length) GFX.tourShot(w); else GFX.introShot(w);
+    GFX.buildHole(w, p, r.mods, cl, bw ? [] : [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)], rest); GFX.setMode('play'); if (fall) GFX.fallShot(w); else if (rest.length) GFX.tourShot(w); else GFX.introShot(w);
     SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0, !!r.bright); r.bright = false; SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
     $('b-map').classList.remove('on');
     $('b-steady').hidden = !w.roll; $('b-steady').classList.toggle('on', !!S.flags.steady);   // the rip cord: only on a deck that rolls
@@ -192,7 +192,7 @@
       else if (e.type === 'land') { SND.air(false); SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {
         h.sunk++; GFX.burst(e.x, 0.1, e.z, h.sunk % 2 ? C.amber : C.bone, 22, 2.2, 4.5); if (e.banks >= 3) S.flags.bank3 = true;
-        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; h.alt = !!e.alt; h.hid = !!e.hid; G.run.bright = h.alt; if (h.hid) { SND.play('ace'); GFX.burst(e.x, 0.3, e.z, C.bone, 30, 2.6, 5); } }   // the amber cup sends the next hole into a brighter mode else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
+        if (h.sunk === 1) { SND.play('sink'); h.sinkT = 0.001; h.alt = !!e.alt; h.hid = !!e.hid; if (h.bonus) h.ringPts = e.ring || 50; G.run.bright = h.alt; if (h.hid) { SND.play('ace'); GFX.burst(e.x, 0.3, e.z, C.bone, 30, 2.6, 5); } }   // the amber cup sends the next hole into a brighter mode else { SND.play('ticket'); if (m.encore) earn(3 * m.encore); }
       }
     }
     ev.length = 0;
@@ -204,8 +204,21 @@
     for (var i = 0; i < h.balls.length; i++) { var b = h.balls[i]; if (b.alive && !b.sunk && !b.stopped) moving = true; }
     if (!moving || h.strokeT > 14 || h.sinkT > 2.2) endStroke();
   }
+  /* a mini game room: one putt, and where the ball ends up is the score. It pays in tickets and the best is kept */
+  function startBonus() { var w = bonusWorld('skee', G.run.seed); if (!w) return nextStart(); startHole(false, false, w); $('hint').hidden = true; }
+  function nextStart() { G.run.hole++; startHole(); }
+  function bonusDone() {
+    var h = G.h, r = G.run, pts = h.sunk > 0 ? (h.ringPts || 50) : 0, gain = Math.max(1, pts / 10);
+    h.phase = 'done'; h.balls = []; r.strokes = Math.max(0, r.strokes - h.strokes); r.tickets += gain; r.earned += gain;
+    S.bonus[h.bonus] = Math.max(S.bonus[h.bonus] || 0, pts); save();
+    $('st-name').textContent = pts ? String(pts) : 'MISS'; $('st-stars').innerHTML = ''; $('st-sub').textContent = ''; $('st-line').textContent = '';
+    $('st-lines').innerHTML = '<li class="new"><span class="tk"></span><b>+' + gain + '</b></li>' + (S.bonus[h.bonus] === pts && pts ? '<li>' + icon('hidden') + '<b>BEST</b></li>' : '');
+    G.screen = 'stamp'; hud(); hudTix(true); $('stamp').hidden = false;
+    G.after = function () { later(function () { cut('', nextStart, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000); };
+  }
   function endStroke() {
     var h = G.h;
+    if (h.bonus) return bonusDone();
     if (h.sunk > 0) return holeDone(false);
     var best = null, bf = 1e9;
     h.balls.forEach(function (b) {
@@ -264,7 +277,7 @@
       var went = false, go = function () { if (went) return; went = true; clearTimeout(G.stampT); r.hole++; startHole(true); $('stamp').hidden = false; later(function () { if (G.screen === 'play') $('stamp').hidden = true; }, hold); };
       G.after = go; G.stampT = later(go, 750); return;
     }
-    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;
+    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : h.hid && !picked && r.course === 'road' ? function () { later(function () { cut('', startBonus, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000); } : nextHole;
     G.stampT = later(afterStamp, hold);   // about two beats, a little longer when there is a prize to show
   }
   function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
@@ -483,7 +496,7 @@
     if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title(true);
     requestAnimationFrame(function (t) { G.last = t; frame(t); });
   }
-  window.AH = { G: G, S: S, courses: courses, townPick: townPick, startHole: startHole, newRun: newRun, endRun: endRun, shoot: shoot, afterStamp: afterStamp, save: save };
+  window.AH = { G: G, S: S, startBonus: startBonus, courses: courses, townPick: townPick, startHole: startHole, newRun: newRun, endRun: endRun, shoot: shoot, afterStamp: afterStamp, save: save };
   var hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(function () {
     var r = G.run; if (!r || G.screen !== 'play') return {};

@@ -435,6 +435,11 @@ var GFX = (function () {
       bcap.prism(b.x, b.z, b.r * 0.55, 0.265, 0.265, 8, COL.amber, 1);
     });
     st.ring(cup.x, cup.z, 0.24, 0.3, 0.006, 10, COL.bone, 0.5); sh(cup.x - 0.02, cup.z - 0.02, cup.x + 0.02, cup.z + 0.02, 0, 1.25);
+    if (world.rings) {   // Skee-ball: each ringed hole wears its score as a row of dots, one a ten; the flagged cup is the fifty
+      var dots = function (x, z, n) { for (var q = 0; q < n; q++) wat.flat(x - (n - 1) * 0.07 + q * 0.14 - 0.04, z - 0.04, x - (n - 1) * 0.07 + q * 0.14 + 0.04, z + 0.04, 0.011, [3.2, 2.1, 0.7], 1); };
+      world.rings.forEach(function (rg) { st.prism(rg.x, rg.z, rg.r, 0.008, 0.009, 12, COL.shadow, 1); wat.ring(rg.x, rg.z, rg.r, rg.r + 0.06, 0.01, 12, rg.pts >= 40 ? [3.2, 2.1, 0.7] : rg.pts >= 30 ? [2.4, 1.7, 0.9] : [1.5, 1.5, 1.6], 1); dots(rg.x, rg.z + rg.r + 0.2, rg.pts / 10); });
+      dots(cup.x, cup.z - 0.55, 5);
+    }
     if (world.cup2) {   // the second cup: smaller, ringed and flagged in amber
       var c2 = world.cup2, am = [3.2, 2.1, 0.7]; st.prism(c2.x, c2.z, c2.r, 0.008, 0.009, 10, COL.shadow, 1); wat.ring(c2.x, c2.z, c2.r, c2.r + 0.07, 0.01, 10, am, 1);
     }

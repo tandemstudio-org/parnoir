@@ -105,7 +105,8 @@ These came from direct feedback. Do not undo them without asking.
 
 - Three stars per hole, saved as bits in `S.stars[course][hole]`: 1 holed out, 2 par or better, 4 every ticket on the green. Shown on the result flash (`#st-stars`) and as a count on each place card.
 - One hole in every run (holes 3 to 8, picked from the run seed in `holeCfg`, `cup3`) hides a third cup: `world.cup3`, small, no ring or flag, tucked against a wall; its rim glints every few seconds (`hole.glint`). Sinking it sends a `sink` event with `hid`, pays 5 tickets and counts in `S.hidden[course]`. The par bot ignores it.
-- Planned (Tanner's ideas, same day): each hidden cup opens a mini game in that world's style (Skee-ball first); finishing the Summit opens the Underside, every world mirrored and played from below; the place cards become a lit bird's-eye map with an opening sequence. See project memory.
+- Mini games: Roadside's hidden cup opens Skee-ball (`bonusWorld('skee')` in `core.js`, pieces `skeeLane` and `skeeTop`, `world.rings` with a score each, `startBonus`/`bonusDone` in `game.js`, best in `S.bonus.skee`). One putt; the ring the ball stops in is the score, a ticket per ten. The other six worlds' rooms are not built.
+- Planned (Tanner's ideas, same day): a mini game behind every hidden cup; finishing the Summit opens the Underside, every world mirrored and played from below; the place cards become a lit bird's-eye map with an opening sequence. See project memory.
 
 ## Decided
 

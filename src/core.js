@@ -79,6 +79,13 @@ function pickPieces(cfg, seed, attempt) {
   HL.DECKS[theme].cups.forEach(function (c) { var sc = Math.abs(HL.CHUNKS[c].d - d * 0.6) + rng() * 0.2; if (sc < best) { best = sc; cup = c; } });
   out.push(cup); return out;
 }
+/* a mini game room, opened by a hidden cup. Skee-ball: one putt up the lane and over the lip; where the ball stops is the score */
+function bonusWorld(kind, seed) {
+  var w = tryGen({ theme: 'road', hole: 0, d: 0, pieces: ['tee', 'skeeLane', 'skeeTop'], nomirror: true, plain: false }, 4242, 0); if (!w) return null;
+  var c = w.cup; w.bonus = kind; w.tickets = []; w.cup2 = null; w.cup3 = null; w.prize = null; w.seed = seed;
+  w.rings = [{ x: c.x, z: c.z + 1.05, r: 0.24, pts: 40 }, { x: c.x - 1.15, z: c.z + 0.25, r: 0.23, pts: 30 }, { x: c.x + 1.15, z: c.z + 0.25, r: 0.23, pts: 30 }, { x: c.x, z: c.z + 2.2, r: 0.3, pts: 20 }, { x: c.x - 1.25, z: c.z + 2.7, r: 0.31, pts: 10 }, { x: c.x + 1.25, z: c.z + 2.7, r: 0.31, pts: 10 }];
+  return w;
+}
 function genCourse(cfg, seed) {
   for (var a = 0; a < 14; a++) { var w = tryGen(cfg, (seed + a * 7919) | 0, a); if (w) return w; }
   return tryGen({ theme: cfg.theme, hole: 0, d: 0, plain: true }, 12345, 0);
@@ -318,6 +325,7 @@ function stepBall(ctx, b, dt) {
     }
     if (!ctx.ghost && w.cup2 && Math.abs(b.x - w.cup2.x) < 0.3 && Math.hypot(b.x - w.cup2.x, b.z - w.cup2.z) < w.cup2.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, alt: true }); return; }
     if (!ctx.ghost && w.cup3 && Math.abs(b.x - w.cup3.x) < 0.3 && Math.hypot(b.x - w.cup3.x, b.z - w.cup3.z) < w.cup3.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, hid: true }); return; }
+    if (!ctx.ghost && w.rings) for (var rq = 0; rq < w.rings.length; rq++) { var rg = w.rings[rq]; if (Math.abs(b.x - rg.x) < 0.4 && Math.hypot(b.x - rg.x, b.z - rg.z) < rg.r && Math.hypot(b.vx, b.vz) < m.capture * 1.5) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, ring: rg.pts }); return; } }
   }
   // grid: face contacts first, then corners (avoids seam snags)
   var i0 = Math.floor(b.x), j0 = Math.floor(b.z);
@@ -454,4 +462,4 @@ function botPlay(world) {
   return 9;
 }
 
-if (typeof module !== 'undefined') module.exports = { T: T, rollAt: rollAt, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };
+if (typeof module !== 'undefined') module.exports = { T: T, rollAt: rollAt, bonusWorld: bonusWorld, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };

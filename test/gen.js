@@ -29,6 +29,7 @@ let bad = 0;
 if (mode === 'pieces') {
   const used = {}; Object.values(HL.DECKS).forEach(d => d.mids.concat(d.cups).forEach(n => used[n] = 1));
   for (const [name, ch] of Object.entries(HL.CHUNKS)) {
+    if (ch.bonus) continue;   // mini game rooms are not dealt into holes
     const errs = [];
     ch.rows.forEach((r, i) => { if (r.length !== 7) errs.push('row ' + i + ' is ' + r.length + ' wide, not 7'); if (/[^ .#~:=^v<>bo+LRJ1234iItTOnsew]/.test(r)) errs.push('row ' + i + ' has a character that is not in the legend'); });
     const open = c => c && !' #~'.includes(c);
