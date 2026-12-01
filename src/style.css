@@ -185,3 +185,4 @@ html.fl .ov, html.fl #hud { opacity: 0; }
 #town-cap .tc-info svg + svg, #town-cap .tc-info i + svg { fill: none; stroke: var(--ink); stroke-width: 1.6; width: 17px; height: 17px; }
 #town-cap .tc-info svg .a { stroke: var(--amber); }
 #town-cap .btn { grid-column: 2; grid-row: 1 / span 2; min-width: 112px; }
+#testpick div.wide { grid-template-columns: repeat(2, 1fr); }

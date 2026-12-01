@@ -80,10 +80,27 @@ function pickPieces(cfg, seed, attempt) {
   out.push(cup); return out;
 }
 /* a mini game room, opened by a hidden cup. Skee-ball: one putt up the lane and over the lip; where the ball stops is the score */
+/* the mini game rooms behind the hidden cups. One putt each. The score is the ring the ball drops into (`rings`), the painted band it comes to rest on (`zones`),
+   or the pins it knocks down. Every room is drawn in the other dimension (theme 'void') */
+var BONUS = {
+  skee: ['tee', 'skeeLane', 'skeeTop'], pins: ['tee', 'pinLane', 'pinTop'], drop: ['tee', 'dropRamp', 'dropTop'],
+  shuffle: ['tee', 'shufLane', 'shufTop'], rapids: ['tee', 'rapidsRun', 'rapidsTop'], jump: ['tee', 'jumpRun', 'jumpTop']
+};
 function bonusWorld(kind, seed) {
-  var w = tryGen({ theme: 'road', hole: 0, d: 0, pieces: ['tee', 'skeeLane', 'skeeTop'], nomirror: true, plain: false }, 4242, 0); if (!w) return null;
-  var c = w.cup; w.bonus = kind; w.tickets = []; w.cup2 = null; w.cup3 = null; w.prize = null; w.seed = seed;
-  w.rings = [{ x: c.x, z: c.z + 1.05, r: 0.24, pts: 40 }, { x: c.x - 1.15, z: c.z + 0.25, r: 0.23, pts: 30 }, { x: c.x + 1.15, z: c.z + 0.25, r: 0.23, pts: 30 }, { x: c.x, z: c.z + 2.2, r: 0.3, pts: 20 }, { x: c.x - 1.25, z: c.z + 2.7, r: 0.31, pts: 10 }, { x: c.x + 1.25, z: c.z + 2.7, r: 0.31, pts: 10 }];
+  if (!BONUS[kind]) kind = 'skee';
+  var w = tryGen({ theme: 'road', hole: 0, d: 0, pieces: BONUS[kind], nomirror: true, plain: false, bonus: true }, 4242, 0); if (!w) return null;
+  var c = w.cup, q, row; w.bonus = kind; w.theme = 'void'; w.tickets = []; w.cup2 = null; w.cup3 = null; w.prize = null; w.seed = seed; w.pins = []; w.racks = 0;
+  var band = function (z0, z1, pts, x0, x1) { return { x0: x0 === undefined ? 2 : x0, x1: x1 === undefined ? w.w - 2 : x1, z0: z0, z1: z1, pts: pts }; }, cz = Math.floor(c.z);
+  if (kind === 'skee') w.rings = [{ x: c.x, z: c.z + 1.05, r: 0.24, pts: 40 }, { x: c.x - 1.15, z: c.z + 0.25, r: 0.23, pts: 30 }, { x: c.x + 1.15, z: c.z + 0.25, r: 0.23, pts: 30 }, { x: c.x, z: c.z + 2.2, r: 0.3, pts: 20 }, { x: c.x - 1.25, z: c.z + 2.7, r: 0.31, pts: 10 }, { x: c.x + 1.25, z: c.z + 2.7, r: 0.31, pts: 10 }];
+  else if (kind === 'pins') { for (row = 0; row < 4; row++) for (q = 0; q <= row; q++) w.pins.push({ x: c.x + (q - row / 2) * 0.5, z: c.z + 2.8 - row * 0.44, up: true, rack: 0 }); w.racks = 1; }
+  else if (kind === 'drop') {   // the long drop: the tee stands on a high ledge; the ball rolls off and falls to a bullseye in the sand far below
+    w.lo = new Float32Array(w.w * w.h); w.hi = new Float32Array(w.w * w.h); w.ledge = cz + 4;
+    for (q = w.ledge * w.w; q < w.w * w.h; q++) w.lo[q] = w.hi[q] = 1.5;
+    w.bull = { x: c.x, z: c.z, r: [0.7, 1.3, 1.9, 2.6], pts: [40, 30, 20, 10] };
+  }
+  else if (kind === 'shuffle') w.zones = [band(cz + 1, cz + 3, 40), band(cz + 3, cz + 5, 30), band(cz + 5, cz + 7, 20), band(cz + 7, cz + 9, 10)];
+  else if (kind === 'rapids') w.zones = [band(cz, cz + 1, 10, 4, 5), band(cz, cz + 1, 30, 6, 7)];
+  else if (kind === 'jump') w.zones = [band(cz + 1, cz + 2, 40), band(cz + 2, cz + 3, 30), band(cz + 3, cz + 4.2, 20), band(cz + 4.2, cz + 6, 10)];
   return w;
 }
 function genCourse(cfg, seed) {
@@ -136,7 +153,7 @@ function tryGen(cfg, seed, attempt) {
   }
   if (!world.tee || !world.cup) return null;
   world.dist = bfs(world);
-  if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8) return null;
+  if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8 && !cfg.bonus) return null;
   // prize holes get a second, smaller cup off the main line near the far end. The par bot ignores it
   if (cfg.cup2) {
     var best2 = null, bs2 = -1;
@@ -179,7 +196,7 @@ function tryGen(cfg, seed, attempt) {
     world.cup3 = best3;
   }
   var bot = botPlay(world);
-  if (bot > 7) return null;
+  if (bot > 7 && !cfg.bonus) return null;
   world.bot = bot;
   world.par = clamp(bot + (cfg.tight ? 0 : 1) + (!cfg.tight && stack.length >= (cfg.ease >= 2 ? 4 : 5) ? 1 : 0), 2, 8);   // the bot is a careful player with perfect sight; people get a stroke more, and one more on long holes
   return world;
@@ -325,7 +342,7 @@ function stepBall(ctx, b, dt) {
     }
     if (!ctx.ghost && w.cup2 && Math.abs(b.x - w.cup2.x) < 0.3 && Math.hypot(b.x - w.cup2.x, b.z - w.cup2.z) < w.cup2.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, alt: true }); return; }
     if (!ctx.ghost && w.cup3 && Math.abs(b.x - w.cup3.x) < 0.3 && Math.hypot(b.x - w.cup3.x, b.z - w.cup3.z) < w.cup3.r && Math.hypot(b.vx, b.vz) < m.capture) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, hid: true }); return; }
-    if (!ctx.ghost && w.rings) for (var rq = 0; rq < w.rings.length; rq++) { var rg = w.rings[rq]; if (Math.abs(b.x - rg.x) < 0.4 && Math.hypot(b.x - rg.x, b.z - rg.z) < rg.r && Math.hypot(b.vx, b.vz) < m.capture * 1.5) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, ring: rg.pts }); return; } }
+    if (!ctx.ghost && w.rings) for (var rq = 0; rq < w.rings.length; rq++) { var rg = w.rings[rq]; if (Math.abs(b.x - rg.x) < 0.6 && Math.hypot(b.x - rg.x, b.z - rg.z) < rg.r && !b.fly && Math.hypot(b.vx, b.vz) < m.capture * (rg.k || 1.5)) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, ring: rg.pts }); return; } }
   }
   // grid: face contacts first, then corners (avoids seam snags)
   var i0 = Math.floor(b.x), j0 = Math.floor(b.z);
@@ -384,7 +401,7 @@ function stepBall(ctx, b, dt) {
       if (gs > 2.0) {
         // fast enough: the pin goes down and the ball carries on a little slower
         if (ctx.ghost) { if (!b.gp) b.gp = {}; if (b.gp[i]) continue; b.gp[i] = 1; }
-        else { pin.up = false; ctx.events.push({ type: 'pin', i: i, x: pin.x, z: pin.z, dx: b.vx / gs, dz: b.vz / gs, rack: pin.rack }); }
+        else { pin.up = false; ctx.events.push({ type: 'pin', i: i, x: pin.x, z: pin.z, dx: b.vx / gs, dz: b.vz / gs, rack: pin.rack }); if (w.bonus) topple(ctx, pins, pin, -gnx, -gnz); }
         b.vx -= 0.4 * gvn * gnx; b.vz -= 0.4 * gvn * gnz; b.vx *= 0.9; b.vz *= 0.9;
       } else { b.x += gnx * (PIN_R + R - gd); b.z += gnz * (PIN_R + R - gd); bounce(ctx, b, gnx, gnz, 0, 0, 'pinb'); }
     }
@@ -411,6 +428,24 @@ function stepBall(ctx, b, dt) {
   }
 }
 
+/* what one putt in a mini game room is worth: the ring or cup it dropped into, the pins it knocked down, or where it came to rest */
+function bonusScore(w, b, sink) {
+  var q, n = 0, d;
+  if (w.bonus === 'pins') { for (q = 0; q < w.pins.length; q++) if (!w.pins[q].up) n++; return n * 10; }
+  if (sink) return sink.ring || 50;
+  if (!b || !b.alive) return 0;
+  if (w.bull) { d = Math.hypot(b.x - w.bull.x, b.z - w.bull.z); for (q = 0; q < w.bull.r.length; q++) if (d < w.bull.r[q]) return w.bull.pts[q]; return 0; }
+  if (w.zones) for (q = 0; q < w.zones.length; q++) { var zn = w.zones[q]; if (b.x >= zn.x0 && b.x < zn.x1 && b.z >= zn.z0 && b.z < zn.z1) return zn.pts; }
+  return 0;
+}
+/* ten pins: a falling pin takes down the pins standing close behind it, in the line it fell */
+function topple(ctx, pins, pin, dx, dz) {
+  for (var q = 0; q < pins.length; q++) {
+    var o = pins[q]; if (!o.up) continue;
+    var ex = o.x - pin.x, ez = o.z - pin.z, ed = Math.hypot(ex, ez); if (ed > 0.56 || ed < 1e-6 || (ex * dx + ez * dz) / ed < 0.6) continue;
+    o.up = false; ctx.events.push({ type: 'pin', i: q, x: o.x, z: o.z, dx: ex / ed, dz: ez / ed, rack: o.rack }); topple(ctx, pins, o, ex / ed, ez / ed);
+  }
+}
 function shotSpeed(power, m) { return VMAX * m.maxPower * Math.pow(clamp(power, 0, 1), 1.3); }
 
 /* simulate one ghost ball; returns end state (and optional path points) */
@@ -462,4 +497,4 @@ function botPlay(world) {
   return 9;
 }
 
-if (typeof module !== 'undefined') module.exports = { T: T, rollAt: rollAt, bonusWorld: bonusWorld, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };
+if (typeof module !== 'undefined') module.exports = { bonusScore: bonusScore, T: T, rollAt: rollAt, bonusWorld: bonusWorld, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };

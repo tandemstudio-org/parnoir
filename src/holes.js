@@ -82,6 +82,17 @@ var CHUNKS = {
   /* the Skee-ball room behind Roadside's hidden cup: a short lane, a lip, and a board of ringed holes (the rings are set in core.js) */
   skeeLane: { d: 0, bonus: true, rows: ['  ...  ', '  ...  ', '  ...  ', '  ...  '], lift: ['  000  ', '  bbb  ', '  000  ', '  000  '] },
   skeeTop: { kind: 'cup', d: 0, bonus: true, rows: [' ..... ', ' ..O.. ', ' ..... ', ' ..... ', ' ..... ', ' ..... ', '  ...  '] },
+  /* the other mini game rooms (one putt each; see bonusWorld in core.js) */
+  pinLane: { d: 0, bonus: true, rows: ['  ===  ', '  ===  ', '  ...  '] },
+  pinTop: { kind: 'cup', d: 0, bonus: true, rows: [' ..... ', ' ..O.. ', ' ..... ', ' ..... ', ' ..... ', ' ..... ', '  ...  '] },
+  dropRamp: { d: 0, bonus: true, rows: ['  ...  '] },
+  dropTop: { kind: 'cup', d: 0, bonus: true, rows: [' ::::: ', ' ::::: ', ' ::::: ', ' ::O:: ', ' ::::: ', ' ::::: ', ' ::::: ', ' ..... ', ' ..... '] },
+  shufLane: { d: 0, bonus: true, rows: [' ..... ', ' ..... ', ' ..... ', ' ..... ', '  ...  '] },
+  shufTop: { kind: 'cup', d: 0, bonus: true, rows: [' ~~O~~ ', ' ..... ', ' ..... ', ' ..... ', ' ..... ', ' ..... ', ' ..... '] },
+  rapidsRun: { d: 0, bonus: true, rows: [' n#n#n ', ' n#n#n ', ' ..... ', ' ..... ', '  ...  '] },
+  rapidsTop: { kind: 'cup', d: 0, bonus: true, rows: [' O#.#. ', ' n#n#n '] },
+  jumpRun: { d: 0, bonus: true, rows: [' ::::: ', ' ~~~~~ ', ' ..... ', '  ...  '], lift: [' 00000 ', ' 00000 ', ' bbbbb ', '  000  '] },
+  jumpTop: { kind: 'cup', d: 0, bonus: true, rows: [' ::O:: ', ' ::::: ', ' ::::: ', ' ::::: ', ' ::::: '] },
   /* the bowling alley */
   lane: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' ..I.. ', ' ~===~ ', ' ~===~ ', ' ~===~ ', '  ...  '] },
   pinwall: { d: 0.35, rows: ['  ...  ', ' ..t.. ', ' iiiii ', ' ..... ', '  ...  '] },

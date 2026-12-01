@@ -205,16 +205,22 @@
     if (!moving || h.strokeT > 14 || h.sinkT > 2.2) endStroke();
   }
   /* a mini game room: one putt, and where the ball ends up is the score. It pays in tickets and the best is kept */
-  function startBonus() { var w = bonusWorld('skee', G.run.seed); if (!w) return nextStart(); startHole(false, false, w); $('hint').hidden = true; }
-  function nextStart() { G.run.hole++; startHole(); }
+  var BONUS_OF = { road: 'skee', bowl: 'pins', roof: 'drop', deck: 'shuffle', glass: 'rapids', summit: 'jump' }, BONUS_ALL = ['skee', 'pins', 'drop', 'shuffle', 'rapids', 'jump'];
+  function startBonus(kind) {
+    kind = kind || BONUS_OF[G.run.course] || BONUS_ALL[Math.abs(G.run.seed | 0) % BONUS_ALL.length];   // the Arcade has every machine: its hidden cup opens any of them
+    var w = bonusWorld(kind, G.run.seed); if (!w) return nextStart();
+    startHole(false, false, w); GFX.warpShot(w); $('hint').hidden = true;
+  }
+  function nextStart() { G.run.hole++; startHole(true); }   // back from the other side: the camera falls onto the next hole
   function bonusDone() {
-    var h = G.h, r = G.run, pts = h.sunk > 0 ? (h.ringPts || 50) : 0, gain = Math.max(1, pts / 10);
+    var h = G.h, r = G.run, rb = h.balls.filter(function (b) { return b.alive && !b.sunk; })[0], pts = bonusScore(h.world, rb, h.sunk > 0 ? { ring: h.ringPts || 50 } : null), gain = Math.max(1, pts / 10);
     h.phase = 'done'; h.balls = []; r.strokes = Math.max(0, r.strokes - h.strokes); r.tickets += gain; r.earned += gain;
     S.bonus[h.bonus] = Math.max(S.bonus[h.bonus] || 0, pts); save();
     $('st-name').textContent = pts ? String(pts) : 'MISS'; $('st-stars').innerHTML = ''; $('st-sub').textContent = ''; $('st-line').textContent = '';
     $('st-lines').innerHTML = '<li class="new"><span class="tk"></span><b>+' + gain + '</b></li>' + (S.bonus[h.bonus] === pts && pts ? '<li>' + icon('hidden') + '<b>BEST</b></li>' : '');
     G.screen = 'stamp'; hud(); hudTix(true); $('stamp').hidden = false;
     G.after = function () { later(function () { cut('', nextStart, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000); };
+    G.stampT = later(afterStamp, (SND.beat(1.2) + 1.6) * 1000);
   }
   function endStroke() {
     var h = G.h;
@@ -275,10 +281,10 @@
     G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; var falls = !!(COURSE_BY_ID[r.course] || {}).fall && !dead && !last; GFX.setMode('dive', h.hid ? 2 : h.alt, falls);   // the camera is already following the ball down while the score shows
     var hold = (SND.beat(1.2) + (won || fresh.length || h.hid ? 1.4 : 0)) * 1000;
     if (falls) {   // the sky places: no pause. As soon as the camera is in the cup it is falling onto the next hole, with the flash still showing
-      var went = false, go = function () { if (went) return; went = true; clearTimeout(G.stampT); r.hole++; startHole(true); $('stamp').hidden = false; later(function () { if (G.screen === 'play') $('stamp').hidden = true; }, hold); };
+      var went = false, go = function () { if (went) return; went = true; clearTimeout(G.stampT); if (h.hid && !picked) startBonus(); else { r.hole++; startHole(true); } $('stamp').hidden = false; later(function () { if (G.screen === 'play') $('stamp').hidden = true; }, hold); };
       G.after = go; G.stampT = later(go, 750); return;
     }
-    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : h.hid && !picked && r.course === 'road' ? function () { later(function () { cut('', startBonus, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000); } : nextHole;
+    G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : h.hid && !picked ? function () { later(function () { cut('', function () { startBonus(); }, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000); } : nextHole;
     G.stampT = later(afterStamp, hold);   // about two beats, a little longer when there is a prize to show
   }
   function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
@@ -328,7 +334,7 @@
     $('courses').innerHTML = '<div id="town-hits">' + COURSES.map(function (c) { return '<button class="hit" data-pick="' + c.id + '" aria-label="' + esc(c.name) + '"></button>'; }).join('') + '</div><div id="town-cap" hidden></div>';
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
-    if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('') + '<p>MINI GAMES</p><div><button class="btn" data-bonus="skee">SKEE-BALL</button></div>';
+    if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('') + '<p>MINI GAMES</p><div class="wide">' + BONUS_ALL.map(function (k) { return '<button class="btn" data-bonus="' + k + '">' + { skee: 'SKEE-BALL', pins: 'TEN PINS', drop: 'LONG DROP', shuffle: 'SHUFFLEBOARD', rapids: 'RAPIDS', jump: 'LONG JUMP' }[k] + '</button>'; }).join('') + '</div>';
     show('ov-courses');
     if (hereI >= 0) townPick(list[hereI].id);   // open on the place you are up to, not the middle of the map
   }
@@ -357,7 +363,7 @@
   function hudTix(pop) { var el = $('h-tix'); el.textContent = G.run.tickets; if (pop) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   function hud() {
     var r = G.run, h = G.h, m = r.mods, pips = ''; if (!r) return;
-    $('h-str').textContent = h.strokes + '/' + h.par; $('h-str').setAttribute('aria-label', h.strokes + ' strokes, par ' + h.par);
+    $('h-str').textContent = h.bonus ? '' : h.strokes + '/' + h.par; $('h-str').setAttribute('aria-label', h.strokes + ' strokes, par ' + h.par);
     for (var i = 0; i < Math.max(r.spare, 0); i++) pips += '<i></i>';
     $('h-spare').innerHTML = pips || '0'; $('h-spare').setAttribute('aria-label', Math.max(r.spare, 0) + ' spare strokes'); $('h-spare-w').className = 'stat right' + (r.spare <= 1 ? ' low' : '');
     hudTix(false); SND.mood(h.strokes > h.par ? -1 : 0);
@@ -478,7 +484,7 @@
     function tap(id, fn) { $(id).addEventListener('click', function () { SND.init(); fn(); }); }
     tap('b-play', function () { SND.play('click'); courses(); }); tap('b-back', function () { SND.play('click'); if (townSel) townPick(null); else title(); });
     tap('b-book', function () { SND.play('click'); bag(true); }); tap('b-bag', function () { bag(false); }); tap('b-bagx', function () { $('ov-bag').hidden = true; });
-    $('testpick').addEventListener('click', function (e) { var bb = e.target.closest ? e.target.closest('[data-bonus]') : null; if (bb) { SND.init(); cut(COURSE_BY_ID.road.slug, function () { newRun('road', null, 2); startBonus(); }); return; } var b = e.target.closest ? e.target.closest('[data-test]') : null; if (!b) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-test')], n = +b.getAttribute('data-hole'); cut(c.slug, function () { newRun(c.id, null, n); }); });
+    $('testpick').addEventListener('click', function (e) { var bb = e.target.closest ? e.target.closest('[data-bonus]') : null; if (bb) { SND.init(); var bk = bb.getAttribute('data-bonus'), bc = 'road'; for (var bq in BONUS_OF) if (BONUS_OF[bq] === bk) bc = bq; cut('', function () { newRun(bc, null, 2); startBonus(bk); }); return; } var b = e.target.closest ? e.target.closest('[data-test]') : null; if (!b) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-test')], n = +b.getAttribute('data-hole'); cut(c.slug, function () { newRun(c.id, null, n); }); });
     tap('b-openall', function () { S.openAll = true; save(); courses(); });
     tap('b-again', function () { SND.play('click'); courses(); }); tap('b-home', function () { SND.play('click'); title(); });
     var panY = null;
