@@ -320,12 +320,16 @@
   function courses() {
     G.screen = 'courses'; if (!G.h || G.h.phase !== 'demo') backdrop();
     var list = COURSES.map(function (c) { var open = courseOpen(c), fresh = open && !!c.need && !S.seenOpen[c.id]; if (open) S.seenOpen[c.id] = 1; return { id: c.id, open: open, fresh: fresh, stars: S.stars[c.id] || [], hid: S.hidden[c.id] || 0, done: !!S.cleared[c.id] }; });
+    // where you are: a run you left part-way, else the furthest place that is open and not yet finished
+    var hereI = -1; list.forEach(function (it, q) { if (S.paused[it.id]) hereI = q; }); if (hereI < 0) list.forEach(function (it, q) { if (it.open && !it.done) hereI = q; }); if (hereI < 0) list.forEach(function (it, q) { if (it.open) hereI = q; });
+    if (hereI >= 0) { var hid2 = list[hereI].id; list[hereI].here = true; list[hereI].next = S.paused[hid2] ? S.paused[hid2].hole : Math.min(HOLES - 1, (S.reached && S.reached[hid2]) || 0); }
     save(); GFX.buildTown(list); GFX.setMode('town'); townSel = null;
     $('courses').innerHTML = '<div id="town-hits">' + COURSES.map(function (c) { return '<button class="hit" data-pick="' + c.id + '" aria-label="' + esc(c.name) + '"></button>'; }).join('') + '</div><div id="town-cap" hidden></div>';
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
     if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('');
     show('ov-courses');
+    if (hereI >= 0) townPick(list[hereI].id);   // open on the place you are up to, not the middle of the map
   }
   function townPick(id) {
     var c = id ? COURSE_BY_ID[id] : null, cap = $('town-cap'); if (!cap) return; townSel = c ? c.id : null;

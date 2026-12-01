@@ -177,8 +177,8 @@ html.fl .ov, html.fl #hud { opacity: 0; }
 #ov-courses { background: linear-gradient(to top, rgba(8, 8, 10, .8) 0, transparent 26%); touch-action: none; }
 #town-hits { position: fixed; inset: 0; pointer-events: none; }
 #town-hits .hit { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; background: none; border: 0; pointer-events: auto; cursor: pointer; }
-#town-cap { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 14px; text-shadow: 0 2px 0 #000, 0 0 18px #000; animation: rise .25s both; }
-#town-cap .tc-name { font: 800 32px/1 var(--display); letter-spacing: .01em; white-space: nowrap; }
+#town-cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; text-shadow: 0 2px 0 #000, 0 0 18px #000; animation: rise .25s both; }
+#town-cap .tc-name { font: 800 clamp(22px, 7.4vw, 32px)/1 var(--display); letter-spacing: .01em; min-width: 0; }
 #town-cap .tc-info { grid-column: 1; display: flex; align-items: center; gap: 8px; font: 12px/16px var(--mono); letter-spacing: .1em; color: var(--muted); }
 #town-cap .tc-info i { font-style: normal; } #town-cap .tc-info i + i { margin-left: 8px; }
 #town-cap .tc-info svg { width: 15px; height: 15px; fill: var(--amber); stroke: none; }

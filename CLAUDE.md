@@ -101,6 +101,13 @@ These came from direct feedback. Do not undo them without asking.
 - The place picker is a town at night seen from above, not cards (Tanner asked for this). Keep it fine, not chunky (his feedback, 2026-12-01): thin bone outlines, small lamps, grids of small windows, a faceted mountain (`peak`), a faint street grid. `GFX.buildTown(list)` builds seven small models far off at x = -3000 (`TOWN_AT`), dark until a place is open; a newly opened place's lamps flick on once (`S.seenOpen`). Nine pips at each foot show stars per hole; a pale beacon marks a found hidden cup. Camera mode `town`; `townFocus`, `townPan`, `townPoints` (screen spots for the invisible tap targets in `#town-hits`). Tapping a place flies to it and shows `#town-cap` with the name and PLAY.
 - The opening (`GFX.openShot`, first title of a visit): close on the demo hole's cup, a ball rolls in and drops, the title fades in, the camera lifts. Skipped under automation unless the address has `?open`.
 
+## Character pass (2026-12-01, Tanner: "every level needs a little more character")
+
+- Roadside: every hole has an old-school putt-putt landmark just past the cup, floodlit (`puttSet` in `render.js`, by hole number: windmill, lighthouse, castle, loop, wishing well, rocket, barn, big wheel, giant golf ball). `hole.spins` turns the sails and the wheel.
+- Map: opens zoomed on the place you are up to (`here` on the list item in `courses()`); a bouncing white ball marks it and the next hole's pip has a pulsing ring. Tanner's rule: always show the least needed. Map models should look like the real place in small (the Roadside model has its nine greens and landmarks). The harbour is a natural bay, never a rectangle.
+- The dive camera must never look dead straight down (it twitched).
+- Still to do from the same feedback, with his photo references described in project memory: the Sun Deck dressed like a real vintage liner, the Bowling Alley redesigned as an old dusty alley, the Arcade with an 80s/90s feel.
+
 ## Stars and hidden cups (2026-12-01)
 
 - Three stars per hole, saved as bits in `S.stars[course][hole]`: 1 holed out, 2 par or better, 4 every ticket on the green. Shown on the result flash (`#st-stars`) and as a count on each place card.
