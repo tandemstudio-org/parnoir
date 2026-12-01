@@ -245,9 +245,14 @@
     if (won) html += '<li class="new">' + icon(won.id) + '<b>' + esc(won.name.toUpperCase()) + '</b></li>';
     fresh.forEach(function (n) { html += '<li class="new">' + icon(idOf(n)) + '<b>' + esc(n.toUpperCase()) + '</b></li>'; });
     $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
-    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; GFX.setMode('dive', h.alt, !!(COURSE_BY_ID[r.course] || {}).fall && !dead && !last);   // the camera is already following the ball down while the score shows
+    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; var falls = !!(COURSE_BY_ID[r.course] || {}).fall && !dead && !last; GFX.setMode('dive', h.alt, falls);   // the camera is already following the ball down while the score shows
+    var hold = (SND.beat(1.2) + (won || fresh.length ? 1.4 : 0)) * 1000;
+    if (falls) {   // the sky places: no pause. As soon as the camera is in the cup it is falling onto the next hole, with the flash still showing
+      var went = false, go = function () { if (went) return; went = true; clearTimeout(G.stampT); r.hole++; startHole(true); $('stamp').hidden = false; later(function () { if (G.screen === 'play') $('stamp').hidden = true; }, hold); };
+      G.after = go; G.stampT = later(go, 750); return;
+    }
     G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;
-    G.stampT = later(afterStamp, (SND.beat(1.2) + (won || fresh.length ? 1.4 : 0)) * 1000);   // about two beats, a little longer when there is a prize to show
+    G.stampT = later(afterStamp, hold);   // about two beats, a little longer when there is a prize to show
   }
   function afterStamp() { if (G.screen !== 'stamp') return; clearTimeout(G.stampT); G.screen = 'between'; $('stamp').hidden = true; var f = G.after; G.after = null; if (f) f(); }
   /* ---------- beat 2: cut to the next hole ---------- */

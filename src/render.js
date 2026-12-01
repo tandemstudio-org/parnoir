@@ -753,7 +753,7 @@ var GFX = (function () {
       cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
     } else if (cam.mode === 'win') {
       dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
-    } else if (cam.mode === 'dive') { cam.diveT += dt; var dc = cam.alt && w.cup2 ? w.cup2 : w.cup, cyb = floorAt(w, dc.x, dc.z) - (cam.fallDive ? Math.max(0, cam.diveT - 0.5) * 7 : 0); dl = [dc.x, cyb, dc.z]; dp = [dc.x, 0.05 + cyb, dc.z + 0.02];   // in the sky places the camera keeps falling, through the cup and out into the open sky   // follow the ball down the cup until the black of the cup fills the screen
+    } else if (cam.mode === 'dive') { cam.diveT += dt; var dc = cam.alt && w.cup2 ? w.cup2 : w.cup, cyb = floorAt(w, dc.x, dc.z); dl = [dc.x, cyb, dc.z]; dp = [dc.x, 0.05 + cyb, dc.z + 0.02];   // in the sky places the camera keeps falling, through the cup and out into the open sky   // follow the ball down the cup until the black of the cup fills the screen
     } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); var fyb = f.y !== undefined ? f.y : floorAt(w, f.x, f.z); dl = [f.x + sy * lead, airY * 0.6 + fyb, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt + fyb, f.z + cy * (back - lead)]; }
     var kk = 1 - Math.exp(-cam.k * dt);
     if (cam.fall && cam.mode === 'play') {   // free fall from high in the sky down to the new hole: it gathers speed, turns a little, and settles into the usual view
@@ -776,9 +776,9 @@ var GFX = (function () {
   function fallShot(world) {
     var t = world.tee; cam.fall = null;
     if (reduced) { cam.k = 60; return; }
-    cam.fall = { t: 0, dur: 3.2, yaw: 0.8, p0: [t.x, 95, t.z + 1.5], l0: [t.x, 0, t.z - 0.5] }; cam.p = cam.fall.p0.slice(); cam.l = cam.fall.l0.slice();
+    cam.fall = { t: 0, dur: 2.8, yaw: 0.8, p0: [t.x, 80, t.z + 1.5], l0: [t.x, 0, t.z - 0.5] }; cam.p = cam.fall.p0.slice(); cam.l = cam.fall.l0.slice();
   }
-  function setMode(m, alt, fall) { cam.mode = m; cam.alt = !!alt; cam.fallDive = !!fall; cam.diveT = 0; if (m !== 'play') cam.fall = null; if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = 2.2; }
+  function setMode(m, alt, fall) { cam.mode = m; cam.alt = !!alt; cam.fallDive = !!fall; cam.diveT = 0; if (m !== 'play') cam.fall = null; if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = fall ? 3.6 : 2.2; }
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
