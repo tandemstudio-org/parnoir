@@ -104,6 +104,8 @@ html.fl .ov, html.fl #hud { opacity: 0; }
 
 /* cards: prizes and places */
 #courses, #bag-list { display: flex; flex-direction: column; gap: 12px; }
+#testpick { margin-top: 14px; } #testpick p { font: 700 12px/1 var(--mono); letter-spacing: .14em; margin: 12px 0 6px; text-transform: uppercase; }
+#testpick div { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; } #testpick .btn { min-height: 38px; padding: 0; }
 .card { display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 14px; align-items: center; text-align: left; width: 100%; color: var(--ink); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--hard); padding: 14px; font: 15px/1.4 var(--mono); cursor: pointer; animation: deal .3s both; transition: transform .12s, border-color .12s; }
 .card:nth-child(2) { animation-delay: .07s; } .card:nth-child(3) { animation-delay: .14s; }
 @keyframes deal { from { transform: translateY(30px); opacity: 0; } }

@@ -21,6 +21,8 @@ var SND = (function () {
       filt: { drone: 900, chords: 2600, bass: 420, drums: 5200, arp: 2400, lead: 2600 } },
     bowl: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.28, drunk: 0.9, roots: [45, 52, 47, 50], progs: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 2, 6, 5], [5, 6, 0, 2]], toneLo: 1000, toneHi: 6000, pump: 0,
       filt: { drone: 900, chords: 2800, bass: 460, drums: 5600, arp: 2600, lead: 2800 } },
+    roof: { kind: 'lofi', flavor: 'rhodes', bpm: 76, swing: 0.3, drunk: 0.9, scale: [0, 2, 3, 5, 7, 9, 10], roots: [52, 50, 55], progs: [[0, 3, 0, 4], [0, 5, 3, 4], [3, 2, 0, 0], [0, 6, 5, 3]], toneLo: 1000, toneHi: 5200, pump: 0,
+      filt: { drone: 850, chords: 2500, bass: 430, drums: 5000, arp: 2300, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };

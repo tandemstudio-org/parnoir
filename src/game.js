@@ -45,7 +45,8 @@
     if (out.length && G.run) G.run.news = G.run.news.concat(out);
     return out;
   }
-  function courseOpen(c) { return !c.need || S.openAll || (S.reached[c.need] || 0) >= 5; }
+  var TEST = /[?&#]test\b/.test(location.search + location.hash);   // parnoir.club/?test opens a picker for any hole of any place, for playtesting
+  function courseOpen(c) { return !c.need || S.openAll || TEST || (S.reached[c.need] || 0) >= 5; }
 
   /* the music runs ahead of the lights: it builds with every hole as well as every prize */
   function mpower() { var r = G.run; return r ? clamp(0.25 + r.hole * 0.1 + upgradeCount(r.owned) * 0.125, 0, 1) : 0.25; }
@@ -79,8 +80,8 @@
 
   /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
   var HAZ = [
-    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN' }, 'Swallows the ball. You replay the stroke from where you stood.'],
-    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET' }, 'Slows the ball hard.'],
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL' }, 'Slows the ball hard.'],
     ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL' }, 'The ball barely slows down.'],
     ['slope', function (w) { return any(w.push); }, { road: 'SLOPE' }, 'Pushes the ball the way the arrows point.'],
     ['jump', function (w) { return any(w.jump); }, { road: 'JUMP PAD' }, 'Hit it fast and the ball flies over what comes next.'],
@@ -88,6 +89,7 @@
     ['spin', function (w) { return w.bars.some(function (b) { return b.kind === 'spin'; }); }, { road: 'SWEEPER' }, 'Turns on its own and knocks the ball away, even while you aim.'],
     ['flip', function (w) { return w.bars.some(function (b) { return b.kind === 'flip'; }); }, { road: 'FLIPPERS' }, 'They snap on a timer. Wait for the gap.'],
     ['bumper', function (w) { return w.bumpers.length; }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
+    ['ramp', function (w) { if (!w.lo) return false; for (var i = 0; i < w.lo.length; i++) if (w.lo[i] !== w.hi[i]) return true; return false; }, { road: 'RAMP' }, 'Climb it with speed or roll back down. A raised edge drops away.'],
     ['pins', function (w) { return w.pins.length; }, { road: 'PINS' }, 'A fast ball knocks them down for tickets. A slow one bounces off.']
   ], legT = 0;
   function has(w, t) { for (var i = 0; i < w.cells.length; i++) if (w.cells[i] === t) return true; return false; }
@@ -98,8 +100,8 @@
   function legend(items, secs) { $('legend').innerHTML = items.map(function (h) { return '<p><b>' + h.name + '</b> ' + esc(h.text) + '</p>'; }).join(''); $('legend').className = items.length ? 'on' : ''; legT = secs; }
 
   /* ---------- run and hole lifecycle ---------- */
-  function newRun(courseId, saved) {
-    G.run = saved || { course: courseId, seed: (Math.random() * 2147483647) | 0, hole: 0, spare: SPARE0, tickets: 0, owned: {}, strokes: 0, aces: 0, earned: 0, lost: 0, news: [] };
+  function newRun(courseId, saved, hole) {
+    G.run = saved || { course: courseId, seed: (Math.random() * 2147483647) | 0, hole: hole || 0, spare: SPARE0, tickets: 0, owned: {}, strokes: 0, aces: 0, earned: 0, lost: 0, news: [] };
     if (!G.run.news) G.run.news = [];
     G.sun = 0; GFX.setSunrise(0);
     startHole();
@@ -112,7 +114,7 @@
     h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
     h.balls = [restBall(h.pos)];
     GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)]); GFX.setMode('play'); GFX.introShot(w);
-    SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0); SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor ? 0 : 1);
+    SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0); SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
     $('b-map').classList.remove('on');
     G.screen = 'play'; show(null); hud(); track();
     r.spot = null; r.wake = null;   // no slugline and no narration at the start of a hole: the place and the track carry it
@@ -243,7 +245,7 @@
     if (won) html += '<li class="new">' + icon(won.id) + '<b>' + esc(won.name.toUpperCase()) + '</b></li>';
     fresh.forEach(function (n) { html += '<li class="new">' + icon(idOf(n)) + '<b>' + esc(n.toUpperCase()) + '</b></li>'; });
     $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
-    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; GFX.setMode('dive');   // the camera is already following the ball down while the score shows
+    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; GFX.setMode('dive', h.alt);   // the camera is already following the ball down while the score shows
     G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;
     G.stampT = later(afterStamp, (SND.beat(1.2) + (won || fresh.length ? 1.4 : 0)) * 1000);   // about two beats, a little longer when there is a prize to show
   }
@@ -262,7 +264,7 @@
     else { GFX.setMode('title'); GFX.setPower(0, r.mods); SND.setPower(0); SND.play('over'); }
     $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
     $('end-title').textContent = won ? 'CASE CLOSED' : 'LIGHTS OUT';
-    $('end-sub').textContent = won ? (c.indoor ? 'Nine holes down. Somebody upstairs hit the house lights.' : 'Nine holes down. The rain quit. Somewhere east, the sky started to turn.') : 'Out of spare strokes on hole ' + (r.hole + 1) + ' of ' + HOLES + '. The night didn\'t care.';
+    $('end-sub').textContent = won ? (c.indoor ? 'Nine holes down. Somebody upstairs hit the house lights.' : c.dry ? 'Nine holes down. Across the way, the last window went dark.' : 'Nine holes down. The rain quit. Somewhere east, the sky started to turn.') : 'Out of spare strokes on hole ' + (r.hole + 1) + ' of ' + HOLES + '. The night didn\'t care.';
     $('end-stats').innerHTML = '<li><span>Strokes</span><b>' + r.strokes + '</b></li><li><span>Prizes</span><b>' + upgradeCount(r.owned) + '</b></li>';
     var news = [];
     if (r.news.length) news.push('New prizes unlocked: ' + r.news.join(', ') + '.');
@@ -283,7 +285,10 @@
       return '<button class="card place' + (open ? '' : ' lock') + '" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '><span class="c-name">' + esc(c.name) + '</span><span class="c-rar">' + (i + 1) + ' OF ' + COURSES.length + '</span>' +
         '<span class="c-desc">' + esc(open ? c.blurb : 'Locked. Finish hole 5 at ' + need.name + '.') + '</span><span class="c-foot"><span>' + esc(c.slug) + '</span><span>' + (cl ? 'CLOSED ' + cl + 'x · BEST ' + S.best[c.id] : re ? 'REACHED HOLE ' + re : open ? 'NEW' : '') + '</span></span></button>';
     }).join('');
-    $('b-openall').hidden = S.openAll; show('ov-courses');
+    $('b-openall').hidden = S.openAll || TEST;
+    $('testpick').hidden = !TEST;
+    if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('');
+    show('ov-courses');
   }
   function bag(book) {
     var r = G.run, list = UPGRADES.filter(function (u) { return book || (r && r.owned[u.id] && !u.consumable); });
@@ -418,6 +423,7 @@
     function tap(id, fn) { $(id).addEventListener('click', function () { SND.init(); fn(); }); }
     tap('b-play', function () { SND.play('click'); courses(); }); tap('b-back', function () { SND.play('click'); title(); });
     tap('b-book', function () { SND.play('click'); bag(true); }); tap('b-bag', function () { bag(false); }); tap('b-bagx', function () { $('ov-bag').hidden = true; });
+    $('testpick').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-test]') : null; if (!b) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-test')], n = +b.getAttribute('data-hole'); cut(c.slug, function () { newRun(c.id, null, n); }); });
     tap('b-openall', function () { S.openAll = true; save(); courses(); });
     tap('b-again', function () { SND.play('click'); courses(); }); tap('b-home', function () { SND.play('click'); title(); });
     $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; cut(c.slug, function () { newRun(c.id, null); }); });
