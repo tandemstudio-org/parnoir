@@ -62,6 +62,7 @@ var GFX = (function () {
     bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.06, 0.06, 0.075], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
     roof: { ground: [0.34, 0.38, 0.5], turf: [[0.56, 0.6, 0.7], [0.5, 0.54, 0.65]], sand: [0.74, 0.6, 0.52], water: [0.16, 0.26, 0.56], slick: [0.62, 0.66, 0.76], rail: [0.92, 0.88, 0.8], block: [0.66, 0.7, 0.82] },
     deck: { ground: [0.74, 0.69, 0.62], turf: [[0.6, 0.72, 0.68], [0.55, 0.67, 0.63]], sand: [0.86, 0.76, 0.6], water: [0.24, 0.42, 0.58], slick: [0.8, 0.84, 0.86], rail: [0.96, 0.92, 0.84], block: [0.9, 0.62, 0.54] },
+    summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
@@ -72,11 +73,13 @@ var GFX = (function () {
     bowl: { ground: [0.05, 0.09, 0.13], turf: [[0.8, 0.6, 0.36], [0.72, 0.52, 0.3]], sand: [0.34, 0.16, 0.42], slick: [0.95, 0.86, 0.6], block: [0.2, 0.5, 0.55], lampA: [1.2, 0.4, 0.9], lampB: [0.4, 1.0, 1.2] },
     roof: { ground: [0.32, 0.36, 0.52], turf: [[0.62, 0.66, 0.76], [0.55, 0.6, 0.71]], sand: [0.86, 0.6, 0.5], slick: [0.7, 0.74, 0.84], block: [0.86, 0.56, 0.46], lampA: [1.3, 0.72, 0.4], lampB: [1.15, 1.02, 0.86] },
     deck: { ground: [0.76, 0.7, 0.62], turf: [[0.56, 0.74, 0.68], [0.5, 0.68, 0.62]], sand: [0.9, 0.76, 0.56], slick: [0.82, 0.86, 0.9], block: [0.94, 0.6, 0.5], lampA: [1.3, 0.86, 0.6], lampB: [1.2, 1.08, 0.9] },
+    summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    summit: { amb: [0.6, 0.56, 0.6], key: [0.98, 0.8, 0.64], fog: [1.0, 0.82, 0.7], top: [0.36, 0.52, 0.82], bot: [1.0, 0.8, 0.6], grain: 0.1, skyGr: 0.06, fogNear: 50, fogFar: 430, stars: 0.06, lamp: 0.3 },
     glass: { amb: [0.6, 0.64, 0.56], key: [0.82, 0.74, 0.62], fog: [0.82, 0.84, 0.76], top: [0.62, 0.74, 0.78], bot: [0.98, 0.84, 0.72], grain: 0.12, skyGr: 0.07, fogNear: 30, fogFar: 150, stars: 0, lamp: 0.4 },
     deck: { amb: [0.52, 0.48, 0.48], key: [0.86, 0.74, 0.64], fog: [0.88, 0.7, 0.62], top: [0.36, 0.45, 0.64], bot: [0.96, 0.72, 0.6], grain: 0.12, skyGr: 0.08, fogNear: 22, fogFar: 100, stars: 0.12, lamp: 0.35 },
     roof: { amb: [0.36, 0.38, 0.5], key: [0.62, 0.58, 0.54], fog: [0.32, 0.41, 0.7], top: [0.05, 0.08, 0.34], bot: [0.36, 0.48, 0.78], grain: 0.13, skyGr: 0.09, fogNear: 18, fogFar: 80, stars: 0.95 }
@@ -263,10 +266,11 @@ var GFX = (function () {
     var flowQ = [], st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14, lifted = !!world.lo;
     function fy(x, z) { return floorAt(world, x, z); }
     // the fly-over at the start of a run: the rest of the course laid out behind the tee, the last hole furthest away
-    var tourAt = [], tz = H + 8, ZB = H + 3, busy = [], ghosts = [];
+    var isSummit = theme === 'summit', sky = theme === 'roof' || isSummit;
+    var tourAt = [], tz = H + (isSummit ? 11 : 8), ZB = H + 3, busy = [], ghosts = [];
     (tour || []).forEach(function (nw, q) {
-      if (!nw) return; var gx = W / 2 - nw.w / 2 + (theme === 'deck' ? 0 : (q & 1 ? 3 : -3)), dy = theme === 'roof' ? (q & 1 ? -4 : -9) : 0;
-      tourAt.push({ w: nw, x: gx, z: tz, y: dy }); tz += nw.h + (theme === 'roof' ? 8 : 5);
+      if (!nw) return; var gx = W / 2 - nw.w / 2 + (theme === 'deck' ? 0 : (q & 1 ? 3 : -3)), dy = sky ? (q & 1 ? -4 : -9) : 0;
+      tourAt.push({ w: nw, x: gx, z: tz, y: dy }); tz += nw.h + (sky ? (isSummit ? 11 : 8) : 5);
     });
     if (tourAt.length && theme === 'deck') ZB = tz;
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
@@ -277,7 +281,7 @@ var GFX = (function () {
     function glow(gb, at, lo, hi, mode) { var m = glowMat(lo); mesh(gb.geo(), m); hole.wakes.push({ mat: m, at: at, lo: lo, hi: hi, mode: mode || 0 }); return m; }
 
     // floor: wet asphalt outside, dark boards inside
-    if (theme === 'roof') st.flat(-3.2, -3, W + 3.2, H + 3, G0, pal.ground, 0); else if (theme === 'deck') { st.flat(-3.4, -40, W + 3.4, ZB, G0, pal.ground, 0); for (var pk = -3.4 + 0.5; pk < W + 3.4; pk += 0.5) st.flat(pk, -40, pk + 0.025, ZB, G0 + 0.002, mixc(pal.ground, [0.4, 0.34, 0.3], 0.35), 0); } else st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
+    if (isSummit) { /* the island is built below */ } else if (theme === 'roof') st.flat(-3.2, -3, W + 3.2, H + 3, G0, pal.ground, 0); else if (theme === 'deck') { st.flat(-3.4, -40, W + 3.4, ZB, G0, pal.ground, 0); for (var pk = -3.4 + 0.5; pk < W + 3.4; pk += 0.5) st.flat(pk, -40, pk + 0.025, ZB, G0 + 0.002, mixc(pal.ground, [0.4, 0.34, 0.3], 0.35), 0); } else st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
       var t = ins(i, j) ? cells[j * W + i] : T.VOID, mk = [st.p.length, neon.p.length, shd.p.length, wat.p.length];
       if (t === T.VOID) {
@@ -295,14 +299,14 @@ var GFX = (function () {
         st.box(i, 0, j, i + 1, 0.42, j + 1, pal.block, 0, COL.bone); sh(i, j, i + 1, j + 1, 0, 0.42);
       } else if (t === T.WATER) {
         // water, gutter or drain: its own colour, a bright rim wherever it meets floor, and ripples or grate bars that glow
-        st.flat(i, j, i + 1, j + 1, -0.05, pal.water, indoor ? 0.25 : 0.5); st.box(i, G0, j, i + 1, 0, j + 0.03, pal.water, 0);
+        if (!isSummit) { st.flat(i, j, i + 1, j + 1, -0.05, pal.water, indoor ? 0.25 : 0.5); st.box(i, G0, j, i + 1, 0, j + 0.03, pal.water, 0); }   // on the Summit a gap is open sky: nothing is drawn and the island has a hole there
         var wet = function (a, b) { return ins(a, b) && cells[b * W + a] === T.WATER; };
         // every edge where the ball can fall in gets a dashed amber caution line, the same in every place
         var cau = [3.2, 2.1, 0.7], dash = function (x0, z0, x1, z1) { for (var q = 0; q < 5; q += 2) wat.flat(x0 + (x1 - x0 > 0.5 ? q * 0.2 : 0), z0 + (z1 - z0 > 0.5 ? q * 0.2 : 0), x1 - x0 > 0.5 ? x0 + q * 0.2 + 0.2 : x1, z1 - z0 > 0.5 ? z0 + q * 0.2 + 0.2 : z1, 0.004, cau, 1); };
         if (ins(i, j - 1) && !wet(i, j - 1)) dash(i, j, i + 1, j + 0.07); if (ins(i, j + 1) && !wet(i, j + 1)) dash(i, j + 0.93, i + 1, j + 1);
         if (ins(i - 1, j) && !wet(i - 1, j)) dash(i, j, i + 0.07, j + 1); if (ins(i + 1, j) && !wet(i + 1, j)) dash(i + 0.93, j, i + 1, j + 1);
         if (indoor) for (k = 0; k < 3; k++) wat.flat(i + 0.12, j + 0.2 + k * 0.28, i + 0.88, j + 0.26 + k * 0.28, -0.045, [0.7, 0.7, 0.72], 1);
-        else { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
+        else if (!isSummit) { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
       } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
       } else if (theme === 'bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
@@ -363,7 +367,49 @@ var GFX = (function () {
       for (var fy2 = top - 1.2; fy2 > STREET + 2; fy2 -= 1.4) for (var fx = x0 + 0.5; fx < x1 - 0.6; fx += 0.9) if (r() < 0.12) rWins.quad([fx, fy2, z1 + 0.02], [fx + 0.3, fy2, z1 + 0.02], [fx + 0.3, fy2 + 0.4, z1 + 0.02], [fx, fy2 + 0.4, z1 + 0.02], [1.3, 0.72, 0.4], 1);
       st.box(x0, top, z1 - 0.12, x1, top + 0.35, z1, [0.82, 0.8, 0.76], 0, [0.92, 0.88, 0.8]);   // a low bone parapet on the near edge
     }
-    if (theme === 'roof') { roofBlock(-3.2, -3, W + 3.2, H + 3, G0, false); gridMesh.visible = false; }
+    /* the Summit: every hole sits on its own island of rock. A ragged meadow margin round the green, and underneath a keel of stone that
+       steps down deepest in the middle. Where the hole has a gap (water anywhere else) the island has a hole clean through it. */
+    var ROCK = [[0.72, 0.64, 0.62], [0.56, 0.5, 0.6], [0.38, 0.38, 0.56]], MEAD = [[0.5, 0.62, 0.38], [0.45, 0.57, 0.36], [0.56, 0.66, 0.4], [0.52, 0.6, 0.34]], mainIsle = null;
+    function island(hw, ox, oz, dy, punch, sd) {
+      var M = 6, IW = hw.w + 2 * M, IH = hw.h + 2 * M, land = new Uint8Array(IW * IH), e = new Float32Array(IW * IH), dep = new Float32Array(IW * IH), a, b, id, top = G0 + dy;
+      var hs = function (x, z) { var h = Math.sin(x * 127.1 + z * 311.7 + sd * 0.37) * 43758.5453; return h - Math.floor(h); };
+      var vn = function (x, z) { var xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz); var p0 = hs(xi, zi), p1 = hs(xi + 1, zi), p2 = hs(xi, zi + 1), p3 = hs(xi + 1, zi + 1); return p0 + (p1 - p0) * fx + (p2 - p0) * fz + (p0 - p1 - p2 + p3) * fx * fz; };
+      var solid = function (a2, b2) { return a2 >= 0 && b2 >= 0 && a2 < hw.w && b2 < hw.h && hw.cells[b2 * hw.w + a2] !== T.VOID; };
+      for (b = 0; b < IH; b++) for (a = 0; a < IW; a++) {
+        var ca = a - M, cb = b - M; id = b * IW + a;
+        if (solid(ca, cb)) { land[id] = punch && hw.cells[cb * hw.w + ca] === T.WATER ? 0 : 1; continue; }
+        var best = 99; for (var dj = -5; dj <= 5; dj++) for (var di = -5; di <= 5; di++) if (solid(ca + di, cb + dj)) best = Math.min(best, Math.hypot(di, dj));
+        land[id] = best <= 1.5 + 3.2 * vn(ca * 0.27 + 3, cb * 0.27 + 7) ? 1 : 0;
+      }
+      for (id = 0; id < IW * IH; id++) e[id] = land[id] ? 99 : 0;
+      for (b = 0; b < IH; b++) for (a = 0; a < IW; a++) { id = b * IW + a; if (a > 0) e[id] = Math.min(e[id], e[id - 1] + 1); if (b > 0) e[id] = Math.min(e[id], e[id - IW] + 1); if (a === 0 || b === 0) e[id] = Math.min(e[id], 1); }
+      for (b = IH - 1; b >= 0; b--) for (a = IW - 1; a >= 0; a--) { id = b * IW + a; if (a < IW - 1) e[id] = Math.min(e[id], e[id + 1] + 1); if (b < IH - 1) e[id] = Math.min(e[id], e[id + IW] + 1); if (a === IW - 1 || b === IH - 1) e[id] = Math.min(e[id], 1); }
+      // the keel ignores the holes punched for gaps, so it hangs as one mass under the whole island
+      var solidE = new Float32Array(IW * IH); for (id = 0; id < IW * IH; id++) { a = id % IW - M; b = Math.floor(id / IW) - M; solidE[id] = land[id] || solid(a, b) ? 99 : 0; }
+      for (b = 0; b < IH; b++) for (a = 0; a < IW; a++) { id = b * IW + a; if (a > 0) solidE[id] = Math.min(solidE[id], solidE[id - 1] + 1); if (b > 0) solidE[id] = Math.min(solidE[id], solidE[id - IW] + 1); if (a === 0 || b === 0) solidE[id] = Math.min(solidE[id], 1); }
+      for (b = IH - 1; b >= 0; b--) for (a = IW - 1; a >= 0; a--) { id = b * IW + a; if (a < IW - 1) solidE[id] = Math.min(solidE[id], solidE[id + 1] + 1); if (b < IH - 1) solidE[id] = Math.min(solidE[id], solidE[id + IW] + 1); if (a === IW - 1 || b === IH - 1) solidE[id] = Math.min(solidE[id], 1); }
+      for (id = 0; id < IW * IH; id++) dep[id] = land[id] ? 0.3 + Math.pow(Math.min(e[id], solidE[id]) - 1, 1.4) * 1.0 + (e[id] > 1 ? 1 : 0) * hs(id % IW, Math.floor(id / IW) + 31) * 1.1 : 0;
+      var rockAt = function (yy) { var t2 = clamp(-(yy - top) / 9, 0, 1); return t2 < 0.5 ? mixc(ROCK[0], ROCK[1], t2 * 2) : mixc(ROCK[1], ROCK[2], t2 * 2 - 2 + 1); };
+      var face = function (p0, p1, yb, yt, band) {   // a wall between two ground points, split into strata so the rock reads in layers
+        var cuts = [yt]; if (band) cuts.push(yt - 0.22); for (var yy = Math.floor(yt - 0.3); yy > yb + 0.4; yy -= 1.7) cuts.push(yy + hs(p0[0] + yy, p0[1]) * 0.6); cuts.push(yb);
+        for (var q = 0; q < cuts.length - 1; q++) { var y1 = cuts[q], y0 = cuts[q + 1], c = band && q === 0 ? MEAD[1] : rockAt((y0 + y1) / 2), jj = 0.92 + hs(p0[0] * 3 + q, p1[1] * 5) * 0.16; st.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], [c[0] * jj, c[1] * jj, c[2] * jj], 0); }
+      };
+      for (b = 0; b < IH; b++) for (a = 0; a < IW; a++) {
+        id = b * IW + a; if (!land[id]) continue;
+        var x0 = ox + a - M, z0 = oz + b - M, x1 = x0 + 1, z1 = z0 + 1, d0 = dep[id], yb = top - d0;
+        if (!solid(a - M, b - M)) { var mc = e[id] <= 1 && hs(a + 5, b) < 0.3 ? ROCK[0] : MEAD[Math.floor(hs(a, b + 9) * 4)], mj = 0.93 + hs(a * 7, b * 3) * 0.14; st.flat(x0, z0, x1, z1, top, [mc[0] * mj, mc[1] * mj, mc[2] * mj], 0); }
+        st.quad([x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], rockAt(yb), 0);
+        var nb = function (da, db) { var na = a + da, nb2 = b + db; return na < 0 || nb2 < 0 || na >= IW || nb2 >= IH || !land[nb2 * IW + na] ? -1 : dep[nb2 * IW + na]; };
+        var n;
+        n = nb(0, 1); if (n < d0) face([x0, z1], [x1, z1], yb, n < 0 ? top : top - n, n < 0);
+        n = nb(0, -1); if (n < d0) face([x1, z0], [x0, z0], yb, n < 0 ? top : top - n, n < 0);
+        n = nb(-1, 0); if (n < d0) face([x0, z0], [x0, z1], yb, n < 0 ? top : top - n, n < 0);
+        n = nb(1, 0); if (n < d0) face([x1, z1], [x1, z0], yb, n < 0 ? top : top - n, n < 0);
+      }
+      return { land: land, e: e, M: M, IW: IW, IH: IH, at: function (x, z) { var a2 = Math.floor(x - ox) + M, b2 = Math.floor(z - oz) + M; return a2 < 0 || b2 < 0 || a2 >= IW || b2 >= IH ? 0 : (land[b2 * IW + a2] ? e[b2 * IW + a2] : 0); } };
+    }
+    if (isSummit) { mainIsle = island(world, 0, 0, 0, true, world.seed % 977); gridMesh.visible = false; }
+    else if (theme === 'roof') { roofBlock(-3.2, -3, W + 3.2, H + 3, G0, false); gridMesh.visible = false; }
     else if (theme === 'deck') {   // the hull: white plates down to a pale sea, a coral stripe at the waterline, a row of portholes that wake second
       var SEA = -3.6, hullC = [0.94, 0.9, 0.84], stripe = [0.88, 0.56, 0.48], ports = new GB();
       st.quad([-3.4, SEA, ZB], [W + 3.4, SEA, ZB], [W + 3.4, G0, ZB], [-3.4, G0, ZB], hullC, 0);
@@ -398,19 +444,19 @@ var GFX = (function () {
     (nbs || []).forEach(function (nw, q) {
       if (!nw || (theme === 'deck' && q === 1)) return;   // the ship is one long deck: only the next hole, further forward
       var n0 = st.p.length, gx = !indoor && q === 0 ? (world.seed & 1 ? 3 : -3) : (q === 1 && indoor ? -nw.w - 4 : W + 4), gz = !indoor && q === 0 ? -nw.h - 4 : H - nw.h - (q ? 2 : 0);
-      if (theme === 'roof') { gx = q === 0 ? gx : W + 9; gz = q === 0 ? gz - 1 : H - nw.h - 6; }
+      if (sky) { gx = q === 0 ? gx : W + (isSummit ? 13 : 9); gz = q === 0 ? gz - (isSummit ? 5 : 1) : H - nw.h - 6; }
       ghostHole(st, nw, gx, gz, pal);
       busy.push([gx - 1.5, gz - 1.5, gx + nw.w + 1.5, gz + nw.h + 1.5, 2]); ghosts.push([nw, gx, gz]);
-      if (theme === 'roof') {   // each next hole is on its own building, a storey or two lower: the free fall drops you onto it
+      if (sky) {   // each next hole is on its own building or island, a storey or two lower: the free fall drops you onto it
         var dy = q === 0 ? -4 : -9; for (var pq = n0 + 1; pq < st.p.length; pq += 3) st.p[pq] += dy;
-        roofBlock(gx - 3, gz - 2, gx + nw.w + 3, gz + nw.h + 2, G0 + dy, true);
+        if (isSummit) island(nw, gx, gz, dy, false, (world.seed + q * 37 + 11) % 977); else roofBlock(gx - 3, gz - 2, gx + nw.w + 3, gz + nw.h + 2, G0 + dy, true);
       }
     });
     tourAt.forEach(function (t) {
       var n0 = st.p.length; ghostHole(st, t.w, t.x, t.z, pal); busy.push([t.x - 1.5, t.z - 1.5, t.x + t.w.w + 1.5, t.z + t.w.h + 1.5, 2]); ghosts.push([t.w, t.x, t.z]);
-      if (theme === 'roof') { for (var pq = n0 + 1; pq < st.p.length; pq += 3) st.p[pq] += t.y; roofBlock(t.x - 3, t.z - 2, t.x + t.w.w + 3, t.z + t.w.h + 2, G0 + t.y, true); }
+      if (sky) { for (var pq = n0 + 1; pq < st.p.length; pq += 3) st.p[pq] += t.y; if (isSummit) island(t.w, t.x, t.z, t.y, false, (world.seed + t.z * 13) % 977); else roofBlock(t.x - 3, t.z - 2, t.x + t.w.w + 3, t.z + t.w.h + 2, G0 + t.y, true); }
     });
-    if (tourAt.length && theme !== 'roof' && theme !== 'deck') st.flat(-34, H + 16, W + 34, tz + 16, G0, pal.ground, 0);
+    if (tourAt.length && !sky && theme !== 'deck') st.flat(-34, H + 16, W + 34, tz + 16, G0, pal.ground, 0);
     hole.tour = tourAt.map(function (t) { return { x: t.x + t.w.w / 2, z: t.z + t.w.h / 2, y: t.y, h: t.w.h }; }).reverse();
     // lights: poles outside, pendants on a cord inside
     function edgeX(row, side) { var a = -1, b = -1; for (var q = 0; q < W; q++) if (row >= 0 && row < H && cells[row * W + q] !== T.VOID) { if (a < 0) a = q; b = q; } return a < 0 ? null : (side < 0 ? a : b + 1); }
@@ -437,6 +483,7 @@ var GFX = (function () {
       for (q = 0; q < hole.lamps.length; q++) if (Math.hypot(hole.lamps[q].px - x, hole.lamps[q].z - z) < rad + 0.2) return false;
       return true;
     }
+    function vnS(x, z) { var h = Math.sin(Math.floor(x) * 127.1 + Math.floor(z) * 311.7 + world.seed * 0.01) * 43758.5453; return h - Math.floor(h); }
     function spot(row, side, dist, rad) {
       for (var a = 0; a < 5; a++) {
         var rr = row + [0, -2, 2, -4, 4][a], ex = edgeX(clamp(rr, 0, H - 1), side); if (ex === null) continue;
@@ -800,6 +847,61 @@ var GFX = (function () {
       }); });
       hole.gardenCount = nPlants;
       hole.gqT = 0; hole.gqN = 0;
+    } else if (theme === 'summit') {
+      /* the Summit at sunrise: pines, boulders and alpine flowers on the island's meadow, a string of flags, one red tent; all round, more
+         islands hanging at every height, some trailing waterfalls; far below a sea of cloud with snow peaks standing out of it; a low gold sun */
+      var SR = mulberry32((world.seed ^ 0x5a17) >>> 0), sq = function (a, b) { return a + (b - a) * SR(); }, sj = function (c, k) { var m = 1 + (SR() - 0.5) * k; return [c[0] * m, c[1] * m, c[2] * m]; };
+      var snow = [0.98, 0.95, 0.96], pineC = [[0.2, 0.42, 0.38], [0.26, 0.48, 0.4], [0.32, 0.54, 0.42]], cloudA = [1.0, 0.95, 0.9], cloudB = [1.0, 0.87, 0.78], cloudC = [0.95, 0.84, 0.9];
+      var pine = function (x, z, y, sc) { st.prism(x, z, 0.07 * sc, y, y + 0.5 * sc, 5, [0.42, 0.32, 0.28], 0); for (var q = 0; q < 4; q++) st.prism(x, z, (0.52 - q * 0.1) * sc, y + (0.34 + q * 0.4) * sc, y + (0.95 + q * 0.42) * sc, 6, sj(pineC[Math.min(2, q)], 0.12), 0, null, 0.02 * sc); };
+      var boulder = function (x, z, y, sc) { var g2 = sj([0.62, 0.6, 0.66], 0.16); st.prism(x, z, 0.42 * sc, y, y + 0.34 * sc, 5, g2, 0, [g2[0] * 1.12, g2[1] * 1.12, g2[2] * 1.12], 0.26 * sc); };
+      var bloomC = [[1.0, 0.82, 0.36], [0.98, 0.96, 0.92], [0.74, 0.6, 0.92], [0.98, 0.62, 0.52]];
+      // the meadow: plant every margin cell of the island, taller the further from the green and never tall behind the tee
+      for (var mb = 0; mb < mainIsle.IH; mb++) for (var ma = 0; ma < mainIsle.IW; ma++) {
+        var mid3 = mb * mainIsle.IW + ma, mx = ma - mainIsle.M, mz = mb - mainIsle.M; if (!mainIsle.land[mid3] || ins(mx, mz)) continue;
+        var px3 = mx + sq(0.25, 0.75), pz3 = mz + sq(0.25, 0.75), near = false; for (var nq = 0; nq < 4; nq++) if (ins(mx + [1, -1, 0, 0][nq], mz + [0, 0, 1, -1][nq])) near = true;
+        var behind = mz > tee.z - 1 && Math.abs(px3 - W / 2) < W / 2 + 2.5, rl = SR();
+        if (!free(px3, pz3, 0.3)) continue;
+        if (!near && !behind && rl < 0.2) { var ps = sq(0.8, 1.6); pine(px3, pz3, G0, ps); sh(px3 - 0.3 * ps, pz3 - 0.3 * ps, px3 + 0.3 * ps, pz3 + 0.3 * ps, 0.3, 1.2); }
+        else if (rl < 0.34) boulder(px3, pz3, G0, sq(0.5, near ? 0.8 : 1.5));
+        else if (rl < 0.8) { var bc3 = bloomC[Math.floor(vnS(mx * 0.4, mz * 0.4) * 3.99)]; for (var fq = 0; fq < 5; fq++) { var fx3 = mx + sq(0.1, 0.9), fz3 = mz + sq(0.1, 0.9); st.prism(fx3, fz3, 0.012, G0, G0 + 0.14, 3, [0.36, 0.5, 0.3], 0); st.prism(fx3, fz3, 0.045, G0 + 0.13, G0 + 0.2, 5, sj(bc3, 0.12), 0.15, null, 0.02); } }
+        else for (var gq2 = 0; gq2 < 4; gq2++) { var gx3 = mx + sq(0.1, 0.9), gz3 = mz + sq(0.1, 0.9); st.prism(gx3, gz3, 0.05, G0, G0 + sq(0.12, 0.26), 3, sj([0.44, 0.58, 0.34], 0.2), 0, null, 0.004); }
+      }
+      // a string of flags between two poles beside the green, and the red tent near the cup
+      var fa = spot(Math.floor(H * 0.62), tSide, 1.1, 0.25), fb = spot(Math.floor(H * 0.3), tSide, 1.3, 0.25), flagC = [[1.0, 0.82, 0.36], [0.98, 0.96, 0.92], [0.42, 0.72, 0.74], [0.96, 0.62, 0.5], [0.72, 0.6, 0.9]];
+      if (fa && fb) { var fl3 = new GB(); [fa, fb].forEach(function (pp) { st.box(pp[0] - 0.035, G0, pp[1] - 0.035, pp[0] + 0.035, 1.9, pp[1] + 0.035, [0.5, 0.4, 0.34], 0); sh(pp[0] - 0.04, pp[1] - 0.04, pp[0] + 0.04, pp[1] + 0.04, 0, 1.9); });
+        var NF = 14; for (var fq2 = 0; fq2 < NF; fq2++) { var t0 = (fq2 + 0.15) / NF, t1 = (fq2 + 0.85) / NF, sag = function (t) { return 1.85 - Math.sin(t * Math.PI) * 0.45; }, ax = fa[0] + (fb[0] - fa[0]) * t0, az = fa[1] + (fb[1] - fa[1]) * t0, bx = fa[0] + (fb[0] - fa[0]) * t1, bz = fa[1] + (fb[1] - fa[1]) * t1, fc = flagC[fq2 % 5];
+          fl3.tri([ax, sag(t0), az], [bx, sag(t1), bz], [(ax + bx) / 2, sag((t0 + t1) / 2) - 0.3, (az + bz) / 2], fc, 1); fl3.tri([bx, sag(t1), bz], [ax, sag(t0), az], [(ax + bx) / 2, sag((t0 + t1) / 2) - 0.3, (az + bz) / 2], fc, 1); }
+        for (fq2 = 0; fq2 < NF; fq2++) { var u0 = fq2 / NF, u1 = (fq2 + 1) / NF, sg2 = function (t) { return 1.86 - Math.sin(t * Math.PI) * 0.45; }; st.box(Math.min(fa[0] + (fb[0] - fa[0]) * u0, fa[0] + (fb[0] - fa[0]) * u1) - 0.008, Math.min(sg2(u0), sg2(u1)), Math.min(fa[1] + (fb[1] - fa[1]) * u0, fa[1] + (fb[1] - fa[1]) * u1), Math.max(fa[0] + (fb[0] - fa[0]) * u0, fa[0] + (fb[0] - fa[0]) * u1) + 0.008, Math.max(sg2(u0), sg2(u1)) + 0.012, Math.max(fa[1] + (fb[1] - fa[1]) * u0, fa[1] + (fb[1] - fa[1]) * u1), [0.4, 0.34, 0.3], 0); }
+        glow(fl3, 0.5, 0.3, 0.75, 0); }
+      var tn = spot(cRow + 1, -tSide, 1.5, 0.8); if (tn) { var tx3 = tn[0], tz3 = tn[1], red = COL.red, redD = [COL.red[0] * 0.7, COL.red[1] * 0.7, COL.red[2] * 0.7];
+        st.quad([tx3 - 0.6, G0, tz3 + 0.7], [tx3, 0.75, tz3 + 0.7], [tx3, 0.75, tz3 - 0.7], [tx3 - 0.6, G0, tz3 - 0.7], red, 0.25); st.quad([tx3, 0.75, tz3 + 0.7], [tx3 + 0.6, G0, tz3 + 0.7], [tx3 + 0.6, G0, tz3 - 0.7], [tx3, 0.75, tz3 - 0.7], redD, 0.25);
+        st.tri([tx3 - 0.6, G0, tz3 + 0.7], [tx3 + 0.6, G0, tz3 + 0.7], [tx3, 0.75, tz3 + 0.7], redD, 0.2); st.tri([tx3 + 0.6, G0, tz3 - 0.7], [tx3 - 0.6, G0, tz3 - 0.7], [tx3, 0.75, tz3 - 0.7], redD, 0.2); st.tri([tx3 - 0.2, G0, tz3 + 0.705], [tx3 + 0.2, G0, tz3 + 0.705], [tx3, 0.5, tz3 + 0.705], [0.16, 0.12, 0.14], 0); sh(tx3 - 0.6, tz3 - 0.7, tx3 + 0.6, tz3 + 0.7, 0, 0.6); }
+      // more islands all round: small rocks with a keel, a meadow cap, a pine or two, and on some a thin fall of water
+      var falls = new GB();
+      var islet = function (x, y, z, rad) { var sd2 = 5 + Math.floor(SR() * 3), keel = rad * sq(1.6, 2.6);
+        st.prism(x, z, rad * 0.12, y - keel, y - keel * 0.45, sd2, ROCK[2], 0, null, rad * 0.62); st.prism(x, z, rad * 0.62, y - keel * 0.45, y - 0.3, sd2, ROCK[1], 0, null, rad * 0.96); st.prism(x, z, rad * 0.96, y - 0.3, y, sd2, sj(ROCK[0], 0.1), 0, sj(MEAD[Math.floor(SR() * 4)], 0.1), rad);
+        var np = Math.floor(sq(0, 3.4)); for (var q = 0; q < np; q++) { var pa = sq(0, 6.283), pd = sq(0, rad * 0.6); pine(x + Math.cos(pa) * pd, z + Math.sin(pa) * pd, y, sq(0.9, 1.5) * Math.min(1.6, rad * 0.5)); }
+        if (SR() < 0.5) boulder(x + sq(-0.4, 0.4) * rad, z + sq(-0.4, 0.4) * rad, y, rad * 0.5);
+        if (rad > 2.2 && SR() < 0.45) { var wa = sq(0, 6.283), wx3 = x + Math.cos(wa) * rad * 0.9, wz3 = z + Math.sin(wa) * rad * 0.9, wl = sq(8, 22), ww = sq(0.12, 0.3); falls.quad([wx3 - ww, y - wl, wz3], [wx3 + ww, y - wl, wz3], [wx3 + ww, y - 0.05, wz3], [wx3 - ww, y - 0.05, wz3], [1.2, 1.25, 1.35], 1); falls.quad([wx3 + ww, y - wl, wz3], [wx3 - ww, y - wl, wz3], [wx3 - ww, y - 0.05, wz3], [wx3 + ww, y - 0.05, wz3], [1.2, 1.25, 1.35], 1); }
+      };
+      for (k = 0; k < 46; k++) {
+        var ia = sq(0, 6.283), idd = k < 14 ? sq(13, 26) : sq(26, 95), ix = W / 2 + Math.cos(ia) * idd, iz = H / 2 + Math.sin(ia) * idd * 1.25 - 14, irad = k < 14 ? sq(0.8, 2.2) : sq(1.6, 6.5), iy = k < 14 ? sq(-14, -3) : sq(-30, 3);
+        var clash = Math.abs(ix - W / 2) < W / 2 + 7 + irad && iz > -24 - irad && iz < tz + 6; busy.forEach(function (bq) { if (ix > bq[0] - irad - 4 && ix < bq[2] + irad + 4 && iz > bq[1] - irad - 4 && iz < bq[3] + irad + 4) clash = true; });
+        if (!clash) islet(ix, iy, iz, irad);
+      }
+      mesh(falls.geo(), glowMat(0.55));
+      // the sea of cloud far below, stepped like a poster, and banks of it drifting between the islands
+      var SEA = -52; st.flat(-600, -700, 600, 400, SEA, cloudB, 0.95);
+      var bank = function (x, y, z, wd, dp, tiers, c) { for (var tq = 0; tq < tiers; tq++) { var f = 1 - tq * (0.8 / tiers), th3 = wd * 0.07; st.box(x - wd * f / 2, y + tq * th3, z - dp * f / 2, x + wd * f / 2, y + (tq + 1) * th3, z + dp * f / 2, mixc(c, cloudA, tq / tiers), 0.85); } };
+      for (k = 0; k < 70; k++) { var ca3 = sq(0, 6.283), cd3 = sq(30, 330); bank(W / 2 + Math.cos(ca3) * cd3, SEA + sq(0, 5), -40 + Math.sin(ca3) * cd3, sq(26, 80), sq(18, 50), 3 + Math.floor(SR() * 3), SR() < 0.3 ? cloudC : cloudB); }
+      for (k = 0; k < 16; k++) { var cb3 = sq(0, 6.283), ce3 = sq(22, 80), cxx = W / 2 + Math.cos(cb3) * ce3, czz = H / 2 + Math.sin(cb3) * ce3 - 10; if (Math.abs(cxx - W / 2) < W / 2 + 9 && czz > -10) continue; bank(cxx, sq(-34, -12), czz, sq(8, 22), sq(5, 12), 3, cloudA); }
+      // snow peaks standing out of the cloud, paler with distance, the sunward faces warm
+      for (k = 0; k < 11; k++) {
+        var pa3 = -Math.PI / 2 + (k - 5) * 0.3 + sq(-0.08, 0.08), pd3 = sq(150, 250), pkx = W / 2 + Math.cos(pa3) * pd3, pkz = Math.sin(pa3) * pd3, ph = sq(46, 120), prd = ph * sq(0.55, 0.8), sides = 5 + Math.floor(SR() * 2), rc = mixc([0.42, 0.4, 0.64], [0.66, 0.54, 0.7], SR() * 0.5), snowLine = sq(0.5, 0.66);
+        st.prism(pkx, pkz, prd, SEA - 4, SEA + ph * snowLine, sides, rc, 0, null, prd * (1 - snowLine * 0.92)); st.prism(pkx, pkz, prd * (1 - snowLine * 0.92), SEA + ph * snowLine, SEA + ph, sides, snow, 0.5, null, prd * 0.02);
+        st.prism(pkx + prd * 0.7, pkz + 8, prd * 0.55, SEA - 4, SEA + ph * 0.42, 5, mixc(rc, [0.42, 0.4, 0.6], 0.4), 0, null, prd * 0.06);
+      }
+      var sun3 = new GB(); sun3.prism(0, 0, 26, 0, 0.1, 28, [1.5, 1.2, 0.8], 1); sun3.prism(0, 0, 40, -0.2, -0.1, 28, [1.15, 0.8, 0.56], 1); var sm3 = new THREE.Mesh(sun3.geo(), glowMat(1)); sm3.rotation.x = Math.PI / 2; sm3.position.set(W / 2 - 22, SEA + 20, -340); grp.add(sm3);
     } else if (theme === 'deck') {
       // the Sun Deck: deco rails down both sides, two big funnels and a mast ahead, deckchairs by the green, stepped coral clouds and a low sun on the horizon
       var cream = [0.95, 0.91, 0.84], coral = [0.9, 0.58, 0.5], teak = [0.62, 0.46, 0.36], navy = [0.24, 0.3, 0.42];
@@ -933,6 +1035,7 @@ var GFX = (function () {
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
     if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); hole.prize.userData.y0 = fy(world.prize.x, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); m.userData.y0 = fy(t.x, t.z); grp.add(m); hole.tix.push(m); });
+    camera.far = isSummit ? 520 : 160; camera.updateProjectionMatrix();   // the Summit looks out over a sea of cloud to far peaks
     hole.mood = MOOD[theme] || null; skyGroup.visible = !indoor; rain.visible = !indoor && !hole.mood; skyline.forEach(function (m) { m.visible = !hole.mood; });
     shared.uGrain.value = hole.mood ? hole.mood.grain : 0.04; skyMat.uniforms.uSkyGr.value = hole.mood ? hole.mood.skyGr : 0;
     setPower(p, mods);

@@ -28,6 +28,9 @@ var SND = (function () {
       filt: { drone: 850, chords: 2500, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
     glass: { kind: 'lofi', flavor: 'kalimba', bpm: 84, swing: 0.3, drunk: 0.85, scale: [0, 2, 4, 5, 7, 9, 10], pent: [0, 2, 4, 7, 9], roots: [50, 53, 48], progs: [[0, 3, 4, 0], [0, 6, 3, 4], [3, 0, 6, 4], [0, 4, 3, 3]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 850, chords: 2400, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
+    /* the Summit: sunrise above the clouds. The slowest track, Lydian and wide open, low roots and long keys */
+    summit: { kind: 'lofi', flavor: 'rhodes', bpm: 70, swing: 0.3, drunk: 0.9, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [45, 50, 47], progs: [[0, 4, 3, 0], [0, 1, 4, 3], [3, 0, 4, 4], [0, 5, 3, 1]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 800, chords: 2400, bass: 420, drums: 4600, arp: 2200, lead: 2300 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };

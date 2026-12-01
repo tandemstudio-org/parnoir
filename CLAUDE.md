@@ -6,7 +6,7 @@ Read this before changing anything. It carries the context from the session that
 
 Par Noir is a roguelike mini golf game for the phone browser. It is live at https://parnoir.club, served by GitHub Pages from the root of `main` in `tandemstudio-org/parnoir` (moved from `tannerspaulding/parnoir` on 2026-11-30; the old address redirects). The owner is Tanner. He plays and reviews on his phone, so keep replies short and lead with the result.
 
-Six nine-hole places: Roadside Putt-Putt (`road`), The Bowling Alley (`bowl`), The Arcade (`arcade`), then the poster worlds The Rooftop (`roof`, unlocked by Roadside) The Sun Deck (`deck`, unlocked by the Rooftop) and The Glasshouse (`glass`, unlocked by the Sun Deck). The direction for the App Store version (six worlds, midnight to sunrise, red/amber cups branch) is in Tanner's Claude Doc https://claude.ai/artifact/MkAxDU9dPckpwXfMQXcyBk. Playtest any hole with `parnoir.club/?test`.
+Seven nine-hole places: Roadside Putt-Putt (`road`), The Bowling Alley (`bowl`), The Arcade (`arcade`), then the poster worlds The Rooftop (`roof`, unlocked by Roadside) The Sun Deck (`deck`, unlocked by the Rooftop) The Glasshouse (`glass`, unlocked by the Sun Deck) and The Summit (`summit`, unlocked by the Glasshouse). The direction for the App Store version (six worlds, midnight to sunrise, red/amber cups branch) is in Tanner's Claude Doc https://claude.ai/artifact/MkAxDU9dPckpwXfMQXcyBk. Playtest any hole with `parnoir.club/?test`.
 
 ## Layout
 
@@ -88,6 +88,13 @@ These came from direct feedback. Do not undo them without asking.
 - A back icon mid-run keeps the run in `S.paused[course]`; that place's card resumes it.
 - The Glasshouse (2026-12-01, rebuilt from Tanner's photo references): the whole course and its garden sit INSIDE one enormous glass hall (Tanner was explicit). The hall: stone plinth, glazed side walls with arched bays, a curved glass vault on sage-green iron ribs, a ridge lantern, two rows of iron columns, glass gables with fan windows. The garden must be extremely dense, organic and look like real plants (Tanner rejected icosphere blobs on 2026-12-01: "more real", and planted "all the way up to the edge of each hole"). The planting engine in the glass branch builds real forms leaf by leaf (ferns, broad-leaf clumps, strap rosettes, bananas, feather and fan palms, tree ferns, bamboo, leafy shrubs, flower heads and spires, grasses, mossy rocks), each once in a detailed and a simple version (`protos`), drawn with `THREE.InstancedMesh` and `GARDEN_VS`. A 0.25 grid holds each spot's distance from the nearest green (`dist`, main hole and fly-over holes), and `BANDS` plants by that distance: edging hard against the rail, low clumps, shrubs, then trees. Drifts of one kind with others mixed in. No tall plants behind the tee (`corridor`) or along the fly-over (`flyway`). The floor is moss, not lawn or bare soil. About 21,000 plants and 900k triangles; if a phone runs under 40 fps the garden thins to 60% then 35% (`GQ`, `gq`). Its idea is currents: `n` `s` `e` `w` in a piece's rows are shallow channels (`world.flow`) that carry the ball at `FLOW_V`, even from rest; every current must run out onto dry floor, never in a loop. They draw with their own moving-ripple shader (`FLOW_FS`). The track is 84 bpm kalimba, and riding a current plays a plucked run up or down with the flow (`SND.flow`).
 - A new run opens with a fly-over (`GFX.tourShot`): holes 4-9 are drawn behind the tee (`buildHole`'s `tour` list; the deck grows astern to hold them), and the camera flies from the last hole to the first. A tap skips it. Resumed runs skip it.
+
+## The Summit (2026-12-01)
+
+- Seventh place, `summit`, unlocked by the Glasshouse, `fall: true` like the Rooftop. Sunrise above the clouds, 70 bpm.
+- Its idea is open sky: water cells are gaps clean through the island (nothing is drawn; the caution dashes stay). Pieces `leap`, `spires`, `saddle`, `ledges`, plus the height pieces.
+- `island()` in `render.js` builds each hole's rock island from a cell grid: a ragged meadow margin from noise, a stepped keel hanging underneath, holes punched where the hole has gaps. Rims are thin so a gap shows the bright cloud sea. The `summit` dressing branch adds pines, boulders, flowers, a string of flags, a red tent, floating islets with waterfalls, the cloud sea, snow peaks and the sun. `camera.far` is 520 here, 160 elsewhere.
+- `sky` in `buildHole` means the Rooftop or the Summit (next holes sit lower, for the free fall).
 
 ## Stars and hidden cups (2026-12-01)
 

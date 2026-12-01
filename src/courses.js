@@ -49,6 +49,14 @@ var COURSES = [
     lines: ['Everything in here was growing except my patience.', 'The water knew where it was going. I envied it.', 'A palm leaned over the green like it had money on the hole.', 'Rain tapped the roof and kept the count.',
       'The ferns did not care about par.', 'Steam came off the beds as the light came up.', 'I let the current do the talking.', 'Somewhere a pipe sighed and the channels filled again.'],
     stages: ['The hanging lamps came on, small and warm under the glass.', 'Light came through the panes in long pale bars.', 'In the middle bed the red flower opened.', 'The fountain ran and the whole house breathed out.']
+  },
+  {
+    id: 'summit', name: 'The Summit', slug: 'EXT. SUMMIT - SUNRISE', indoor: false, dry: true, fall: true, ease: 2, d: [0.25, 0.75], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'glass',
+    blurb: 'Islands of rock above the clouds at sunrise. Where the green ends there is only sky, so jump it.',
+    open: 'The path ran out a long way below. The course did not.',
+    lines: ['The clouds lay under me like a floor nobody trusted.', 'Up here the night was already yesterday.', 'A gap is only a question about speed.', 'The wind brought the smell of snow and nothing else.',
+      'Every island hung there as if it had always meant to.', 'The sun came up without asking anyone.', 'I stopped looking down around the fourth hole.', 'The flags snapped once and went quiet.'],
+    stages: ['The lamps came on, pale against the morning.', 'Light ran along the string of flags.', 'By the far edge the red tent caught the sun.', 'The rails glowed end to end. The mountain was open for nobody.']
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });

@@ -29,7 +29,7 @@ def look(pg, out):
     pg.click('#b-book'); pg.wait_for_timeout(400); pg.screenshot(path=out + '/02-book.png'); pg.click('#b-bagx')
     pg.click('#b-play'); pg.wait_for_timeout(600); pg.screenshot(path=out + '/03-courses.png'); pg.click('#b-back')
     first = True
-    for c in ['road', 'bowl', 'arcade', 'roof', 'deck', 'glass']:
+    for c in ['road', 'bowl', 'arcade', 'roof', 'deck', 'glass', 'summit']:
         if first: start(pg, c)
         else:
             pg.evaluate("AH.G.speed = 1; AH.newRun('%s', null)" % c)

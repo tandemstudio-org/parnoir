@@ -81,8 +81,8 @@
 
   /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
   var HAZ = [
-    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND' }, 'Swallows the ball. You replay the stroke from where you stood.'],
-    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT', glass: 'BARK' }, 'Slows the ball hard.'],
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND', summit: 'SKY' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT', glass: 'BARK', summit: 'SNOW' }, 'Slows the ball hard.'],
     ['flow', function (w) { return any(w.flow); }, { road: 'CURRENT' }, 'A shallow channel carries the ball the way the ripples run, even from a standstill.'],
     ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back. Feeling queasy? Pull the cord to steady the view.'],
     ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL', deck: 'WET DECK' }, 'The ball barely slows down.'],

@@ -72,6 +72,13 @@ var CHUNKS = {
   planter: { d: 0.3, rows: ['  ...  ', ' :.t.: ', ' :#.#: ', ' ..... ', ' .:#:. ', ' ..... ', '  ...  '] },
   cupStep: { kind: 'cup', d: 0.5, rows: [' ..... ', ' ..O.. ', ' ..... ', ' ##.## ', ' ##.## ', ' ..... ', '  ...  '],
     lift: [' 22222 ', ' 22222 ', ' 22222 ', ' 22a22 ', ' 00a00 ', ' 00000 ', '  000  '] },
+  /* the summit: open sky where other places have water. Leap it off a lip, cross on stepping stones, or go over the saddle */
+  leap: { d: 0.45, rows: ['  ...  ', ' ..t.. ', ' ..... ', ' ~~~~. ', ' ~~~~. ', ' ..... ', ' ..... ', '  ...  '],
+    lift: ['  000  ', ' 00000 ', ' 00000 ', ' 00000 ', ' 00000 ', ' bbbb0 ', ' 00000 ', '  000  '] },
+  spires: { d: 0.35, rows: ['  ...  ', ' ..#.. ', ' .~.~. ', ' .~t~. ', ' .~.~. ', ' ..#.. ', '  ...  '] },
+  saddle: { d: 0.3, rows: ['  ...  ', ' ..... ', ' ~...~ ', ' ~.#.~ ', ' ~...~ ', ' ..... ', '  ...  '],
+    lift: ['  000  ', ' 00000 ', ' 0AAA0 ', ' 01110 ', ' 0aaa0 ', ' 00000 ', '  000  '] },
+  ledges: { d: 0.5, rows: ['  ...  ', ' ..... ', ' ...~~ ', ' .t.~~ ', ' ~~... ', ' ~~... ', ' ..... ', '  ...  '] },
   /* the bowling alley */
   lane: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' ..I.. ', ' ~===~ ', ' ~===~ ', ' ~===~ ', '  ...  '] },
   pinwall: { d: 0.35, rows: ['  ...  ', ' ..t.. ', ' iiiii ', ' ..... ', '  ...  '] },
@@ -91,6 +98,7 @@ var DECKS = {
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   roof: { mids: ['funnel', 'planter', 'terrace', 'ricochet', 'needle', 'mesa', 'sbend', 'cascade', 'bridge', 'pond', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland'] },
+  summit: { mids: ['saddle', 'funnel', 'spires', 'terrace', 'ricochet', 'mesa', 'leap', 'ledges', 'gap', 'cascade', 'bridge', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland', 'cupMound'] },
   glass: { mids: ['rill', 'funnel', 'millrace', 'ricochet', 'fountain', 'needle', 'sluice', 'sbend', 'bumpers', 'stream', 'pond', 'split', 'sweeper'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupRill', 'cupGuard', 'cupBehind', 'cupIsland'] },
   deck: { mids: ['funnel', 'deckchairs', 'shuffle', 'ricochet', 'lido', 'needle', 'sbend', 'bumpers', 'pond', 'gangway', 'split', 'sweeper', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupGuard', 'cupBehind', 'cupIsland'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
