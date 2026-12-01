@@ -1143,7 +1143,7 @@ var GFX = (function () {
     summit: { amb: [0.6, 0.56, 0.6], key: [0.98, 0.8, 0.64], fog: [1.0, 0.82, 0.7], top: [0.36, 0.52, 0.82], bot: [1.0, 0.8, 0.6], grain: 0.1, skyGr: 0.06, fogNear: 50, fogFar: 430, stars: 0.06, lamp: 0.3 },
     glass: { amb: [0.6, 0.64, 0.56], key: [0.82, 0.74, 0.62], fog: [0.82, 0.84, 0.76], top: [0.62, 0.74, 0.78], bot: [0.98, 0.84, 0.72], grain: 0.12, skyGr: 0.07, fogNear: 30, fogFar: 150, stars: 0, lamp: 0.4 },
     deck: { amb: [0.52, 0.48, 0.48], key: [0.86, 0.74, 0.64], fog: [0.88, 0.7, 0.62], top: [0.36, 0.45, 0.64], bot: [0.96, 0.72, 0.6], grain: 0.12, skyGr: 0.08, fogNear: 22, fogFar: 100, stars: 0.12, lamp: 0.35 },
-    roof: { amb: [0.36, 0.38, 0.5], key: [0.62, 0.58, 0.54], fog: [0.32, 0.41, 0.7], top: [0.05, 0.08, 0.34], bot: [0.36, 0.48, 0.78], grain: 0.13, skyGr: 0.09, fogNear: 18, fogFar: 80, stars: 0.95 }
+    roof: { amb: [0.36, 0.38, 0.5], key: [0.62, 0.58, 0.54], fog: [0.32, 0.41, 0.7], top: [0.05, 0.08, 0.34], bot: [0.36, 0.48, 0.78], grain: 0.13, skyGr: 0.09, fogNear: 26, fogFar: 170, stars: 0.95 }
   };
   function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 
@@ -2227,7 +2227,7 @@ var GFX = (function () {
       var sun = new GB(); sun.prism(W / 2 + 18, -260, 14, 2, 2.1, 24, [1.3, 1.05, 0.75], 1); var sm = new THREE.Mesh(sun.geo(), glowMat(1)); sm.rotation.x = Math.PI / 2; sm.position.set(0, -258 + 4, -2); grp.add(sm);
     } else if (theme === 'roof') {
       // the rooftop: stepped towers all round, in blue-grey with fine vertical lines, a few warm windows, a red light on the tallest, and a searchlight that wakes last
-      var body = [0.46, 0.53, 0.74], line = [0.33, 0.39, 0.6], warm = [1.3, 0.72, 0.4], haze = [0.5, 0.6, 0.84], wins = new GB(), bea = new GB();
+      var body = [0.46, 0.53, 0.74], line = [0.33, 0.39, 0.6], warm = [1.3, 0.72, 0.4], haze = [0.5, 0.6, 0.84], wins = new GB(), bea = new GB(), tws = [];
       // towers rise from the street far below, in three bands that grow paler and bluer with distance, so the city reads in depth
       var tower = function (x, z, w, d, h, tiers, tall, fade) {
         var x0 = x - w / 2, z0 = z - d / 2, y = STREET, hh = (h - STREET) / (tiers + 0.6), bc = mixc(body, haze, fade || 0), lc = mixc(line, haze, (fade || 0) * 0.9);
@@ -2242,7 +2242,7 @@ var GFX = (function () {
           y = top;
         }
         if (tall) { st.box(x - 0.05, h, z - 0.05, x + 0.05, h + 2.2, z + 0.05, bc, 0); bea.box(x - 0.16, h + 2.2, z - 0.16, x + 0.16, h + 2.5, z + 0.16, COL.red, 1); }
-        return [x, z, h, w, d];
+        var tr4 = [x, z, h, w, d]; tws.push(tr4); return tr4;
       };
       // near band: some roofs below yours, so you look down onto them, with a water tank or a fan on top
       var tank = function (x, z, y) { st.prism(x, z, 0.55, y + 0.9, y + 2.1, 8, [0.62, 0.5, 0.44], 0, null, 0.3); st.prism(x, z, 0.62, y + 2.1, y + 2.5, 8, [0.5, 0.4, 0.36], 0, null, 0.02); for (var lg = 0; lg < 4; lg++) { var ax = x + (lg & 1 ? 0.4 : -0.4), az = z + (lg & 2 ? 0.4 : -0.4); st.box(ax - 0.04, y, az - 0.04, ax + 0.04, y + 0.9, az + 0.04, [0.3, 0.32, 0.4], 0); } };
@@ -2251,20 +2251,87 @@ var GFX = (function () {
         if (nt[2] < 1 && r() < 0.7) tank(nt[0] + (r() - 0.5), nt[1] + (r() - 0.5), nt[2]);
       }
       // middle band
-      for (k = 0; k < 6; k++) { var sgn = k & 1 ? 1 : -1; tower(sgn < 0 ? -16 - r() * 12 : W + 16 + r() * 12, H - 12 - k * 7 - r() * 4, 4 + r() * 3, 4 + r() * 3, 6 + r() * 16, 2 + Math.floor(r() * 2), false, 0.3); }
+      for (k = 0; k < 6; k++) { var sgn = k & 1 ? 1 : -1; tower(sgn < 0 ? -16 - r() * 7 : W + 16 + r() * 12, H - 12 - k * 7 - r() * 4, 4 + r() * 3, 4 + r() * 3, 6 + r() * 16, 2 + Math.floor(r() * 2), false, 0.3); }
       // far band: tall and pale, fading into the haze
       for (k = 0; k < 9; k++) tower(W / 2 + (k - 4) * 9 + (r() - 0.5) * 5, -58 - r() * 30, 5 + r() * 4, 5 + r() * 4, 18 + r() * 26, 3, false, 0.65);
       tower(W / 2 + (r() < 0.5 ? -11 : 11), -36 - r() * 6, 6, 6, 32 + r() * 6, 3, true, 0.15);
       glow(wins, 0.5, 0.18, 1.1, 1); glow(bea, 0, 0.5, 1.3, 2); glow(rWins, 0.25, 0.12, 1, 1);
       // the street far below: dark avenues with car lights that crawl along them
-      st.flat(-70, -130, W + 70, H + 40, STREET - 0.01, [0.16, 0.2, 0.34], 0);
-      var lanes = [-6.5, W + 6.5, -20, W + 20], cars = [];
+      st.flat(-190, -260, W + 190, H + 150, STREET - 0.01, [0.16, 0.2, 0.34], 0);
+      var lanes = [-6.5, W + 6.5, -20, W + 20, -34, W + 34, -48, W + 48], cars = [];
       lanes.forEach(function (lx2, li) {
         st.flat(lx2 - 1.1, -130, lx2 + 1.1, H + 40, STREET, [0.26, 0.3, 0.44], 0);
         var cg = new GB(), dir = li & 1 ? 1 : -1; for (var cz = -130; cz < H + 40; cz += 6 + (li % 2) * 2) { var ox2 = lx2 + dir * 0.45; cg.box(ox2 - 0.12, STREET, cz, ox2 + 0.12, STREET + 0.1, cz + 0.4, dir > 0 ? [1.3, 0.72, 0.4] : [1.2, 1.1, 0.95], 1); }
         var cm = mesh(cg.geo(), glowMat(1)); cars.push({ m: cm, v: dir * (1.6 + li * 0.3), span: 6 + (li % 2) * 2 });
       });
       hole.cars = cars;
+      /* the city under the roof (Tanner: "a depth of city detail beneath it"): blocks of lower buildings filling every lot between the avenues, each with
+         lit windows, a shopfront or a sign and things on its roof; cross streets with their own traffic, lamps down every kerb, crossings, small parks,
+         and an elevated line with a train running along it */
+      var CR = mulberry32((world.seed ^ 0xc17) >>> 0), cq2 = function (a, b) { return a + (b - a) * CR(); }, cw = new GB(), cn = new GB(), cl2 = new GB(), SY = STREET;
+      var COOLW = [0.8, 1.0, 1.3], NEO = [[1.3, 0.4, 0.85], [0.35, 1.0, 1.3], [1.3, 0.85, 0.3]], ELX = -29, EL0 = -95, EL1 = H + 75;
+      var lotFree = function (x0, z0, x1, z1) {
+        if (x1 > -4.2 && x0 < W + 4.2 && z1 > -4 && z0 < H + 4) return false; if (x1 > ELX - 1.5 && x0 < ELX + 1.5 && z1 > EL0) return false;
+        for (var q6 = 0; q6 < busy.length; q6++) { var b6 = busy[q6]; if (x1 > b6[0] - 2.2 && x0 < b6[2] + 2.2 && z1 > b6[1] - 2.2 && z0 < b6[3] + 2.2) return false; }
+        for (q6 = 0; q6 < tws.length; q6++) { var t6 = tws[q6]; if (x1 > t6[0] - t6[3] / 2 - 0.4 && x0 < t6[0] + t6[3] / 2 + 0.4 && z1 > t6[1] - t6[4] / 2 - 0.4 && z0 < t6[1] + t6[4] / 2 + 0.4) return false; }
+        return true;
+      };
+      var tree = function (x, z) { st.box(x - 0.05, SY, z - 0.05, x + 0.05, SY + 0.5, z + 0.05, [0.3, 0.26, 0.3], 0); st.prism(x, z, 0.42, SY + 0.45, SY + 1.5, 6, [0.3, 0.5, 0.48], 0.08, null, 0.1); };
+      var build = function (x0, z0, x1, z1) {
+        var cxb = (x0 + x1) / 2, czb = (z0 + z1) / 2, far = clamp((Math.hypot(cxb - W / 2, czb - H / 2) - 26) / 80, 0, 0.6), pick = CR(), hb = SY + (pick < 0.12 ? cq2(1.6, 3) : pick < 0.7 ? cq2(5, 11) : cq2(11, 19));
+        var bc = mixc(mixc(body, [0.6, 0.5, 0.56], CR() * 0.35), haze, far), tc = mixc(bc, [0.2, 0.24, 0.4], 0.35), face = cxb < W / 2 ? 1 : -1, fx4 = face > 0 ? x1 + 0.01 : x0 - 0.01, lit4 = far > 0.45 ? 0.1 : 0.22;
+        st.box(x0, SY, z0, x1, hb, z1, bc, 0, tc); st.box(x0 - 0.06, hb - 0.12, z0 - 0.06, x1 + 0.06, hb + 0.14, z1 + 0.06, mixc(bc, COL.bone, 0.25), 0, tc);
+        var wcol = CR() < 0.25 ? COOLW : warm;
+        for (var wy4 = SY + 1.5; wy4 < hb - 0.7; wy4 += 1.15) {   // a dark band of glass on every floor, with some rooms lit
+          st.quad([x0 + 0.25, wy4, z1 + 0.01], [x1 - 0.25, wy4, z1 + 0.01], [x1 - 0.25, wy4 + 0.55, z1 + 0.01], [x0 + 0.25, wy4 + 0.55, z1 + 0.01], lc0, 0);
+          if (face > 0) st.quad([fx4, wy4, z1 - 0.25], [fx4, wy4, z0 + 0.25], [fx4, wy4 + 0.55, z0 + 0.25], [fx4, wy4 + 0.55, z1 - 0.25], lc0, 0); else st.quad([fx4, wy4, z0 + 0.25], [fx4, wy4, z1 - 0.25], [fx4, wy4 + 0.55, z1 - 0.25], [fx4, wy4 + 0.55, z0 + 0.25], lc0, 0);
+          for (var wx4 = x0 + 0.35; wx4 < x1 - 0.7; wx4 += 0.75) if (CR() < lit4) cw.quad([wx4, wy4 + 0.05, z1 + 0.02], [wx4 + 0.5, wy4 + 0.05, z1 + 0.02], [wx4 + 0.5, wy4 + 0.5, z1 + 0.02], [wx4, wy4 + 0.5, z1 + 0.02], wcol, 1);
+          for (var wz4 = z0 + 0.35; wz4 < z1 - 0.7; wz4 += 0.75) if (CR() < lit4) { var fx5 = fx4 + face * 0.01; if (face > 0) cw.quad([fx5, wy4 + 0.05, wz4 + 0.5], [fx5, wy4 + 0.05, wz4], [fx5, wy4 + 0.5, wz4], [fx5, wy4 + 0.5, wz4 + 0.5], wcol, 1); else cw.quad([fx5, wy4 + 0.05, wz4], [fx5, wy4 + 0.05, wz4 + 0.5], [fx5, wy4 + 0.5, wz4 + 0.5], [fx5, wy4 + 0.5, wz4], wcol, 1); }
+        }
+        if (CR() < 0.6) { var sc4 = CR() < 0.5 ? warm : NEO[(CR() * 3) | 0]; cw.quad([x0 + 0.3, SY + 0.2, z1 + 0.02], [x1 - 0.3, SY + 0.2, z1 + 0.02], [x1 - 0.3, SY + 0.95, z1 + 0.02], [x0 + 0.3, SY + 0.95, z1 + 0.02], sc4, 1); cl2.flat(x0 + 0.3, z1 + 0.05, x1 - 0.3, z1 + 1.0, SY + 0.02, [sc4[0] * 0.2, sc4[1] * 0.2, sc4[2] * 0.2], 1); }   // a lit shopfront and its spill on the pavement
+        if (CR() < 0.14 && hb - SY > 6) { var nc4 = NEO[(CR() * 3) | 0], nz4 = cq2(z0 + 0.6, z1 - 0.6), nx4 = fx4 + face * 0.2; cn.box(nx4 - 0.09, hb - 4.2, nz4 - 0.3, nx4 + 0.09, hb - 0.9, nz4 + 0.3, nc4, 1); }   // a tall sign on the side that faces you
+        // what sits on the roof
+        var rk4 = CR(), rx4 = cq2(x0 + 0.9, x1 - 0.9), rz4 = cq2(z0 + 0.9, z1 - 0.9);
+        if (rk4 < 0.22) tank(rx4, rz4, hb);
+        else if (rk4 < 0.5) { st.box(rx4 - 0.6, hb, rz4 - 0.45, rx4 + 0.6, hb + 0.55, rz4 + 0.45, [0.6, 0.62, 0.7], 0, [0.4, 0.42, 0.52]); st.prism(rx4 - 0.25, rz4, 0.16, hb + 0.55, hb + 0.6, 8, [0.2, 0.22, 0.3], 0); st.prism(rx4 + 0.25, rz4, 0.16, hb + 0.55, hb + 0.6, 8, [0.2, 0.22, 0.3], 0); }
+        else if (rk4 < 0.68) { st.box(rx4 - 0.5, hb, rz4 - 0.6, rx4 + 0.5, hb + 1.1, rz4 + 0.6, mixc(bc, COL.bone, 0.15), 0, tc); cw.quad([rx4 - 0.18, hb + 0.1, rz4 + 0.61], [rx4 + 0.18, hb + 0.1, rz4 + 0.61], [rx4 + 0.18, hb + 0.8, rz4 + 0.61], [rx4 - 0.18, hb + 0.8, rz4 + 0.61], warm, 1); }
+        else if (rk4 < 0.82) { cl2.flat(rx4 - 0.7, rz4 - 0.45, rx4 + 0.7, rz4 + 0.45, hb + 0.16, [0.9, 0.8, 0.5], 1); st.box(rx4 - 0.03, hb, rz4 - 0.45, rx4 + 0.03, hb + 0.18, rz4 + 0.45, [0.3, 0.32, 0.42], 0); }
+        else if (rk4 < 0.9 && far < 0.3) { st.box(rx4 - 1.3, hb, rz4 - 0.05, rx4 - 1.2, hb + 1.2, rz4 + 0.05, [0.3, 0.32, 0.42], 0); st.box(rx4 + 1.2, hb, rz4 - 0.05, rx4 + 1.3, hb + 1.2, rz4 + 0.05, [0.3, 0.32, 0.42], 0); st.box(rx4 - 1.5, hb + 1.2, rz4 - 0.08, rx4 + 1.5, hb + 2.6, rz4 + 0.08, [0.2, 0.22, 0.32], 0); var bc5 = NEO[(CR() * 3) | 0]; cn.quad([rx4 - 1.4, hb + 1.3, rz4 + 0.09], [rx4 + 1.4, hb + 1.3, rz4 + 0.09], [rx4 + 1.4, hb + 2.5, rz4 + 0.09], [rx4 - 1.4, hb + 2.5, rz4 + 0.09], [bc5[0] * 0.7, bc5[1] * 0.7, bc5[2] * 0.7], 1); cn.quad([rx4 - 0.9, hb + 1.7, rz4 + 0.1], [rx4 + 0.9, hb + 1.7, rz4 + 0.1], [rx4 + 0.9, hb + 2.1, rz4 + 0.1], [rx4 - 0.9, hb + 2.1, rz4 + 0.1], [1.3, 1.25, 1.1], 1); }
+        else st.box(rx4 - 0.03, hb, rz4 - 0.03, rx4 + 0.03, hb + cq2(1.5, 3), rz4 + 0.03, [0.3, 0.32, 0.42], 0);
+      };
+      var lc0 = [0.2, 0.25, 0.42], avs = lanes.slice().sort(function (a, b) { return a - b; }), XS = 15, zc0 = -125;
+      for (var zc = zc0; zc < H + 38; zc += XS) {
+        // a cross street, its crossings, and traffic on every second one
+        st.flat(-70, zc - 1.1, W + 70, zc + 1.1, SY + 0.002, [0.26, 0.3, 0.44], 0);
+        avs.forEach(function (ax4) { for (var sq = 0; sq < 5; sq++) { st.flat(ax4 - 0.9 + sq * 0.4, zc + 1.2, ax4 - 0.7 + sq * 0.4, zc + 1.9, SY + 0.004, [0.62, 0.66, 0.78], 0.15); } });
+        if (((zc - zc0) / XS) % 2 === 0) { var xg = new GB(), xdir = ((zc - zc0) / XS) % 4 === 0 ? 1 : -1; for (var cx5 = -70; cx5 < W + 70; cx5 += 9) xg.box(cx5, SY, zc + xdir * 0.45 - 0.12, cx5 + 0.4, SY + 0.1, zc + xdir * 0.45 + 0.12, xdir > 0 ? [1.3, 0.72, 0.4] : [1.2, 1.1, 0.95], 1); cars.push({ m: mesh(xg.geo(), glowMat(1)), v: xdir * 1.9, span: 9, ax: 'x' }); }
+        for (var bi = 0; bi < avs.length + 1; bi++) {
+          var bx0 = (bi === 0 ? -62 : avs[bi - 1]) + 1.7, bx1 = (bi === avs.length ? W + 62 : avs[bi]) - 1.7, bz0 = zc + 1.7, bz1 = zc + XS - 1.7; if (bx1 - bx0 < 4) continue;
+          if (CR() < 0.07 && lotFree(bx0, bz0, bx1, bz1)) {   // a small park: lawn, paths, trees and a lit basin
+            st.flat(bx0, bz0, bx1, bz1, SY + 0.02, [0.28, 0.44, 0.44], 0.05); st.flat(bx0, (bz0 + bz1) / 2 - 0.25, bx1, (bz0 + bz1) / 2 + 0.25, SY + 0.03, [0.56, 0.58, 0.66], 0); cl2.ring((bx0 + bx1) / 2, (bz0 + bz1) / 2, 0.01, 0.9, SY + 0.05, 10, [0.5, 0.8, 1.0], 1); st.prism((bx0 + bx1) / 2, (bz0 + bz1) / 2, 1.05, SY, SY + 0.14, 10, [0.7, 0.72, 0.8], 0, null, 1.0);
+            for (var tq2 = 0; tq2 < 12; tq2++) { var tx4 = cq2(bx0 + 0.5, bx1 - 0.5), tz4 = cq2(bz0 + 0.5, bz1 - 0.5); if (Math.hypot(tx4 - (bx0 + bx1) / 2, tz4 - (bz0 + bz1) / 2) > 1.6 && Math.abs(tz4 - (bz0 + bz1) / 2) > 0.6) tree(tx4, tz4); }
+            continue;
+          }
+          var nxs = bx1 - bx0 > 9 ? 2 : 1, wxs = (bx1 - bx0 - (nxs - 1) * 0.5) / nxs, wzs = (bz1 - bz0 - 0.5) / 2;
+          for (var ux = 0; ux < nxs; ux++) for (var uz = 0; uz < 2; uz++) { var lx0 = bx0 + ux * (wxs + 0.5), lz0 = bz0 + uz * (wzs + 0.5); if (lotFree(lx0, lz0, lx0 + wxs, lz0 + wzs)) build(lx0, lz0, lx0 + wxs, lz0 + wzs); }
+        }
+      }
+      // every avenue: a broken centre line, lamps down both kerbs with a pool under each, and a few street trees
+      avs.forEach(function (ax4) {
+        for (var az = -128; az < H + 38; az += 3) st.flat(ax4 - 0.04, az, ax4 + 0.04, az + 1.3, SY + 0.003, [0.6, 0.62, 0.72], 0.12);
+        for (az = -126; az < H + 38; az += 5) for (var as = -1; as <= 1; as += 2) { var lx5 = ax4 + as * 1.25; st.box(lx5 - 0.03, SY, az - 0.03, lx5 + 0.03, SY + 1.3, az + 0.03, [0.2, 0.22, 0.3], 0); cl2.box(lx5 - 0.1 - as * 0.2, SY + 1.3, az - 0.1, lx5 + 0.1 - as * 0.2, SY + 1.36, az + 0.1, [1.5, 1.1, 0.6], 1); cl2.ring(lx5 - as * 0.3, az, 0.01, 0.75, SY + 0.012, 8, [0.42, 0.3, 0.16], 1); if (CR() < 0.3) tree(lx5 + as * 0.25, az + 2.4); }
+      });
+      // the elevated line
+      st.box(ELX - 1.15, SY + 4.2, EL0, ELX + 1.15, SY + 4.5, EL1, [0.36, 0.4, 0.56], 0, [0.26, 0.3, 0.44]); for (var ez = EL0 + 2; ez < EL1; ez += 7) { st.box(ELX - 1.0, SY, ez - 0.15, ELX - 0.75, SY + 4.2, ez + 0.15, [0.3, 0.34, 0.5], 0); st.box(ELX + 0.75, SY, ez - 0.15, ELX + 1.0, SY + 4.2, ez + 0.15, [0.3, 0.34, 0.5], 0); }
+      for (var er = -1; er <= 1; er += 2) st.box(ELX + er * 0.45 - 0.04, SY + 4.5, EL0, ELX + er * 0.45 + 0.04, SY + 4.56, EL1, [0.6, 0.62, 0.7], 0);
+      var trS = new GB(), trG = new GB(), TY = SY + 4.6, tlen = 4.4;
+      for (k = 0; k < 6; k++) { var tz0 = k * (tlen + 0.25); trS.box(-0.8, TY, tz0, 0.8, TY + 1.45, tz0 + tlen, [0.72, 0.73, 0.76], 0, [0.56, 0.58, 0.64]); trS.box(-0.82, TY + 0.25, tz0 + 0.02, 0.82, TY + 0.4, tz0 + tlen - 0.02, [0.3, 0.5, 0.7], 0.1);
+        for (var tw4 = 0.3; tw4 < tlen - 0.6; tw4 += 0.8) { trG.quad([0.81, TY + 0.7, tz0 + tw4 + 0.55], [0.81, TY + 0.7, tz0 + tw4], [0.81, TY + 1.15, tz0 + tw4], [0.81, TY + 1.15, tz0 + tw4 + 0.55], [1.3, 1.1, 0.7], 1); trG.quad([-0.81, TY + 0.7, tz0 + tw4], [-0.81, TY + 0.7, tz0 + tw4 + 0.55], [-0.81, TY + 1.15, tz0 + tw4 + 0.55], [-0.81, TY + 1.15, tz0 + tw4], [1.3, 1.1, 0.7], 1); }
+        trG.flat(0.85, tz0 + 0.2, 1.12, tz0 + tlen - 0.2, SY + 4.51, [0.4, 0.33, 0.2], 1); trG.flat(-1.12, tz0 + 0.2, -0.85, tz0 + tlen - 0.2, SY + 4.51, [0.4, 0.33, 0.2], 1); }
+      trG.quad([-0.5, TY + 0.3, 6 * (tlen + 0.25) - 0.24], [0.5, TY + 0.3, 6 * (tlen + 0.25) - 0.24], [0.5, TY + 0.6, 6 * (tlen + 0.25) - 0.24], [-0.5, TY + 0.6, 6 * (tlen + 0.25) - 0.24], [1.5, 1.4, 1.1], 1);
+      var trm = mesh(trS.geo(), worldMat), trg = mesh(trG.geo(), glowMat(1)), tspan = EL1 - EL0 + 28; trm.position.x = trg.position.x = ELX; trm.frustumCulled = trg.frustumCulled = false;
+      cars.push({ m: trm, v: 5.5, span: tspan, off: EL0 - 28 }, { m: trg, v: 5.5, span: tspan, off: EL0 - 28 });
+      glow(cw, 0.25, 0.75, 1.3, 1); glow(cn, 0.5, 0.6, 1.3, 2); mesh(cl2.geo(), glowMat(1));
       // planters with clipped shrubs in muted coral and sage
       for (i = 0; i < 3; i++) { s = spot(Math.floor(r() * H), i & 1 ? 1 : -1, 1.4 + r() * 0.8, 0.6); if (s) { st.box(s[0] - 0.5, G0, s[1] - 0.35, s[0] + 0.5, 0.3, s[1] + 0.35, [0.84, 0.8, 0.74], 0); sh(s[0] - 0.5, s[1] - 0.35, s[0] + 0.5, s[1] + 0.35, 0, 0.3); for (k = 0; k < 2; k++) st.prism(s[0] - 0.22 + k * 0.44, s[1], 0.2, 0.3, 0.75 + r() * 0.3, 6, k ? [0.8, 0.5, 0.42] : [0.5, 0.6, 0.55], 0, null, 0.06); } }
       // each hole has its own roof: one set piece beside the green, never the same two holes running
@@ -2536,7 +2603,7 @@ var GFX = (function () {
     var awake = clamp((p - 0.75) * 6, 0, 1);
     if (hole.spins) for (i = 0; i < hole.spins.length; i++) hole.spins[i].g.rotation.z = time * hole.spins[i].v;
     if (hole.dino) { hole.dino.neck.rotation.z = awake * Math.sin(time * 1.4 + hole.dino.ph) * 0.16; hole.dino.head.rotation.y = awake * Math.sin(time * 0.9 + hole.dino.ph) * 0.5; }
-    if (hole.cars) hole.cars.forEach(function (c) { c.m.position.z = ((time * c.v) % c.span + c.span) % c.span; });
+    if (hole.cars) hole.cars.forEach(function (c) { c.m.position[c.ax || 'z'] = ((time * c.v) % c.span + c.span) % c.span + (c.off || 0); });
     if (hole.search) { hole.search.g.rotation.set(0.5 + 0.1 * Math.sin(time * 0.3 + hole.search.ph), time * 0.25 * awake + hole.search.ph, 0.35); hole.search.g.children[0].visible = awake > 0.01; }
     if (hole.setter) hole.setter.bar.position.y = 0.75 - awake * 0.55 * (0.5 + 0.5 * Math.sin(time * 1.1 + hole.setter.ph));
     hole.bars.forEach(function (m, k) { m.rotation.y = -barState(w.bars[k], s.t).a; });
