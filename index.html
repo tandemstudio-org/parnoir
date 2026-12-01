@@ -219,6 +219,7 @@ html.fl .ov, html.fl #hud { opacity: 0; }
         <button class="btn abil" id="b-brake" hidden>BRAKE</button>
       </div>
       <div class="stack col">
+        <button class="btn sm" id="b-exit">PLACES</button>
         <button class="btn sm" id="b-snd">SOUND ON</button>
         <button class="btn sm" id="b-bag">BAG</button>
         <button class="btn sm" id="b-map">MAP</button>
@@ -1974,7 +1975,7 @@ var SND = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
-  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, seenHaz: {}, openAll: false };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
   var cv, slugT = 0, toastT = 0;
   /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
   var ICON = {
@@ -2006,7 +2007,7 @@ var SND = (function () {
 
   /* ---------- save: unlocks and records live on this device ---------- */
   function loadSave() {
-    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
   function checkUnlocks() {
@@ -2235,7 +2236,7 @@ var SND = (function () {
 
   /* ---------- end of a run, title, course select, bag and prize book ---------- */
   function endRun(won) {
-    var r = G.run, c = COURSE_BY_ID[r.course], nxt = COURSES[COURSES.indexOf(c) + 1]; G.screen = won ? 'win' : 'over';
+    var r = G.run, c = COURSE_BY_ID[r.course], nxt = COURSES[COURSES.indexOf(c) + 1]; G.screen = won ? 'win' : 'over'; delete S.paused[r.course];
     if (won) { GFX.setMode('win'); GFX.setWire(true); SND.play('win'); SND.setPower(1); SND.setRain(0); }
     else { GFX.setMode('title'); GFX.setPower(0, r.mods); SND.setPower(0); SND.play('over'); }
     $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
@@ -2259,7 +2260,7 @@ var SND = (function () {
     $('courses').innerHTML = COURSES.map(function (c, i) {
       var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, cl = S.cleared[c.id] || 0, re = S.reached[c.id] || 0;
       return '<button class="card place' + (open ? '' : ' lock') + '" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '><span class="c-name">' + esc(c.name) + '</span><span class="c-rar">' + (i + 1) + ' OF ' + COURSES.length + '</span>' +
-        '<span class="c-desc">' + esc(open ? c.blurb : 'Locked. Finish hole 5 at ' + need.name + '.') + '</span><span class="c-foot"><span>' + esc(c.slug) + '</span><span>' + (cl ? 'CLOSED ' + cl + 'x · BEST ' + S.best[c.id] : re ? 'REACHED HOLE ' + re : open ? 'NEW' : '') + '</span></span></button>';
+        '<span class="c-desc">' + esc(open ? c.blurb : 'Locked. Finish hole 5 at ' + need.name + '.') + '</span><span class="c-foot"><span>' + esc(c.slug) + '</span><span>' + (S.paused[c.id] ? 'RESUME HOLE ' + (S.paused[c.id].hole + 1) : cl ? 'CLOSED ' + cl + 'x · BEST ' + S.best[c.id] : re ? 'REACHED HOLE ' + re : open ? 'NEW' : '') + '</span></span></button>';
     }).join('');
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
@@ -2382,7 +2383,7 @@ var SND = (function () {
     try { GFX.init(cv); } catch (e) { $('fatal').hidden = false; $('fatal').textContent = 'This game needs WebGL, and this browser would not start it. Try another browser.'; return; }
     loadSave();
     // the three corner buttons are drawings, not words
-    var BI = { 'b-snd': ['Sound is on', '<path d="M4 9h4l5-4v14l-5-4H4z"/><path class="a" d="M17 9q2.5 3 0 6"/>'], 'b-bag': ['Your bag of prizes', '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'], 'b-map': ['Map of the hole, with notes', '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path class="a" d="M9 4v14M15 6v14"/>'] };
+    var BI = { 'b-exit': ['Back to the places. Your run is kept', '<path d="M13 5l-7 7 7 7"/><path class="a" d="M6 12h13"/>'], 'b-snd': ['Sound is on', '<path d="M4 9h4l5-4v14l-5-4H4z"/><path class="a" d="M17 9q2.5 3 0 6"/>'], 'b-bag': ['Your bag of prizes', '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'], 'b-map': ['Map of the hole, with notes', '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path class="a" d="M9 4v14M15 6v14"/>'] };
     Object.keys(BI).forEach(function (k) { $(k).innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + BI[k][1] + '</svg>'; $(k).setAttribute('aria-label', BI[k][0]); $(k).classList.add('ico'); });
     $('h-par').parentNode.hidden = true;
     // film grain: one small tile of noise, laid over the picture and nudged a few times a second
@@ -2402,10 +2403,14 @@ var SND = (function () {
     $('testpick').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-test]') : null; if (!b) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-test')], n = +b.getAttribute('data-hole'); cut(c.slug, function () { newRun(c.id, null, n); }); });
     tap('b-openall', function () { S.openAll = true; save(); courses(); });
     tap('b-again', function () { SND.play('click'); courses(); }); tap('b-home', function () { SND.play('click'); title(); });
-    $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; cut(c.slug, function () { newRun(c.id, null); }); });
+    $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; var held = S.paused[c.id]; delete S.paused[c.id]; save(); cut(c.slug, function () { newRun(c.id, held && typeof held.hole === 'number' ? held : null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
     tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').classList.toggle('on', !m); legend(m ? [] : (G.h.note || []).concat(hazards(G.h.world)), m ? 0 : 999); });
+    tap('b-exit', function () {   // leave mid-run: the run is kept, and that place's card picks it up again at the start of this hole
+      if (G.screen !== 'play' || !G.run) return; var r = G.run; r.strokes -= (G.h && G.h.strokes) || 0; delete r.mods; S.paused[r.course] = r; save();
+      SND.play('click'); G.run = null; G.h = null; GFX.setMode('play'); courses();
+    });
     tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').classList.toggle('off', SND.isMuted()); $('b-snd').setAttribute('aria-label', SND.isMuted() ? 'Sound is off' : 'Sound is on'); });
     window.addEventListener('keydown', function (e) { if (e.key === ' ') { if (G.screen === 'stamp') afterStamp(); else ability('boost'); e.preventDefault(); } else if (e.key === 'h') ability('hop'); else if (e.key === 'b') ability('brake'); else if (e.key === 'm' && G.screen === 'play') $('b-map').click(); });
     if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();
