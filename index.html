@@ -317,6 +317,11 @@ var CHUNKS = {
   sandtrap: { d: 0.3, rows: ['  ...  ', ' ..::: ', ' .:#:: ', ' .::t: ', ' ....: ', '  ...  '] },
   sbend: { d: 0.35, rows: ['  ...  ', '.....  ', '.t#### ', '.......', ' ####.t', '  .....'] },
   pipe: { d: 0.35, rows: ['  ...  ', ' ..2.. ', ' ##### ', ' ..... ', ' 1...t ', '  ...  '] },
+  /* the Sun Deck: a liner at first light. The whole deck rolls with the swell (core.js ROLL), so every piece is played on a gentle, moving tilt */
+  deckchairs: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' #.t.# ', ' ..#.. ', ' #...# ', ' ..... ', '  ...  '] },
+  shuffle: { d: 0.3, rows: ['  ...  ', ' .===. ', ' .=#=. ', ' .===t ', ' ..... ', '  ...  '] },
+  lido: { d: 0.4, rows: ['  ...  ', ' ..t.. ', ' ~~#.. ', ' ~~... ', ' ...#~ ', ' ...~~ ', '  ...  '] },
+  gangway: { d: 0.5, rows: ['  ...  ', ' ~.t.~ ', ' ~.#.~ ', ' ~...~ ', ' ~~.~~ ', ' ..... ', '  ...  '] },
   pond: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .~~~. ', ' .~~~t ', ' ..... ', '  ...  '] },
   split: { d: 0.4, rows: ['  ...  ', ' ..... ', ' :##.~ ', ' :##t~ ', ' :##.~ ', ' ..... ', '  ...  '] },
   bumpers: { d: 0.4, rows: ['  ...  ', ' .b.b. ', ' ..... ', ' t.b.t ', ' ..... ', '  ...  '] },
@@ -358,6 +363,7 @@ var DECKS = {
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   roof: { mids: ['funnel', 'planter', 'terrace', 'ricochet', 'needle', 'mesa', 'sbend', 'cascade', 'bridge', 'pond', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland'] },
+  deck: { mids: ['funnel', 'deckchairs', 'shuffle', 'ricochet', 'lido', 'needle', 'sbend', 'bumpers', 'pond', 'gangway', 'split', 'sweeper', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupGuard', 'cupBehind', 'cupIsland'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
 };
 /* how many middle pieces each of the nine holes gets, unless the course sets its own `counts` */
@@ -418,6 +424,9 @@ var HL = (typeof module !== 'undefined' && typeof require === 'function') ? requ
 var PUSH = 6, PXV = [0, 0, 0, -1, 1], PZV = [0, -1, 1, 0, 0], CW = 7;
 /* height: a piece may lift its floor. LEV is one level; GRAV pulls a ball back down a ramp and out of the air; STEP is the lip a ball can roll over */
 var LEV = 0.25, GRAV = 16, STEP = 0.07;
+/* the Sun Deck rolls: a slow swell that leans the whole deck one way, then the other. rollAt is -1..1, and a moving ball feels ROLL_A of it sideways */
+var ROLL_P = 7.5, ROLL_A = 1.0;
+function rollAt(w, t) { return w && w.roll ? Math.sin(t * 6.283185 / ROLL_P) : 0; }
 /* floor height of cell (i, j) at depth z. A ramp cell runs from lo at its tee edge (j + 1) to hi at its cup edge (j) */
 function cellFloor(w, i, j, z) {
   if (!w.lo || i < 0 || j < 0 || i >= w.w || j >= w.h) return 0;
@@ -452,7 +461,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -637,6 +646,7 @@ function stepBall(ctx, b, dt) {
       var k = m.magnetK * (1 - dc / m.magnetR);
       if (sp > 0.05 || k > fr) { b.vx += dx / dc * k * dt; b.vz += dz / dc * k * dt; pulled = k > fr; }
     }
+    if (w.roll && sp > 0.05) b.vx += rollAt(w, ctx.t) * ROLL_A * w.roll * dt;
     pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
     if (pu) { b.vx += PXV[pu] * PUSH * dt; b.vz += PZV[pu] * PUSH * dt; }
     if (slope) b.vz += GRAV * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
@@ -828,14 +838,22 @@ var COURSES = [
     open: 'The elevator only went to forty. The stairs went one more.',
     lines: ['The towers stood around like they had all night. They did.', 'Up here the city was quiet enough to hear itself think.', 'Every terrace stepped down to somewhere.', 'The pool held the whole sky and wanted the ball too.',
       'Somebody built this roof to be looked at. I came to play it.', 'The stars were small and far and in no hurry.', 'A ledge is just a step that forgot to warn you.', 'The wind had gone home early.'],
-    stages: ['The lamps along the deck came on, warm as a match.', 'The SKY sign lit. A few windows across the way did too.', 'Down by the parapet the searchlight woke and started looking.', 'The rails lit end to end. The roof was open for nobody.']
+    stages: ['The lamps along the deck came on, warm as a match.', 'A few windows across the way came on too.', 'Down by the parapet the searchlight woke and started looking.', 'The rails lit end to end. The roof was open for nobody.']
+  },
+  {
+    id: 'deck', name: 'The Sun Deck', slug: 'EXT. SUN DECK - FIRST LIGHT', indoor: false, dry: true, roll: 1, ease: 2, d: [0.15, 0.65], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'roof',
+    blurb: 'A liner at first light. The whole deck rolls with the swell, so time your putt with the sea.',
+    open: 'The ship had been at sea all night. So had I.',
+    lines: ['The deck leaned one way, thought about it, and leaned back.', 'Nobody was up yet but the gulls and me.', 'The pool kept its own small weather.', 'The sea was the colour of a promise nobody made.',
+      'Shuffleboard is golf for people who stopped worrying.', 'Every chair faced the sunrise. I faced the cup.', 'The rail was cold and the sky was not.', 'You do not fight a swell. You wait for it.'],
+    stages: ['The deck lamps came on, though the sky was already doing their job.', 'The portholes lit along the hull.', 'High on the mast the red ring caught the first sun.', 'The rails glowed end to end. The ship was open for nobody.']
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
 
 /* what the generator is asked for on hole h (0-based) of a course */
 function holeCfg(c, h, deck) {
-  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, pick: h === 2 || h === 6 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
@@ -937,6 +955,7 @@ var GFX = (function () {
     road: { ground: [0.15, 0.15, 0.17], turf: [[0.5, 0.51, 0.48], [0.44, 0.45, 0.42]], sand: [0.8, 0.77, 0.69], water: [0.1, 0.19, 0.3], slick: [0.3, 0.31, 0.34], rail: COL.bone, block: [0.6, 0.6, 0.58] },
     bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.06, 0.06, 0.075], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
     roof: { ground: [0.34, 0.38, 0.5], turf: [[0.56, 0.6, 0.7], [0.5, 0.54, 0.65]], sand: [0.74, 0.6, 0.52], water: [0.16, 0.26, 0.56], slick: [0.62, 0.66, 0.76], rail: [0.92, 0.88, 0.8], block: [0.66, 0.7, 0.82] },
+    deck: { ground: [0.74, 0.69, 0.62], turf: [[0.6, 0.72, 0.68], [0.55, 0.67, 0.63]], sand: [0.86, 0.76, 0.6], water: [0.24, 0.42, 0.58], slick: [0.8, 0.84, 0.86], rail: [0.96, 0.92, 0.84], block: [0.9, 0.62, 0.54] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
 
@@ -945,10 +964,12 @@ var GFX = (function () {
     road: { ground: [0.08, 0.1, 0.17], turf: [[0.2, 0.52, 0.32], [0.17, 0.45, 0.27]], sand: [0.88, 0.74, 0.46], slick: [0.3, 0.4, 0.5], block: [0.72, 0.46, 0.34], lampA: [1.25, 0.9, 0.5], lampB: [0.7, 0.9, 1.25] },
     bowl: { ground: [0.05, 0.09, 0.13], turf: [[0.8, 0.6, 0.36], [0.72, 0.52, 0.3]], sand: [0.34, 0.16, 0.42], slick: [0.95, 0.86, 0.6], block: [0.2, 0.5, 0.55], lampA: [1.2, 0.4, 0.9], lampB: [0.4, 1.0, 1.2] },
     roof: { ground: [0.32, 0.36, 0.52], turf: [[0.62, 0.66, 0.76], [0.55, 0.6, 0.71]], sand: [0.86, 0.6, 0.5], slick: [0.7, 0.74, 0.84], block: [0.86, 0.56, 0.46], lampA: [1.3, 0.72, 0.4], lampB: [1.15, 1.02, 0.86] },
+    deck: { ground: [0.76, 0.7, 0.62], turf: [[0.56, 0.74, 0.68], [0.5, 0.68, 0.62]], sand: [0.9, 0.76, 0.56], slick: [0.82, 0.86, 0.9], block: [0.94, 0.6, 0.5], lampA: [1.3, 0.86, 0.6], lampB: [1.2, 1.08, 0.9] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    deck: { amb: [0.52, 0.48, 0.48], key: [0.86, 0.74, 0.64], fog: [0.88, 0.7, 0.62], top: [0.36, 0.45, 0.64], bot: [0.96, 0.72, 0.6], grain: 0.12, skyGr: 0.08, fogNear: 22, fogFar: 100, stars: 0.12, lamp: 0.35 },
     roof: { amb: [0.36, 0.38, 0.5], key: [0.62, 0.58, 0.54], fog: [0.32, 0.41, 0.7], top: [0.05, 0.08, 0.34], bot: [0.36, 0.48, 0.78], grain: 0.13, skyGr: 0.09, fogNear: 18, fogFar: 80, stars: 0.95 }
   };
   function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
@@ -1140,7 +1161,7 @@ var GFX = (function () {
     function glow(gb, at, lo, hi, mode) { var m = glowMat(lo); mesh(gb.geo(), m); hole.wakes.push({ mat: m, at: at, lo: lo, hi: hi, mode: mode || 0 }); return m; }
 
     // floor: wet asphalt outside, dark boards inside
-    if (theme === 'roof') st.flat(-3.2, -3, W + 3.2, H + 3, G0, pal.ground, 0); else st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
+    if (theme === 'roof') st.flat(-3.2, -3, W + 3.2, H + 3, G0, pal.ground, 0); else if (theme === 'deck') { st.flat(-3.4, -40, W + 3.4, H + 3, G0, pal.ground, 0); for (var pk = -3.4 + 0.5; pk < W + 3.4; pk += 0.5) st.flat(pk, -40, pk + 0.025, H + 3, G0 + 0.002, mixc(pal.ground, [0.4, 0.34, 0.3], 0.35), 0); } else st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
       var t = ins(i, j) ? cells[j * W + i] : T.VOID, mk = [st.p.length, neon.p.length, shd.p.length, wat.p.length];
       if (t === T.VOID) {
@@ -1218,7 +1239,23 @@ var GFX = (function () {
       for (var fy2 = top - 1.2; fy2 > STREET + 2; fy2 -= 1.4) for (var fx = x0 + 0.5; fx < x1 - 0.6; fx += 0.9) if (r() < 0.12) rWins.quad([fx, fy2, z1 + 0.02], [fx + 0.3, fy2, z1 + 0.02], [fx + 0.3, fy2 + 0.4, z1 + 0.02], [fx, fy2 + 0.4, z1 + 0.02], [1.3, 0.72, 0.4], 1);
       st.box(x0, top, z1 - 0.12, x1, top + 0.35, z1, [0.82, 0.8, 0.76], 0, [0.92, 0.88, 0.8]);   // a low bone parapet on the near edge
     }
-    if (theme === 'roof') { roofBlock(-3.2, -3, W + 3.2, H + 3, G0, false); gridMesh.visible = false; } else { gridMesh.visible = true; }
+    if (theme === 'roof') { roofBlock(-3.2, -3, W + 3.2, H + 3, G0, false); gridMesh.visible = false; }
+    else if (theme === 'deck') {   // the hull: white plates down to a pale sea, a coral stripe at the waterline, a row of portholes that wake second
+      var SEA = -3.6, hullC = [0.94, 0.9, 0.84], stripe = [0.88, 0.56, 0.48], ports = new GB();
+      st.quad([-3.4, SEA, H + 3], [W + 3.4, SEA, H + 3], [W + 3.4, G0, H + 3], [-3.4, G0, H + 3], hullC, 0);
+      st.quad([-3.4, SEA, -40], [-3.4, SEA, H + 3], [-3.4, G0, H + 3], [-3.4, G0, -40], hullC, 0); st.quad([W + 3.4, SEA, H + 3], [W + 3.4, SEA, -40], [W + 3.4, G0, -40], [W + 3.4, G0, H + 3], hullC, 0);
+      st.quad([-3.42, SEA, -40], [-3.42, SEA, H + 3], [-3.42, SEA + 0.6, H + 3], [-3.42, SEA + 0.6, -40], stripe, 0); st.quad([W + 3.42, SEA, H + 3], [W + 3.42, SEA, -40], [W + 3.42, SEA + 0.6, -40], [W + 3.42, SEA + 0.6, H + 3], stripe, 0);
+      for (var pz = H + 1; pz > -40; pz -= 1.6) {
+        ports.quad([-3.44, -1.5, pz + 0.18], [-3.44, -1.5, pz - 0.18], [-3.44, -1.14, pz - 0.18], [-3.44, -1.14, pz + 0.18], [1.2, 0.86, 0.6], 1);
+        ports.quad([W + 3.44, -1.5, pz - 0.18], [W + 3.44, -1.5, pz + 0.18], [W + 3.44, -1.14, pz + 0.18], [W + 3.44, -1.14, pz - 0.18], [1.2, 0.86, 0.6], 1);
+      }
+      glow(ports, 0.5, 0.1, 0.9, 0);
+      // the sea: pale teal to the horizon, with long low swells drawn as lighter bands
+      st.flat(-160, -260, W + 160, H + 80, SEA - 0.02, [0.56, 0.74, 0.76], 0);
+      var sw = new GB(); for (var wz = H + 70; wz > -250; wz -= 3 + Math.abs(Math.sin(wz)) * 3) sw.flat(-160 + (wz * 7 % 23), wz, W + 160 - (wz * 5 % 17), wz + 0.14, SEA, [0.74, 0.86, 0.84], 0);
+      st.p.push.apply(st.p, sw.p); st.n.push.apply(st.n, sw.n); st.c.push.apply(st.c, sw.c); st.e.push.apply(st.e, sw.e);
+      gridMesh.visible = false;
+    } else { gridMesh.visible = true; }
 
     // tee mat, bumpers, cup rim and flag pole
     var tee = world.tee, cup = world.cup, bcap = new GB();
@@ -1235,7 +1272,7 @@ var GFX = (function () {
     if (lifted) { st.lift(mkO[0], fy, G0); shd.lift(mkO[1], fy, G0); wat.lift(mkO[2], fy, G0); bcap.lift(0, fy, G0); }
     // the holes still to come, like the rest of a real course around you: outside, the next one lies beyond this cup; inside, they run alongside like lanes
     (nbs || []).forEach(function (nw, q) {
-      if (!nw) return;
+      if (!nw || (theme === 'deck' && q === 1)) return;   // the ship is one long deck: only the next hole, further forward
       var n0 = st.p.length, gx = !indoor && q === 0 ? (world.seed & 1 ? 3 : -3) : (q === 1 && indoor ? -nw.w - 4 : W + 4), gz = !indoor && q === 0 ? -nw.h - 4 : H - nw.h - (q ? 2 : 0);
       if (theme === 'roof') { gx = q === 0 ? gx : W + 9; gz = q === 0 ? gz - 1 : H - nw.h - 6; }
       ghostHole(st, nw, gx, gz, pal);
@@ -1392,6 +1429,24 @@ var GFX = (function () {
       }
       for (i = 0; i < 3; i++) { s = spot(mid + (i - 1) * 3, i & 1 ? tSide : -tSide, 2.0, 0.8); if (s) for (k = 0; k < 3; k++) { st.box(s[0] - 0.2, G0, s[1] - 0.6 + k * 0.42, s[0] + 0.2, 0.3, s[1] - 0.24 + k * 0.42, [0.3, 0.3, 0.32], 0, COL.bone); sh(s[0] - 0.2, s[1] - 0.6 + k * 0.42, s[0] + 0.2, s[1] - 0.24 + k * 0.42, 0, 0.3); } }
       for (i = 0; i < 9; i++) st.box(-6 + i * 2.6, 0.3, wz, -4.6 + i * 2.6, 0.9, wz + 0.02, [0.03, 0.03, 0.04], 0);
+    } else if (theme === 'deck') {
+      // the Sun Deck: deco rails down both sides, two big funnels and a mast ahead, deckchairs by the green, stepped coral clouds and a low sun on the horizon
+      var cream = [0.95, 0.91, 0.84], coral = [0.9, 0.58, 0.5], teak = [0.62, 0.46, 0.36], navy = [0.24, 0.3, 0.42];
+      for (var rz = H + 2.6; rz > -40; rz -= 0.9) [-3.25, W + 3.25].forEach(function (rx) { st.box(rx - 0.04, G0, rz - 0.04, rx + 0.04, 0.9, rz + 0.04, cream, 0); });
+      [-3.25, W + 3.25].forEach(function (rx) { st.box(rx - 0.05, 0.86, -40, rx + 0.05, 0.94, H + 2.6, cream, 0); st.box(rx - 0.03, 0.45, -40, rx + 0.03, 0.5, H + 2.6, cream, 0); });
+      st.box(-3.25, 0.86, H + 2.55, W + 3.25, 0.94, H + 2.65, cream, 0); st.box(-3.25, 0.45, H + 2.57, W + 3.25, 0.5, H + 2.63, cream, 0);
+      var funnel = function (fz) { st.prism(W / 2, fz, 2.1, G0, 7.5, 12, cream, 0, null, 1.8); st.prism(W / 2, fz, 1.82, 7.5, 9, 12, coral, 0, null, 1.7); st.prism(W / 2, fz, 1.72, 9, 9.6, 12, navy, 0, null, 1.7); };
+      funnel(-30); funnel(-37);
+      st.box(W / 2 - 0.08, G0, -23.08, W / 2 + 0.08, 12, -22.92, cream, 0); st.box(W / 2 - 1.6, 9.5, -23.04, W / 2 + 1.6, 9.62, -22.96, cream, 0);
+      var ring = new GB(); for (var ra = 0; ra < 12; ra++) { var a0 = ra / 12 * 6.2832, a1 = (ra + 1) / 12 * 6.2832; ring.quad([W / 2 + Math.cos(a0) * 0.55, 8.2 + Math.sin(a0) * 0.55, -22.85], [W / 2 + Math.cos(a1) * 0.55, 8.2 + Math.sin(a1) * 0.55, -22.85], [W / 2 + Math.cos(a1) * 0.36, 8.2 + Math.sin(a1) * 0.36, -22.85], [W / 2 + Math.cos(a0) * 0.36, 8.2 + Math.sin(a0) * 0.36, -22.85], COL.red, 1); }
+      glow(ring, 0.5, 0.35, 1.2, 0);
+      for (i = 0; i < 4; i++) { s = spot(Math.floor(r() * H), i & 1 ? 1 : -1, 1.5 + r() * 0.8, 0.6); if (s) { var cxs = s[0], czs = s[1]; st.box(cxs - 0.28, G0, czs - 0.5, cxs + 0.28, 0.22, czs + 0.3, teak, 0); st.quad([cxs - 0.28, 0.22, czs - 0.5], [cxs + 0.28, 0.22, czs - 0.5], [cxs + 0.28, 0.7, czs - 0.75], [cxs - 0.28, 0.7, czs - 0.75], i & 1 ? coral : cream, 0); st.quad([cxs + 0.28, 0.22, czs - 0.5], [cxs - 0.28, 0.22, czs - 0.5], [cxs - 0.28, 0.7, czs - 0.75], [cxs + 0.28, 0.7, czs - 0.75], i & 1 ? coral : cream, 0); sh(cxs - 0.28, czs - 0.5, cxs + 0.28, czs + 0.3, 0, 0.3); } }
+      // stepped deco clouds far out, coral and cream, each a stack of slabs that narrow as they rise
+      for (k = 0; k < 9; k++) {
+        var cx0 = W / 2 + (k - 4) * 26 + (r() - 0.5) * 12, cz0 = -150 - r() * 70, cy = 10 + r() * 18, cw = 14 + r() * 12, cc = k % 3 === 1 ? cream : mixc(coral, cream, r() * 0.4);
+        for (var tq = 0; tq < 4; tq++) { var ww = cw * (1 - tq * 0.2); st.box(cx0 - ww / 2, cy + tq * 2.2, cz0 - 3, cx0 + ww / 2, cy + tq * 2.2 + 2.2, cz0 + 3, mixc(cc, cream, tq * 0.15), 0); }
+      }
+      var sun = new GB(); sun.prism(W / 2 + 18, -260, 14, 2, 2.1, 24, [1.3, 1.05, 0.75], 1); var sm = new THREE.Mesh(sun.geo(), glowMat(1)); sm.rotation.x = Math.PI / 2; sm.position.set(0, -258 + 4, -2); grp.add(sm);
     } else if (theme === 'roof') {
       // the rooftop: stepped towers all round, in blue-grey with fine vertical lines, a few warm windows, a red light on the tallest, and a searchlight that wakes last
       var body = [0.46, 0.53, 0.74], line = [0.33, 0.39, 0.6], warm = [1.3, 0.72, 0.4], haze = [0.5, 0.6, 0.84], wins = new GB(), bea = new GB();
@@ -1577,7 +1632,7 @@ var GFX = (function () {
     lit.sort(function (a, b) { return Math.hypot(a.x - cam.l[0], a.z - cam.l[2]) - Math.hypot(b.x - cam.l[0], b.z - cam.l[2]); });
     for (i = 0; i < 5; i++) {
       var L = lit[i];
-      if (L) { var lc = L.col || COL.white, lk = L.k * (L.sign ? 0.6 : 1); shared.uLPos.value[i].set(L.x, L.y || 2.5, L.z); shared.uLCol.value[i].set(lc[0] * lk, lc[1] * lk, lc[2] * lk); shared.uLRad.value[i] = L.rad || 6.5; }
+      if (L) { var lc = L.col || COL.white, lk = L.k * (L.sign ? 0.6 : 1) * (hole.mood && hole.mood.lamp !== undefined ? hole.mood.lamp : 1); shared.uLPos.value[i].set(L.x, L.y || 2.5, L.z); shared.uLCol.value[i].set(lc[0] * lk, lc[1] * lk, lc[2] * lk); shared.uLRad.value[i] = L.rad || 6.5; }
       else { shared.uLCol.value[i].set(0, 0, 0); shared.uLRad.value[i] = 1; }
     }
     var pulse = 0.5 + 0.5 * Math.sin(time * 4);
@@ -1656,6 +1711,7 @@ var GFX = (function () {
     } else for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
     if (cam.k < 6) cam.k = Math.min(6, cam.k + dt * 2.2);
     camera.position.set(cam.p[0], cam.p[1], cam.p[2]); camera.lookAt(cam.l[0], cam.l[1], cam.l[2]);
+    if (w.roll && !reduced) camera.rotateZ(-0.035 * rollAt(w, (s && s.t) || time));   // the deck rolls: the horizon leans the way the ball will drift
     skyGroup.position.set(cam.p[0], 0, cam.p[2]);
     renderer.render(scene, camera);
   }
@@ -1685,7 +1741,7 @@ var GFX = (function () {
    leans on the drone. The track is re-seeded for every hole and re-deals its patterns every sixteen bars, so it never plays the same way twice.
    Every played hit snaps to the next thirty-second note and echoes for two bars at most. ===== */
 var SND = (function () {
-  var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
+  var swayS = null, ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
   var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
@@ -1702,6 +1758,9 @@ var SND = (function () {
       filt: { drone: 900, chords: 2800, bass: 460, drums: 5600, arp: 2600, lead: 2800 } },
     roof: { kind: 'lofi', flavor: 'rhodes', bpm: 76, swing: 0.3, drunk: 0.9, scale: [0, 2, 3, 5, 7, 9, 10], roots: [52, 50, 55], progs: [[0, 3, 0, 4], [0, 5, 3, 4], [3, 2, 0, 0], [0, 6, 5, 3]], toneLo: 1000, toneHi: 5200, pump: 0,
       filt: { drone: 850, chords: 2500, bass: 430, drums: 5000, arp: 2300, lead: 2400 } },
+    /* the Sun Deck: first light at sea. Lydian for the lift of a sunrise, vibes on top, and the keys sway in pitch with the deck's roll */
+    deck: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.32, drunk: 0.8, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [48, 50, 53], progs: [[0, 1, 0, 4], [0, 5, 3, 4], [3, 4, 0, 0], [0, 2, 1, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 850, chords: 2500, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
@@ -1756,6 +1815,7 @@ var SND = (function () {
     var r2 = bed('lowpass', 300, 0.5, 0.045); r2.disconnect(); r2.connect(rainG);
     roomG = bed('lowpass', 140, 0.5, 0);
     wow = ac.createOscillator(); wow.frequency.value = 0.37; var wg = ac.createGain(); wg.gain.value = 7; wow.connect(wg); wow.start(); wow = wg;
+    swayS = ac.createConstantSource(); swayS.offset.value = 0; swayS.connect(wg); swayS.start();   // the deck's roll leans every key note a few cents sharp, then flat
     nextT = ac.currentTime + 0.15; timer = setInterval(sched, 50);
     applyTrack(); setPower(power); setRain(rainV);
   }
@@ -1866,7 +1926,7 @@ var SND = (function () {
   /* ---------- track and level ---------- */
   function makeTrack() {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
-    var sc0 = st.scale || MINOR, bright = !!want.bright && sc0 !== MAJOR, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
+    var sc0 = st.scale || MINOR, bright = !!want.bright && sc0[2] === 3, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
     return { scale: sc, pent: bright && sc === MIXO ? PENT_MAJ : null, bright: bright, id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
   }
   function applyTrack() {
@@ -1974,11 +2034,12 @@ var SND = (function () {
   /* the player steers the track: layers earned on this hole, and how quickly they play (-1 slow and deliberate .. 1 quick) */
   /* the ball is in the air: the filter opens and the pedal swells while it flies, and settles back when it lands */
   function air(on) { if (!ac || !track) return; var t = ac.currentTime; tone.frequency.setTargetAtTime(on ? Math.min(3200, baseTone * 1.8) : baseTone, t, on ? 0.12 : 0.3); if (halo) halo.g.gain.setTargetAtTime(on ? 0.018 : 0, t, on ? 0.15 : 0.3); }
+  function sway(v) { if (swayS) swayS.offset.setTargetAtTime(1.4 * Math.max(-1, Math.min(1, v)), ac.currentTime, 0.3); }
   function layer(n) { extra = Math.max(0, Math.min(5, n | 0)); }
   function setPace(p) { pace = Math.max(-1, Math.min(1, p)); }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, air: air, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
+  return { init: init, play: play, sway: sway, air: air, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();
 
@@ -2064,9 +2125,10 @@ var SND = (function () {
 
   /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
   var HAZ = [
-    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL' }, 'Swallows the ball. You replay the stroke from where you stood.'],
-    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL' }, 'Slows the ball hard.'],
-    ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL' }, 'The ball barely slows down.'],
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT' }, 'Slows the ball hard.'],
+    ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back.'],
+    ['slick', function (w) { return has(w, T.SLICK); }, { road: 'OIL', deck: 'WET DECK' }, 'The ball barely slows down.'],
     ['slope', function (w) { return any(w.push); }, { road: 'SLOPE' }, 'Pushes the ball the way the arrows point.'],
     ['jump', function (w) { return any(w.jump); }, { road: 'JUMP PAD' }, 'Hit it fast and the ball flies over what comes next.'],
     ['pipe', function (w) { return w.pipes.length; }, { road: 'PIPE' }, 'In at the dark mouth, out at the amber one.'],
@@ -2382,7 +2444,7 @@ var SND = (function () {
       G.acc += dt; var n = 0;
       while (G.acc >= STEP && n++ < 24 * (G.speed || 1)) { stepOnce(); G.acc -= STEP; }
       if (G.acc > STEP) G.acc = 0;
-      if (G.h.ctx && G.screen === 'play') { events(); var sf = surfaceNow(); SND.surface(sf[0], sf[1], sf[2]); checkEnd(dt); if (G.drag) aimPreview(); }
+      if (G.h.ctx && G.screen === 'play') { events(); var sf = surfaceNow(); SND.surface(sf[0], sf[1], sf[2]); if (G.h.world.roll) SND.sway(rollAt(G.h.world, G.h.t)); checkEnd(dt); if (G.drag) aimPreview(); }
       if (G.screen === 'win') { G.sun = Math.min(1, G.sun + dt / 6); GFX.setSunrise(G.sun); }
       GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
     }

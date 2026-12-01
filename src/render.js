@@ -45,6 +45,7 @@ var GFX = (function () {
     road: { ground: [0.15, 0.15, 0.17], turf: [[0.5, 0.51, 0.48], [0.44, 0.45, 0.42]], sand: [0.8, 0.77, 0.69], water: [0.1, 0.19, 0.3], slick: [0.3, 0.31, 0.34], rail: COL.bone, block: [0.6, 0.6, 0.58] },
     bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.06, 0.06, 0.075], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
     roof: { ground: [0.34, 0.38, 0.5], turf: [[0.56, 0.6, 0.7], [0.5, 0.54, 0.65]], sand: [0.74, 0.6, 0.52], water: [0.16, 0.26, 0.56], slick: [0.62, 0.66, 0.76], rail: [0.92, 0.88, 0.8], block: [0.66, 0.7, 0.82] },
+    deck: { ground: [0.74, 0.69, 0.62], turf: [[0.6, 0.72, 0.68], [0.55, 0.67, 0.63]], sand: [0.86, 0.76, 0.6], water: [0.24, 0.42, 0.58], slick: [0.8, 0.84, 0.86], rail: [0.96, 0.92, 0.84], block: [0.9, 0.62, 0.54] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
 
@@ -53,10 +54,12 @@ var GFX = (function () {
     road: { ground: [0.08, 0.1, 0.17], turf: [[0.2, 0.52, 0.32], [0.17, 0.45, 0.27]], sand: [0.88, 0.74, 0.46], slick: [0.3, 0.4, 0.5], block: [0.72, 0.46, 0.34], lampA: [1.25, 0.9, 0.5], lampB: [0.7, 0.9, 1.25] },
     bowl: { ground: [0.05, 0.09, 0.13], turf: [[0.8, 0.6, 0.36], [0.72, 0.52, 0.3]], sand: [0.34, 0.16, 0.42], slick: [0.95, 0.86, 0.6], block: [0.2, 0.5, 0.55], lampA: [1.2, 0.4, 0.9], lampB: [0.4, 1.0, 1.2] },
     roof: { ground: [0.32, 0.36, 0.52], turf: [[0.62, 0.66, 0.76], [0.55, 0.6, 0.71]], sand: [0.86, 0.6, 0.5], slick: [0.7, 0.74, 0.84], block: [0.86, 0.56, 0.46], lampA: [1.3, 0.72, 0.4], lampB: [1.15, 1.02, 0.86] },
+    deck: { ground: [0.76, 0.7, 0.62], turf: [[0.56, 0.74, 0.68], [0.5, 0.68, 0.62]], sand: [0.9, 0.76, 0.56], slick: [0.82, 0.86, 0.9], block: [0.94, 0.6, 0.5], lampA: [1.3, 0.86, 0.6], lampB: [1.2, 1.08, 0.9] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    deck: { amb: [0.52, 0.48, 0.48], key: [0.86, 0.74, 0.64], fog: [0.88, 0.7, 0.62], top: [0.36, 0.45, 0.64], bot: [0.96, 0.72, 0.6], grain: 0.12, skyGr: 0.08, fogNear: 22, fogFar: 100, stars: 0.12, lamp: 0.35 },
     roof: { amb: [0.36, 0.38, 0.5], key: [0.62, 0.58, 0.54], fog: [0.32, 0.41, 0.7], top: [0.05, 0.08, 0.34], bot: [0.36, 0.48, 0.78], grain: 0.13, skyGr: 0.09, fogNear: 18, fogFar: 80, stars: 0.95 }
   };
   function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
@@ -248,7 +251,7 @@ var GFX = (function () {
     function glow(gb, at, lo, hi, mode) { var m = glowMat(lo); mesh(gb.geo(), m); hole.wakes.push({ mat: m, at: at, lo: lo, hi: hi, mode: mode || 0 }); return m; }
 
     // floor: wet asphalt outside, dark boards inside
-    if (theme === 'roof') st.flat(-3.2, -3, W + 3.2, H + 3, G0, pal.ground, 0); else st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
+    if (theme === 'roof') st.flat(-3.2, -3, W + 3.2, H + 3, G0, pal.ground, 0); else if (theme === 'deck') { st.flat(-3.4, -40, W + 3.4, H + 3, G0, pal.ground, 0); for (var pk = -3.4 + 0.5; pk < W + 3.4; pk += 0.5) st.flat(pk, -40, pk + 0.025, H + 3, G0 + 0.002, mixc(pal.ground, [0.4, 0.34, 0.3], 0.35), 0); } else st.flat(-34, -64, W + 34, H + 16, G0, pal.ground, 0);
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
       var t = ins(i, j) ? cells[j * W + i] : T.VOID, mk = [st.p.length, neon.p.length, shd.p.length, wat.p.length];
       if (t === T.VOID) {
@@ -326,7 +329,23 @@ var GFX = (function () {
       for (var fy2 = top - 1.2; fy2 > STREET + 2; fy2 -= 1.4) for (var fx = x0 + 0.5; fx < x1 - 0.6; fx += 0.9) if (r() < 0.12) rWins.quad([fx, fy2, z1 + 0.02], [fx + 0.3, fy2, z1 + 0.02], [fx + 0.3, fy2 + 0.4, z1 + 0.02], [fx, fy2 + 0.4, z1 + 0.02], [1.3, 0.72, 0.4], 1);
       st.box(x0, top, z1 - 0.12, x1, top + 0.35, z1, [0.82, 0.8, 0.76], 0, [0.92, 0.88, 0.8]);   // a low bone parapet on the near edge
     }
-    if (theme === 'roof') { roofBlock(-3.2, -3, W + 3.2, H + 3, G0, false); gridMesh.visible = false; } else { gridMesh.visible = true; }
+    if (theme === 'roof') { roofBlock(-3.2, -3, W + 3.2, H + 3, G0, false); gridMesh.visible = false; }
+    else if (theme === 'deck') {   // the hull: white plates down to a pale sea, a coral stripe at the waterline, a row of portholes that wake second
+      var SEA = -3.6, hullC = [0.94, 0.9, 0.84], stripe = [0.88, 0.56, 0.48], ports = new GB();
+      st.quad([-3.4, SEA, H + 3], [W + 3.4, SEA, H + 3], [W + 3.4, G0, H + 3], [-3.4, G0, H + 3], hullC, 0);
+      st.quad([-3.4, SEA, -40], [-3.4, SEA, H + 3], [-3.4, G0, H + 3], [-3.4, G0, -40], hullC, 0); st.quad([W + 3.4, SEA, H + 3], [W + 3.4, SEA, -40], [W + 3.4, G0, -40], [W + 3.4, G0, H + 3], hullC, 0);
+      st.quad([-3.42, SEA, -40], [-3.42, SEA, H + 3], [-3.42, SEA + 0.6, H + 3], [-3.42, SEA + 0.6, -40], stripe, 0); st.quad([W + 3.42, SEA, H + 3], [W + 3.42, SEA, -40], [W + 3.42, SEA + 0.6, -40], [W + 3.42, SEA + 0.6, H + 3], stripe, 0);
+      for (var pz = H + 1; pz > -40; pz -= 1.6) {
+        ports.quad([-3.44, -1.5, pz + 0.18], [-3.44, -1.5, pz - 0.18], [-3.44, -1.14, pz - 0.18], [-3.44, -1.14, pz + 0.18], [1.2, 0.86, 0.6], 1);
+        ports.quad([W + 3.44, -1.5, pz - 0.18], [W + 3.44, -1.5, pz + 0.18], [W + 3.44, -1.14, pz + 0.18], [W + 3.44, -1.14, pz - 0.18], [1.2, 0.86, 0.6], 1);
+      }
+      glow(ports, 0.5, 0.1, 0.9, 0);
+      // the sea: pale teal to the horizon, with long low swells drawn as lighter bands
+      st.flat(-160, -260, W + 160, H + 80, SEA - 0.02, [0.56, 0.74, 0.76], 0);
+      var sw = new GB(); for (var wz = H + 70; wz > -250; wz -= 3 + Math.abs(Math.sin(wz)) * 3) sw.flat(-160 + (wz * 7 % 23), wz, W + 160 - (wz * 5 % 17), wz + 0.14, SEA, [0.74, 0.86, 0.84], 0);
+      st.p.push.apply(st.p, sw.p); st.n.push.apply(st.n, sw.n); st.c.push.apply(st.c, sw.c); st.e.push.apply(st.e, sw.e);
+      gridMesh.visible = false;
+    } else { gridMesh.visible = true; }
 
     // tee mat, bumpers, cup rim and flag pole
     var tee = world.tee, cup = world.cup, bcap = new GB();
@@ -343,7 +362,7 @@ var GFX = (function () {
     if (lifted) { st.lift(mkO[0], fy, G0); shd.lift(mkO[1], fy, G0); wat.lift(mkO[2], fy, G0); bcap.lift(0, fy, G0); }
     // the holes still to come, like the rest of a real course around you: outside, the next one lies beyond this cup; inside, they run alongside like lanes
     (nbs || []).forEach(function (nw, q) {
-      if (!nw) return;
+      if (!nw || (theme === 'deck' && q === 1)) return;   // the ship is one long deck: only the next hole, further forward
       var n0 = st.p.length, gx = !indoor && q === 0 ? (world.seed & 1 ? 3 : -3) : (q === 1 && indoor ? -nw.w - 4 : W + 4), gz = !indoor && q === 0 ? -nw.h - 4 : H - nw.h - (q ? 2 : 0);
       if (theme === 'roof') { gx = q === 0 ? gx : W + 9; gz = q === 0 ? gz - 1 : H - nw.h - 6; }
       ghostHole(st, nw, gx, gz, pal);
@@ -500,6 +519,24 @@ var GFX = (function () {
       }
       for (i = 0; i < 3; i++) { s = spot(mid + (i - 1) * 3, i & 1 ? tSide : -tSide, 2.0, 0.8); if (s) for (k = 0; k < 3; k++) { st.box(s[0] - 0.2, G0, s[1] - 0.6 + k * 0.42, s[0] + 0.2, 0.3, s[1] - 0.24 + k * 0.42, [0.3, 0.3, 0.32], 0, COL.bone); sh(s[0] - 0.2, s[1] - 0.6 + k * 0.42, s[0] + 0.2, s[1] - 0.24 + k * 0.42, 0, 0.3); } }
       for (i = 0; i < 9; i++) st.box(-6 + i * 2.6, 0.3, wz, -4.6 + i * 2.6, 0.9, wz + 0.02, [0.03, 0.03, 0.04], 0);
+    } else if (theme === 'deck') {
+      // the Sun Deck: deco rails down both sides, two big funnels and a mast ahead, deckchairs by the green, stepped coral clouds and a low sun on the horizon
+      var cream = [0.95, 0.91, 0.84], coral = [0.9, 0.58, 0.5], teak = [0.62, 0.46, 0.36], navy = [0.24, 0.3, 0.42];
+      for (var rz = H + 2.6; rz > -40; rz -= 0.9) [-3.25, W + 3.25].forEach(function (rx) { st.box(rx - 0.04, G0, rz - 0.04, rx + 0.04, 0.9, rz + 0.04, cream, 0); });
+      [-3.25, W + 3.25].forEach(function (rx) { st.box(rx - 0.05, 0.86, -40, rx + 0.05, 0.94, H + 2.6, cream, 0); st.box(rx - 0.03, 0.45, -40, rx + 0.03, 0.5, H + 2.6, cream, 0); });
+      st.box(-3.25, 0.86, H + 2.55, W + 3.25, 0.94, H + 2.65, cream, 0); st.box(-3.25, 0.45, H + 2.57, W + 3.25, 0.5, H + 2.63, cream, 0);
+      var funnel = function (fz) { st.prism(W / 2, fz, 2.1, G0, 7.5, 12, cream, 0, null, 1.8); st.prism(W / 2, fz, 1.82, 7.5, 9, 12, coral, 0, null, 1.7); st.prism(W / 2, fz, 1.72, 9, 9.6, 12, navy, 0, null, 1.7); };
+      funnel(-30); funnel(-37);
+      st.box(W / 2 - 0.08, G0, -23.08, W / 2 + 0.08, 12, -22.92, cream, 0); st.box(W / 2 - 1.6, 9.5, -23.04, W / 2 + 1.6, 9.62, -22.96, cream, 0);
+      var ring = new GB(); for (var ra = 0; ra < 12; ra++) { var a0 = ra / 12 * 6.2832, a1 = (ra + 1) / 12 * 6.2832; ring.quad([W / 2 + Math.cos(a0) * 0.55, 8.2 + Math.sin(a0) * 0.55, -22.85], [W / 2 + Math.cos(a1) * 0.55, 8.2 + Math.sin(a1) * 0.55, -22.85], [W / 2 + Math.cos(a1) * 0.36, 8.2 + Math.sin(a1) * 0.36, -22.85], [W / 2 + Math.cos(a0) * 0.36, 8.2 + Math.sin(a0) * 0.36, -22.85], COL.red, 1); }
+      glow(ring, 0.5, 0.35, 1.2, 0);
+      for (i = 0; i < 4; i++) { s = spot(Math.floor(r() * H), i & 1 ? 1 : -1, 1.5 + r() * 0.8, 0.6); if (s) { var cxs = s[0], czs = s[1]; st.box(cxs - 0.28, G0, czs - 0.5, cxs + 0.28, 0.22, czs + 0.3, teak, 0); st.quad([cxs - 0.28, 0.22, czs - 0.5], [cxs + 0.28, 0.22, czs - 0.5], [cxs + 0.28, 0.7, czs - 0.75], [cxs - 0.28, 0.7, czs - 0.75], i & 1 ? coral : cream, 0); st.quad([cxs + 0.28, 0.22, czs - 0.5], [cxs - 0.28, 0.22, czs - 0.5], [cxs - 0.28, 0.7, czs - 0.75], [cxs + 0.28, 0.7, czs - 0.75], i & 1 ? coral : cream, 0); sh(cxs - 0.28, czs - 0.5, cxs + 0.28, czs + 0.3, 0, 0.3); } }
+      // stepped deco clouds far out, coral and cream, each a stack of slabs that narrow as they rise
+      for (k = 0; k < 9; k++) {
+        var cx0 = W / 2 + (k - 4) * 26 + (r() - 0.5) * 12, cz0 = -150 - r() * 70, cy = 10 + r() * 18, cw = 14 + r() * 12, cc = k % 3 === 1 ? cream : mixc(coral, cream, r() * 0.4);
+        for (var tq = 0; tq < 4; tq++) { var ww = cw * (1 - tq * 0.2); st.box(cx0 - ww / 2, cy + tq * 2.2, cz0 - 3, cx0 + ww / 2, cy + tq * 2.2 + 2.2, cz0 + 3, mixc(cc, cream, tq * 0.15), 0); }
+      }
+      var sun = new GB(); sun.prism(W / 2 + 18, -260, 14, 2, 2.1, 24, [1.3, 1.05, 0.75], 1); var sm = new THREE.Mesh(sun.geo(), glowMat(1)); sm.rotation.x = Math.PI / 2; sm.position.set(0, -258 + 4, -2); grp.add(sm);
     } else if (theme === 'roof') {
       // the rooftop: stepped towers all round, in blue-grey with fine vertical lines, a few warm windows, a red light on the tallest, and a searchlight that wakes last
       var body = [0.46, 0.53, 0.74], line = [0.33, 0.39, 0.6], warm = [1.3, 0.72, 0.4], haze = [0.5, 0.6, 0.84], wins = new GB(), bea = new GB();
@@ -685,7 +722,7 @@ var GFX = (function () {
     lit.sort(function (a, b) { return Math.hypot(a.x - cam.l[0], a.z - cam.l[2]) - Math.hypot(b.x - cam.l[0], b.z - cam.l[2]); });
     for (i = 0; i < 5; i++) {
       var L = lit[i];
-      if (L) { var lc = L.col || COL.white, lk = L.k * (L.sign ? 0.6 : 1); shared.uLPos.value[i].set(L.x, L.y || 2.5, L.z); shared.uLCol.value[i].set(lc[0] * lk, lc[1] * lk, lc[2] * lk); shared.uLRad.value[i] = L.rad || 6.5; }
+      if (L) { var lc = L.col || COL.white, lk = L.k * (L.sign ? 0.6 : 1) * (hole.mood && hole.mood.lamp !== undefined ? hole.mood.lamp : 1); shared.uLPos.value[i].set(L.x, L.y || 2.5, L.z); shared.uLCol.value[i].set(lc[0] * lk, lc[1] * lk, lc[2] * lk); shared.uLRad.value[i] = L.rad || 6.5; }
       else { shared.uLCol.value[i].set(0, 0, 0); shared.uLRad.value[i] = 1; }
     }
     var pulse = 0.5 + 0.5 * Math.sin(time * 4);
@@ -764,6 +801,7 @@ var GFX = (function () {
     } else for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
     if (cam.k < 6) cam.k = Math.min(6, cam.k + dt * 2.2);
     camera.position.set(cam.p[0], cam.p[1], cam.p[2]); camera.lookAt(cam.l[0], cam.l[1], cam.l[2]);
+    if (w.roll && !reduced) camera.rotateZ(-0.035 * rollAt(w, (s && s.t) || time));   // the deck rolls: the horizon leans the way the ball will drift
     skyGroup.position.set(cam.p[0], 0, cam.p[2]);
     renderer.render(scene, camera);
   }

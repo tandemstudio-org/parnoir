@@ -6,7 +6,7 @@
    leans on the drone. The track is re-seeded for every hole and re-deals its patterns every sixteen bars, so it never plays the same way twice.
    Every played hit snaps to the next thirty-second note and echoes for two bars at most. ===== */
 var SND = (function () {
-  var ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
+  var swayS = null, ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
   var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
@@ -23,6 +23,9 @@ var SND = (function () {
       filt: { drone: 900, chords: 2800, bass: 460, drums: 5600, arp: 2600, lead: 2800 } },
     roof: { kind: 'lofi', flavor: 'rhodes', bpm: 76, swing: 0.3, drunk: 0.9, scale: [0, 2, 3, 5, 7, 9, 10], roots: [52, 50, 55], progs: [[0, 3, 0, 4], [0, 5, 3, 4], [3, 2, 0, 0], [0, 6, 5, 3]], toneLo: 1000, toneHi: 5200, pump: 0,
       filt: { drone: 850, chords: 2500, bass: 430, drums: 5000, arp: 2300, lead: 2400 } },
+    /* the Sun Deck: first light at sea. Lydian for the lift of a sunrise, vibes on top, and the keys sway in pitch with the deck's roll */
+    deck: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.32, drunk: 0.8, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [48, 50, 53], progs: [[0, 1, 0, 4], [0, 5, 3, 4], [3, 4, 0, 0], [0, 2, 1, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 850, chords: 2500, bass: 430, drums: 4800, arp: 2300, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
@@ -77,6 +80,7 @@ var SND = (function () {
     var r2 = bed('lowpass', 300, 0.5, 0.045); r2.disconnect(); r2.connect(rainG);
     roomG = bed('lowpass', 140, 0.5, 0);
     wow = ac.createOscillator(); wow.frequency.value = 0.37; var wg = ac.createGain(); wg.gain.value = 7; wow.connect(wg); wow.start(); wow = wg;
+    swayS = ac.createConstantSource(); swayS.offset.value = 0; swayS.connect(wg); swayS.start();   // the deck's roll leans every key note a few cents sharp, then flat
     nextT = ac.currentTime + 0.15; timer = setInterval(sched, 50);
     applyTrack(); setPower(power); setRain(rainV);
   }
@@ -187,7 +191,7 @@ var SND = (function () {
   /* ---------- track and level ---------- */
   function makeTrack() {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
-    var sc0 = st.scale || MINOR, bright = !!want.bright && sc0 !== MAJOR, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
+    var sc0 = st.scale || MINOR, bright = !!want.bright && sc0[2] === 3, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
     return { scale: sc, pent: bright && sc === MIXO ? PENT_MAJ : null, bright: bright, id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
   }
   function applyTrack() {
@@ -295,10 +299,11 @@ var SND = (function () {
   /* the player steers the track: layers earned on this hole, and how quickly they play (-1 slow and deliberate .. 1 quick) */
   /* the ball is in the air: the filter opens and the pedal swells while it flies, and settles back when it lands */
   function air(on) { if (!ac || !track) return; var t = ac.currentTime; tone.frequency.setTargetAtTime(on ? Math.min(3200, baseTone * 1.8) : baseTone, t, on ? 0.12 : 0.3); if (halo) halo.g.gain.setTargetAtTime(on ? 0.018 : 0, t, on ? 0.15 : 0.3); }
+  function sway(v) { if (swayS) swayS.offset.setTargetAtTime(1.4 * Math.max(-1, Math.min(1, v)), ac.currentTime, 0.3); }
   function layer(n) { extra = Math.max(0, Math.min(5, n | 0)); }
   function setPace(p) { pace = Math.max(-1, Math.min(1, p)); }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, air: air, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
+  return { init: init, play: play, sway: sway, air: air, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();

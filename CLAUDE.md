@@ -6,7 +6,7 @@ Read this before changing anything. It carries the context from the session that
 
 Par Noir is a roguelike mini golf game for the phone browser. It is live at https://parnoir.club, served by GitHub Pages from the root of `main` in `tandemstudio-org/parnoir` (moved from `tannerspaulding/parnoir` on 2026-11-30; the old address redirects). The owner is Tanner. He plays and reviews on his phone, so keep replies short and lead with the result.
 
-Three nine-hole courses, unlocked in order: Roadside Putt-Putt (`road`), The Bowling Alley (`bowl`), The Arcade (`arcade`).
+Five nine-hole places: Roadside Putt-Putt (`road`), The Bowling Alley (`bowl`), The Arcade (`arcade`), then the poster worlds The Rooftop (`roof`, unlocked by Roadside) and The Sun Deck (`deck`, unlocked by the Rooftop). The direction for the App Store version (six worlds, midnight to sunrise, red/amber cups branch) is in Tanner's Claude Doc https://claude.ai/artifact/MkAxDU9dPckpwXfMQXcyBk. Playtest any hole with `parnoir.club/?test`.
 
 ## Layout
 
@@ -80,6 +80,12 @@ These came from direct feedback. Do not undo them without asking.
 - `render.js`: everything a cell draws is raised with `GB.lift`; raised floors get a cliff face and a bone lip; ramps get treads and an arrow. Neighbour holes are still drawn flat.
 - First pieces, Roadside only: `mesa` (ramp up to a deck with a block, drop off the far edge) and `kicker` (a lip that throws the ball over a pond, or the long way round the dry edge).
 - Next: try it on a phone, then more height pieces, then the cup as a door into another world.
+
+## Poster worlds and steered music (2026-12-01)
+
+- Poster worlds use `MOOD[theme]` in `render.js` (sky, fog, grain, lamp strength) instead of the noir rain, moon and skyline. The Rooftop: buildings down to a street with crawling car lights, a hazy three-band skyline, one roof set piece per hole (`roofSet`), and a free fall between holes (`fall: true` on the course; `GFX.fallShot`). The Sun Deck: a liner deck over a pale sea, stepped coral clouds, a red life ring on the mast as its one red thing, and a deck that rolls (`roll: 1`; `rollAt()` and `ROLL_A` in `core.js` push a moving ball sideways, the camera leans with it, `SND.sway` bends the keys).
+- The track is steered by play: each ticket adds a layer for the rest of the hole (`SND.layer`), quick or slow shots lean the tempo up to 3 bpm and change the hats (`SND.setPace`), the amber cup sends the next hole into a brighter mode, air time opens the filter (`SND.air`). The full plan is a table in the direction doc.
+- A back icon mid-run keeps the run in `S.paused[course]`; that place's card resumes it.
 
 ## Decided
 

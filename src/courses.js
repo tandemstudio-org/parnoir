@@ -32,14 +32,22 @@ var COURSES = [
     open: 'The elevator only went to forty. The stairs went one more.',
     lines: ['The towers stood around like they had all night. They did.', 'Up here the city was quiet enough to hear itself think.', 'Every terrace stepped down to somewhere.', 'The pool held the whole sky and wanted the ball too.',
       'Somebody built this roof to be looked at. I came to play it.', 'The stars were small and far and in no hurry.', 'A ledge is just a step that forgot to warn you.', 'The wind had gone home early.'],
-    stages: ['The lamps along the deck came on, warm as a match.', 'The SKY sign lit. A few windows across the way did too.', 'Down by the parapet the searchlight woke and started looking.', 'The rails lit end to end. The roof was open for nobody.']
+    stages: ['The lamps along the deck came on, warm as a match.', 'A few windows across the way came on too.', 'Down by the parapet the searchlight woke and started looking.', 'The rails lit end to end. The roof was open for nobody.']
+  },
+  {
+    id: 'deck', name: 'The Sun Deck', slug: 'EXT. SUN DECK - FIRST LIGHT', indoor: false, dry: true, roll: 1, ease: 2, d: [0.15, 0.65], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'roof',
+    blurb: 'A liner at first light. The whole deck rolls with the swell, so time your putt with the sea.',
+    open: 'The ship had been at sea all night. So had I.',
+    lines: ['The deck leaned one way, thought about it, and leaned back.', 'Nobody was up yet but the gulls and me.', 'The pool kept its own small weather.', 'The sea was the colour of a promise nobody made.',
+      'Shuffleboard is golf for people who stopped worrying.', 'Every chair faced the sunrise. I faced the cup.', 'The rail was cold and the sky was not.', 'You do not fight a swell. You wait for it.'],
+    stages: ['The deck lamps came on, though the sky was already doing their job.', 'The portholes lit along the hull.', 'High on the mast the red ring caught the first sun.', 'The rails glowed end to end. The ship was open for nobody.']
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
 
 /* what the generator is asked for on hole h (0-based) of a course */
 function holeCfg(c, h, deck) {
-  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, pick: h === 2 || h === 6 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 

@@ -37,6 +37,11 @@ var CHUNKS = {
   sandtrap: { d: 0.3, rows: ['  ...  ', ' ..::: ', ' .:#:: ', ' .::t: ', ' ....: ', '  ...  '] },
   sbend: { d: 0.35, rows: ['  ...  ', '.....  ', '.t#### ', '.......', ' ####.t', '  .....'] },
   pipe: { d: 0.35, rows: ['  ...  ', ' ..2.. ', ' ##### ', ' ..... ', ' 1...t ', '  ...  '] },
+  /* the Sun Deck: a liner at first light. The whole deck rolls with the swell (core.js ROLL), so every piece is played on a gentle, moving tilt */
+  deckchairs: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' #.t.# ', ' ..#.. ', ' #...# ', ' ..... ', '  ...  '] },
+  shuffle: { d: 0.3, rows: ['  ...  ', ' .===. ', ' .=#=. ', ' .===t ', ' ..... ', '  ...  '] },
+  lido: { d: 0.4, rows: ['  ...  ', ' ..t.. ', ' ~~#.. ', ' ~~... ', ' ...#~ ', ' ...~~ ', '  ...  '] },
+  gangway: { d: 0.5, rows: ['  ...  ', ' ~.t.~ ', ' ~.#.~ ', ' ~...~ ', ' ~~.~~ ', ' ..... ', '  ...  '] },
   pond: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .~~~. ', ' .~~~t ', ' ..... ', '  ...  '] },
   split: { d: 0.4, rows: ['  ...  ', ' ..... ', ' :##.~ ', ' :##t~ ', ' :##.~ ', ' ..... ', '  ...  '] },
   bumpers: { d: 0.4, rows: ['  ...  ', ' .b.b. ', ' ..... ', ' t.b.t ', ' ..... ', '  ...  '] },
@@ -78,6 +83,7 @@ var DECKS = {
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   roof: { mids: ['funnel', 'planter', 'terrace', 'ricochet', 'needle', 'mesa', 'sbend', 'cascade', 'bridge', 'pond', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland'] },
+  deck: { mids: ['funnel', 'deckchairs', 'shuffle', 'ricochet', 'lido', 'needle', 'sbend', 'bumpers', 'pond', 'gangway', 'split', 'sweeper', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupGuard', 'cupBehind', 'cupIsland'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
 };
 /* how many middle pieces each of the nine holes gets, unless the course sets its own `counts` */
