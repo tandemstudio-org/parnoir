@@ -121,6 +121,14 @@ These came from direct feedback. Do not undo them without asking.
 - Every room is drawn in theme `void`, "the other side" (Tanner: lots of depth, and it should feel like shooting off to another dimension and back): the lane hangs on a slab over a lit grid with pillars far below, drifting crystals, a gate behind the cup, a tunnel of turning rings and a ringed planet; an accent colour per game (`VACC`). `GFX.warpShot` flies in spinning with the lens pulled wide; the way back is a fall onto the next hole. In the sky places the camera goes straight from the cup into the warp.
 - Planned (Tanner's ideas, same day): a mini game behind every hidden cup; finishing the Summit opens the Underside, every world mirrored and played from below; the place cards become a lit bird's-eye map with an opening sequence. See project memory.
 
+## Tickets, endings, pins, the Underside (2026-12-01)
+
+- Tickets have a job. `S.wallet` keeps every ticket earned across runs. On the map: a wallet chip (`#town-wal`) opens the ticket booth (`EGGS` in `game.js`: BIG BALL 25, COMET 40, NIGHT VISION 60; tap to buy, tap again to switch on or off), and a place whose hidden cup has been found shows a replay button for its mini game (`REPLAY` = 5 tickets). Tanner wants "a few really cool Easter eggs"; add more to `EGGS`.
+- Each place ends on its own words (`end` on the course): LAST CALL, FINAL FRAME, GAME OVER, TOP FLOOR, LAND HO, IN BLOOM, FIRST LIGHT.
+- Pins (Tanner: easier to knock down, scatter more, and move the music): a ball above speed 1.1 knocks a pin; `topple()` runs for every rack, not only Ten pins; a struck pin is thrown, skids and spins (`knockPin`); pins that fall together play one after another on the grid as woodblock plus kit, every second pin adds a track layer and a strike adds two.
+- In a mini game room the pull is remapped (`0.7 + 0.3 * power` in `shoot`) so any putt reaches the far end. Tanner could not reach the pins before this.
+- The Underside (started; Tanner: dark, mysterious, goth noir, underworld, Batman inspired, some worlds very dark and ethereal): `UNDER` in `courses.js` holds `u_road`, "Roadside, the Underside", opened by clearing the Summit, listed in `?test`. Theme `under` (`world.theme`; `world.base` is the place it mirrors): red sky, black torn clouds, pale moon, bats, deco towers with pinprick windows, brick walk-ups with fire escapes and one vertical HOTEL sign, an elevated line with a train, a wet street with red puddles. Its rule is a wet street (`slip: 0.72` lowers friction). Not done yet: the holes are new harder layouts, not true mirrors played cup to tee; no map entry; the other six worlds.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.

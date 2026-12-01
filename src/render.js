@@ -3,7 +3,7 @@
 var GFX = (function () {
   var skyline = [], renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, stars, gridMat, gridMesh, wire = false, baseFov = 60, worldMat, PR = 1;
   var GQ = [1, 0.6, 0.35], gq = 0, steady = false, aspect = 0.75, hole = null, power = 0, reduced = false, sunrise = 0, flash = 0, ltT = 9, thunderCb = null, rain, rainGeo, rainSeed = [], RN = 170;
-  var ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
+  var bigBall = false, ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
   var cam = { mode: 'title', p: [0, 8, 8], l: [0, 0, 0], t: 0, k: 6 };
   var V3 = function (x, y, z) { return new THREE.Vector3(x, y, z); };
 
@@ -65,6 +65,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], water: [0.05, 0.1, 0.32], slick: [0.2, 0.22, 0.34], rail: [0.86, 0.82, 0.8], block: [0.4, 0.15, 0.13] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], water: [0.03, 0.02, 0.08], slick: [0.36, 0.5, 0.74], rail: [0.94, 0.9, 1.0], block: [0.4, 0.32, 0.6], flow: [0.3, 0.9, 0.8] }
   };
 
@@ -77,10 +78,12 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], slick: [0.2, 0.22, 0.34], block: [0.4, 0.15, 0.13], lampA: [1.3, 1.0, 0.5], lampB: [1.1, 1.05, 1.2] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], slick: [0.36, 0.5, 0.74], block: [0.4, 0.32, 0.6], lampA: [1.2, 0.6, 1.2], lampB: [0.6, 0.9, 1.3] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    under: { amb: [0.36, 0.32, 0.47], key: [0.85, 0.44, 0.36], fog: [0.5, 0.06, 0.05], top: [0.62, 0.05, 0.04], bot: [0.95, 0.2, 0.08], grain: 0.13, skyGr: 0.1, fogNear: 34, fogFar: 300, stars: 0, lamp: 1 },   // the Underside: a red sky over a black city
     void: { amb: [0.5, 0.44, 0.7], key: [0.7, 0.62, 0.95], fog: [0.07, 0.03, 0.17], top: [0.015, 0.01, 0.06], bot: [0.34, 0.08, 0.42], grain: 0.07, skyGr: 0.05, fogNear: 40, fogFar: 430, stars: 1, lamp: 0.7 },   // the other side, where the mini games are
     summit: { amb: [0.6, 0.56, 0.6], key: [0.98, 0.8, 0.64], fog: [1.0, 0.82, 0.7], top: [0.36, 0.52, 0.82], bot: [1.0, 0.8, 0.6], grain: 0.1, skyGr: 0.06, fogNear: 50, fogFar: 430, stars: 0.06, lamp: 0.3 },
     glass: { amb: [0.6, 0.64, 0.56], key: [0.82, 0.74, 0.62], fog: [0.82, 0.84, 0.76], top: [0.62, 0.74, 0.78], bot: [0.98, 0.84, 0.72], grain: 0.12, skyGr: 0.07, fogNear: 30, fogFar: 150, stars: 0, lamp: 0.4 },
@@ -160,7 +163,8 @@ var GFX = (function () {
     W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'], A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
     M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
     S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'], K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
-    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100']
+    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+    H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'], T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100']
   };
   function word(gb, s, cx, y0, z, cw, ch, col) {
     var x0 = cx - (s.length * 6 - 1) * cw / 2;
@@ -1031,6 +1035,73 @@ var GFX = (function () {
       }); });
       hole.gardenCount = nPlants;
       hole.gqT = 0; hole.gqN = 0;
+    } else if (theme === 'under') {
+      /* the Underside (Tanner: dark, mysterious, goth noir, an underworld; his references are deco city posters: a flat red sky, black towers with
+         pinprick windows, brick walk-ups, an elevated line, a pale moon behind torn black cloud). The same course, in the city underneath */
+      var UR = mulberry32((world.seed ^ 0x90d) >>> 0), uq = function (a, b) { return a + (b - a) * UR(); }, uw = new GB(), ux, uz, UMX = W / 2;
+      var WINY = [1.5, 1.2, 0.45], CREAM = [1.35, 1.25, 0.95], BRICK = [0.36, 0.12, 0.1], INK = [0.05, 0.04, 0.08], nfm = function () { var m = glowMat(1); m.uniforms.uFogNear = { value: 1e5 }; m.uniforms.uFogFar = { value: 2e5 }; return m; };
+      st.flat(-300, -360, W + 300, H + 70, G0 - 0.01, pal.ground, 0);
+      var uclear = function (x0, z0, x1, z1) { if (x1 > -5 && x0 < W + 5 && z1 > -1.4 && z0 < H + 4) return false; for (var q7 = 0; q7 < busy.length; q7++) { var b7 = busy[q7]; if (x1 > b7[0] - 1.5 && x0 < b7[2] + 1.5 && z1 > b7[1] - 1.5 && z0 < b7[3] + 1.5) return false; } return true; };
+      // the street: wet asphalt stippled with light, puddles holding the red sky, long smears of window light, kerbs and a crossing
+      var wet = new GB(), GYu = G0 + 0.004;
+      for (k = 0; k < 2600; k++) { var spx = uq(-16, W + 16), spz = uq(-34, H + 9), sps = uq(0.015, 0.04), spc = UR() < 0.8 ? [0.5, 0.56, 0.8] : [0.9, 0.4, 0.3], spk = uq(0.25, 0.9); wet.flat(spx - sps, spz - sps, spx + sps, spz + sps, GYu, [spc[0] * spk, spc[1] * spk, spc[2] * spk], 1); }
+      for (k = 0; k < 26; k++) { var pdx = uq(-14, W + 14), pdz = uq(-30, H + 8), pdr = uq(0.5, 1.5), pds = 7 + ((UR() * 3) | 0), pda = uq(0, 6); for (var pq3 = 0; pq3 < pds; pq3++) { var a0 = pda + pq3 / pds * 6.283, a1 = pda + (pq3 + 1) / pds * 6.283, r0 = pdr * (0.7 + 0.3 * Math.sin(pq3 * 2.4 + k)), r1 = pdr * (0.7 + 0.3 * Math.sin((pq3 + 1) * 2.4 + k)); wet.tri([pdx, GYu + 0.001, pdz], [pdx + Math.cos(a1) * r1 * 1.5, GYu + 0.001, pdz + Math.sin(a1) * r1], [pdx + Math.cos(a0) * r0 * 1.5, GYu + 0.001, pdz + Math.sin(a0) * r0], [0.3, 0.04, 0.035], 1); } }
+      for (k = 0; k < 40; k++) { var smx = (k & 1 ? W + uq(3.5, 6) : -uq(3.5, 6)), smz = uq(-40, H + 4), smc = UR() < 0.7 ? [0.42, 0.36, 0.2] : [0.36, 0.1, 0.08]; wet.flat(smx - 0.06, smz, smx + 0.06, smz + uq(1.2, 3), GYu + 0.002, smc, 1); }
+      for (var kb = -1; kb <= 1; kb += 2) { var kx = kb < 0 ? -5.6 : W + 5.6; st.box(kx - 0.1, G0, -60, kx + 0.1, G0 + 0.09, H + 20, [0.2, 0.19, 0.25], 0); }
+      for (k = 0; k < 6; k++) st.flat(-5.2 + k * 0.42, H + 4.6, -5.0 + k * 0.42, H + 5.8, GYu, [0.34, 0.33, 0.4], 0.2);
+      mesh(wet.geo(), glowMat(1));
+      // a deco tower: stepped setbacks, a crown and a needle, windows as pinpricks in upright rows
+      var gtower = function (x, z, w, d, h, tiers, col, lit) {
+        var y = G0, ww = w, dd = d, th;
+        for (var tq = 0; tq < tiers; tq++) {
+          th = tq === 0 ? h * 0.55 : h * 0.45 / (tiers - 1 || 1); st.box(x - ww / 2, y, z - dd / 2, x + ww / 2, y + th, z + dd / 2, col, 0, [col[0] * 1.6, col[1] * 1.5, col[2] * 1.6]);
+          for (var wx = x - ww / 2 + 0.5; wx < x + ww / 2 - 0.4; wx += 1.0) for (var wy = y + 1.2; wy < y + th - 0.8; wy += 1.5) if (UR() < lit) uw.quad([wx, wy, z + dd / 2 + 0.03], [wx + 0.3, wy, z + dd / 2 + 0.03], [wx + 0.3, wy + 0.55, z + dd / 2 + 0.03], [wx, wy + 0.55, z + dd / 2 + 0.03], WINY, 1);
+          var sx = x < UMX ? x + ww / 2 + 0.03 : x - ww / 2 - 0.03;
+          for (var wz = z - dd / 2 + 0.5; wz < z + dd / 2 - 0.4; wz += 1.0) for (wy = y + 1.2; wy < y + th - 0.8; wy += 1.5) if (UR() < lit) { if (x < UMX) uw.quad([sx, wy, wz + 0.3], [sx, wy, wz], [sx, wy + 0.55, wz], [sx, wy + 0.55, wz + 0.3], WINY, 1); else uw.quad([sx, wy, wz], [sx, wy, wz + 0.3], [sx, wy + 0.55, wz + 0.3], [sx, wy + 0.55, wz], WINY, 1); }
+          y += th; ww *= 0.72; dd *= 0.72;
+        }
+        st.prism(x, z, ww * 0.62, y, y + h * 0.12, 8, col, 0, null, ww * 0.2); st.prism(x, z, ww * 0.2, y + h * 0.12, y + h * 0.3, 6, col, 0, null, 0.02); st.box(x - 0.05, y + h * 0.3, z - 0.05, x + 0.05, y + h * 0.42, z + 0.05, col, 0);
+      };
+      for (k = 0; k < 16; k++) gtower(UMX + (k - 7.5) * 13 + uq(-3, 3), uq(-150, -95), uq(8, 13), uq(8, 13), uq(45, 95), 3 + ((UR() * 2) | 0), INK, 0.2);
+      for (k = 0; k < 12; k++) { ux = UMX + (k - 5.5) * 11 + uq(-3, 3); uz = uq(-88, -58); if (uclear(ux - 5, uz - 5, ux + 5, uz + 5)) gtower(ux, uz, uq(6, 9), uq(6, 9), uq(26, 52), 3, [0.09, 0.08, 0.14], 0.24); }
+      for (k = 0; k < 14; k++) { var sgn2 = k & 1 ? 1 : -1; ux = sgn2 < 0 ? uq(-58, -24) : W + uq(24, 58); uz = uq(-50, H + 20); if (uclear(ux - 5, uz - 5, ux + 5, uz + 5)) gtower(ux, uz, uq(6, 9), uq(6, 9), uq(22, 44), 2 + ((UR() * 2) | 0), [0.1, 0.09, 0.15], 0.26); }
+      // brick walk-ups down both sides of the street: tall cream windows, a cornice, a fire escape, something on the roof
+      var hotel = false, walk = function (x0, z0, x1, z1, hb) {
+        var face = (x0 + x1) / 2 < UMX ? 1 : -1, fx = face > 0 ? x1 : x0, bc = [BRICK[0] * uq(0.8, 1.15), BRICK[1] * uq(0.85, 1.2), BRICK[2] * uq(0.85, 1.2)], wy2, wq;
+        st.box(x0, G0, z0, x1, hb, z1, bc, 0, [0.1, 0.08, 0.1]); st.box(x0 - 0.12, hb - 0.3, z0 - 0.12, x1 + 0.12, hb + 0.1, z1 + 0.12, [bc[0] * 0.6, bc[1] * 0.6, bc[2] * 0.6], 0, [0.1, 0.08, 0.1]); sh(x0, z0, x1, z1, 0, hb);
+        for (wy2 = 1.3; wy2 < hb - 1.3; wy2 += 1.7) {
+          for (wq = x0 + 0.5; wq < x1 - 0.9; wq += 1.25) { if (UR() < 0.5) uw.quad([wq, wy2, z1 + 0.02], [wq + 0.55, wy2, z1 + 0.02], [wq + 0.55, wy2 + 0.95, z1 + 0.02], [wq, wy2 + 0.95, z1 + 0.02], CREAM, 1); else st.quad([wq, wy2, z1 + 0.02], [wq + 0.55, wy2, z1 + 0.02], [wq + 0.55, wy2 + 0.95, z1 + 0.02], [wq, wy2 + 0.95, z1 + 0.02], [0.06, 0.05, 0.09], 0); }
+          for (wq = z0 + 0.5; wq < z1 - 0.9; wq += 1.25) { var lit2 = UR() < 0.45, tg2 = lit2 ? uw : st, tc2 = lit2 ? CREAM : [0.06, 0.05, 0.09], fx2 = fx + face * 0.02; if (face > 0) tg2.quad([fx2, wy2, wq + 0.55], [fx2, wy2, wq], [fx2, wy2 + 0.95, wq], [fx2, wy2 + 0.95, wq + 0.55], tc2, lit2 ? 1 : 0); else tg2.quad([fx2, wy2, wq], [fx2, wy2, wq + 0.55], [fx2, wy2 + 0.95, wq + 0.55], [fx2, wy2 + 0.95, wq], tc2, lit2 ? 1 : 0); }
+          st.box(Math.min(fx, fx + face * 0.5), wy2 - 0.14, z0 + 1.0, Math.max(fx, fx + face * 0.5), wy2 - 0.08, z0 + 3.4, [0.05, 0.05, 0.07], 0); st.box(fx + face * 0.46, wy2 - 0.08, z0 + 1.0, fx + face * 0.5, wy2 + 0.5, z0 + 3.4, [0.05, 0.05, 0.07], 0);   // fire escape landings
+        }
+        var rx = uq(x0 + 1, x1 - 1), rz = uq(z0 + 1, z1 - 1); if (UR() < 0.6) { st.prism(rx, rz, 0.6, hb + 1.0, hb + 2.3, 8, [0.14, 0.1, 0.12], 0, null, 0.6); st.prism(rx, rz, 0.66, hb + 2.3, hb + 2.8, 8, [0.1, 0.08, 0.1], 0, null, 0.03); for (wq = 0; wq < 4; wq++) st.box(rx + (wq & 1 ? 0.42 : -0.46), hb, rz + (wq & 2 ? 0.42 : -0.46), rx + (wq & 1 ? 0.46 : -0.42), hb + 1.0, rz + (wq & 2 ? 0.46 : -0.42), [0.06, 0.05, 0.07], 0); } else st.box(rx - 0.5, hb, rz - 0.4, rx + 0.5, hb + 1.5, rz + 0.4, [0.14, 0.1, 0.12], 0);
+        // a gargoyle crouched on the corner that looks down at the green
+        var gx2 = fx + face * 0.12, gz2 = z1 + 0.05; st.box(gx2 - 0.22, hb + 0.1, gz2 - 0.3, gx2 + 0.22, hb + 0.5, gz2 + 0.1, INK, 0); st.prism(gx2 + face * 0.12, gz2, 0.16, hb + 0.5, hb + 0.78, 5, INK, 0, null, 0.08); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 - 0.6, hb + 1.0, gz2 - 0.5], [gx2 - 0.15, hb + 0.2, gz2 - 0.3], INK, 0); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 - 0.15, hb + 0.2, gz2 - 0.3], [gx2 - 0.6, hb + 1.0, gz2 - 0.5], INK, 0); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 + 0.15, hb + 0.2, gz2 - 0.3], [gx2 + 0.6, hb + 1.0, gz2 - 0.5], INK, 0); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 + 0.6, hb + 1.0, gz2 - 0.5], [gx2 + 0.15, hb + 0.2, gz2 - 0.3], INK, 0);
+        if (!hotel && hb > 8 && z1 < H - 2 && z1 > 2) {   // one upright sign in the street
+          hotel = true; var hx2 = fx + face * 0.55, hz2 = z1 - 0.4, sg2 = new GB(); st.box(hx2 - 0.42, hb - 6.6, hz2 - 0.1, hx2 + 0.42, hb - 0.9, hz2 + 0.1, [0.08, 0.07, 0.08], 0); st.box(Math.min(fx, hx2), hb - 1.6, hz2 - 0.04, Math.max(fx, hx2), hb - 1.5, hz2 + 0.04, INK, 0); st.box(Math.min(fx, hx2), hb - 5.9, hz2 - 0.04, Math.max(fx, hx2), hb - 5.8, hz2 + 0.04, INK, 0);
+          sg2.quad([hx2 - 0.36, hb - 6.5, hz2 + 0.11], [hx2 + 0.36, hb - 6.5, hz2 + 0.11], [hx2 + 0.36, hb - 1.0, hz2 + 0.11], [hx2 - 0.36, hb - 1.0, hz2 + 0.11], [0.95, 1.0, 0.42], 1); glow(sg2, 0.25, 0.5, 1.15, 1);
+          'HOTEL'.split('').forEach(function (ch2, q8) { var lg2 = new GB(); word(lg2, ch2, hx2, hb - 2.05 - q8 * 1.05, hz2 + 0.125, 0.085, 0.11, [0.05, 0.04, 0.05]); for (var e2 = 0; e2 < lg2.p.length / 3; e2++) { st.p.push(lg2.p[e2 * 3], lg2.p[e2 * 3 + 1], lg2.p[e2 * 3 + 2]); st.n.push(0, 0, 1); st.c.push(0.03, 0.03, 0.04); st.e.push(1); } });
+          hole.lamps.push({ x: hx2, z: hz2 + 1.6, px: -99, y: hb - 5, at: 0.25, col: [0.95, 1.0, 0.42], rad: 5, sign: true, on: 0 });
+        }
+      };
+      for (var sdu = -1; sdu <= 1; sdu += 2) for (uz = H + 6; uz > -46; ) { var bd = uq(6, 9), bw2 = uq(6, 9), bh = uq(6.5, 13), bx = sdu < 0 ? -6.2 - uq(0, 1.5) - bw2 : W + 6.2 + uq(0, 1.5); if (uclear(bx, uz - bd, bx + bw2, uz)) walk(bx, uz - bd, bx + bw2, uz, bh); uz -= bd + (UR() < 0.3 ? 2.6 : 0.4); }
+      // the elevated line crossing beyond the cup, on black iron
+      var EZ = -2.7, EY = 4.7; st.box(-90, EY, EZ - 1.0, W + 90, EY + 0.3, EZ + 1.0, [0.07, 0.06, 0.09], 0, [0.12, 0.1, 0.14]); st.box(-90, EY + 0.3, EZ + 0.9, W + 90, EY + 0.75, EZ + 0.96, INK, 0);
+      for (ux = -87; ux < W + 90; ux += 6.5) { if (ux > -1.5 && ux < W + 1.5) continue; st.box(ux - 0.14, G0, EZ - 0.95, ux + 0.14, EY, EZ - 0.67, INK, 0); st.box(ux - 0.14, G0, EZ + 0.67, ux + 0.14, EY, EZ + 0.95, INK, 0); st.box(ux - 0.1, EY - 1.5, EZ - 0.7, ux + 0.1, EY - 1.3, EZ + 0.7, INK, 0); sh(ux - 0.14, EZ - 0.95, ux + 0.14, EZ + 0.95, 0, EY); }
+      var tS = new GB(), tG = new GB(), TL = 5.2; for (k = 0; k < 4; k++) { var tx0 = k * (TL + 0.3); tS.box(tx0, EY + 0.35, EZ - 0.75, tx0 + TL, EY + 1.9, EZ + 0.75, [0.1, 0.1, 0.14], 0, [0.16, 0.15, 0.2]); for (var tw5 = 0.4; tw5 < TL - 0.7; tw5 += 0.85) tG.quad([tx0 + tw5, EY + 0.95, EZ + 0.76], [tx0 + tw5 + 0.55, EY + 0.95, EZ + 0.76], [tx0 + tw5 + 0.55, EY + 1.5, EZ + 0.76], [tx0 + tw5, EY + 1.5, EZ + 0.76], CREAM, 1); }
+      var tm1 = mesh(tS.geo(), worldMat), tm2 = mesh(tG.geo(), glowMat(1)); tm1.frustumCulled = tm2.frustumCulled = false; hole.cars = [{ m: tm1, v: 4.2, span: 260, ax: 'x', off: -130 }, { m: tm2, v: 4.2, span: 260, ax: 'x', off: -130 }];
+      // old saloon cars at the kerb
+      for (k = 0; k < 4; k++) { s = spot(Math.floor(uq(2, H - 2)), k & 1 ? 1 : -1, 2.6 + uq(0, 0.5), 1.2); if (!s) continue; var cc = [0.07, 0.07, 0.11]; st.box(s[0] - 0.45, 0.02, s[1] - 1.1, s[0] + 0.45, 0.42, s[1] + 1.1, cc, 0, [0.12, 0.12, 0.18]); st.prism(s[0], s[1] + 0.1, 0.52, 0.42, 0.78, 8, cc, 0, [0.14, 0.14, 0.2], 0.36); sh(s[0] - 0.45, s[1] - 1.1, s[0] + 0.45, s[1] + 1.1, 0, 0.6); uw.quad([s[0] - 0.36, 0.2, s[1] + 1.11], [s[0] - 0.2, 0.2, s[1] + 1.11], [s[0] - 0.2, 0.34, s[1] + 1.11], [s[0] - 0.36, 0.34, s[1] + 1.11], CREAM, 1); uw.quad([s[0] + 0.2, 0.2, s[1] + 1.11], [s[0] + 0.36, 0.2, s[1] + 1.11], [s[0] + 0.36, 0.34, s[1] + 1.11], [s[0] + 0.2, 0.34, s[1] + 1.11], CREAM, 1); }
+      glow(uw, 0.25, 0.8, 1.25, 1);
+      // the sky: a pale moon, torn black cloud across it, bats turning round it
+      var MXc = UMX - 26, MYc = 78, MZc = -250, mgb = new GB(), cgb = new GB(), bgb = new GB();
+      for (k = 0; k < 28; k++) { var m0 = k / 28 * 6.283, m1 = (k + 1) / 28 * 6.283; mgb.tri([MXc, MYc, MZc], [MXc + Math.cos(m0) * 17, MYc + Math.sin(m0) * 17, MZc], [MXc + Math.cos(m1) * 17, MYc + Math.sin(m1) * 17, MZc], [1.0, 0.94, 0.86], 1); }
+      for (k = 0; k < 9; k++) { var cxc = UMX + uq(-170, 170), cyc = uq(48, 150), cL = uq(50, 120), cT = uq(3, 8), cz2 = MZc + 4 + k * 0.5, seg = 14, prevT = 0, prevB = 0; if (k === 0) { cxc = MXc + 6; cyc = MYc + 3; } if (k === 1) { cxc = MXc - 22; cyc = MYc - 9; }
+        for (var cs = 0; cs <= seg; cs++) { var cu = cs / seg, env = Math.pow(Math.sin(cu * Math.PI), 0.7), tt = cT * env * uq(0.55, 1.3), tb = cT * 0.45 * env * uq(0.4, 1.2), cx0 = cxc - cL / 2 + cu * cL, cyy = cyc + (cu - 0.5) * cL * 0.12; if (cs) cgb.quad([cx0 - cL / seg, cyy - cL * 0.12 / seg - prevB, cz2], [cx0, cyy - tb, cz2], [cx0, cyy + tt, cz2], [cx0 - cL / seg, cyy - cL * 0.12 / seg + prevT, cz2], [0.035, 0.012, 0.02], 1); prevT = tt; prevB = tb; } }
+      var mm2 = mesh(mgb.geo(), nfm()), cm2 = mesh(cgb.geo(), nfm()); mm2.frustumCulled = cm2.frustumCulled = false; mm2.renderOrder = -7; cm2.renderOrder = -6;
+      for (k = 0; k < 8; k++) { var ba = k / 8 * 6.283 + uq(-0.3, 0.3), br = uq(22, 44), bxx = Math.cos(ba) * br, byy = Math.sin(ba) * br, bs = uq(1.6, 2.8), tx2 = -Math.sin(ba), ty2 = Math.cos(ba), nx2 = Math.cos(ba), ny2 = Math.sin(ba), bp = function (u, v) { return [bxx + tx2 * u * bs + nx2 * v * bs, byy + ty2 * u * bs + ny2 * v * bs, 0]; };
+        [[bp(0, 0), bp(-1.5, 0.5), bp(-0.6, -0.25)], [bp(0, 0), bp(0.6, -0.25), bp(1.5, 0.5)], [bp(-0.25, 0.1), bp(0, 0.45), bp(0.25, 0.1)]].forEach(function (t3) { bgb.tri(t3[0], t3[1], t3[2], [0.02, 0.01, 0.015], 1); bgb.tri(t3[0], t3[2], t3[1], [0.02, 0.01, 0.015], 1); }); }
+      var bm3 = mesh(bgb.geo(), nfm()); bm3.position.set(MXc, MYc, MZc + 12); bm3.frustumCulled = false; (hole.spins = hole.spins || []).push({ g: bm3, v: 0.07 });
     } else if (theme === 'void') {
       /* the other side: a lane hanging in deep space. Depth comes in layers: a slab under the lane on four tethers of light, a gate behind the cup,
          a tunnel of slowly turning rings running away past it, crystals drifting at every height, a city of pillars on a lit grid far below, a ringed planet */
@@ -1404,7 +1475,7 @@ var GFX = (function () {
       var m = new THREE.Mesh(g.geo(), worldMat); m.position.set(b.x, fy(b.x, b.z), b.z); grp.add(m); hole.bars.push(m);
     });
     // pins stand until a fast ball takes them down
-    world.pins.forEach(function (pn) { var g = new THREE.Group(); g.position.set(pn.x, fy(pn.x, pn.z), pn.z); g.add(new THREE.Mesh(pinGeo, worldMat)); grp.add(g); hole.pins.push({ g: g, t: -1, dx: 0, dz: 1, y0: fy(pn.x, pn.z) }); if (!pn.up) { hole.pins[hole.pins.length - 1].t = 1; } });
+    world.pins.forEach(function (pn) { var g = new THREE.Group(); g.position.set(pn.x, fy(pn.x, pn.z), pn.z); g.add(new THREE.Mesh(pinGeo, worldMat)); grp.add(g); hole.pins.push({ g: g, t: -1, dx: 0, dz: 1, y0: fy(pn.x, pn.z), x0: pn.x, z0: pn.z, far: 0, yaw: 0 }); if (!pn.up) { hole.pins[hole.pins.length - 1].t = 1; } });
     // cup: black disc that grows with prizes, amber ring, magnet ring, red flag
     var cd = new GB(); cd.prism(0, 0, 0.24, 0, 0, 10, COL.shadow, 1);
     hole.cupDisc = mesh(cd.geo(), glowMat(1)); hole.cupDisc.position.set(cup.x, 0.009 + fy(cup.x, cup.z), cup.z);
@@ -1432,7 +1503,7 @@ var GFX = (function () {
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
     if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); hole.prize.userData.y0 = fy(world.prize.x, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); m.userData.y0 = fy(t.x, t.z); grp.add(m); hole.tix.push(m); });
-    camera.far = open ? 520 : 160; camera.updateProjectionMatrix();   // the Summit looks out over a sea of cloud to far peaks
+    camera.far = open || theme === 'under' ? 520 : 160; camera.updateProjectionMatrix();   // the Summit looks out over a sea of cloud to far peaks
     hole.mood = MOOD[theme] || null; skyGroup.visible = !indoor; rain.visible = !indoor && !hole.mood; skyline.forEach(function (m) { m.visible = !hole.mood; });
     shared.uGrain.value = hole.mood ? hole.mood.grain : 0.04; skyMat.uniforms.uSkyGr.value = hole.mood ? hole.mood.skyGr : 0;
     setPower(p, mods);
@@ -1452,7 +1523,12 @@ var GFX = (function () {
       hole.magRing.visible = mods.magnetR > 0; hole.magRing.scale.set(mods.magnetR || 1, 1, mods.magnetR || 1);
     }
   }
-  function knockPin(i, dx, dz) { var pn = hole && hole.pins[i]; if (pn && pn.t < 0) { pn.t = 0; pn.dx = dx; pn.dz = dz; } }
+  var QY = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+  function knockPin(i, dx, dz, sp) {   // a struck pin is thrown: it tips over, skids off at a slight angle and spins as it goes
+    var pn = hole && hole.pins[i]; if (!pn || pn.t >= 0) return;
+    var j = (Math.random() - 0.5) * 1.1, cj = Math.cos(j), sj = Math.sin(j);
+    pn.t = 0; pn.dx = dx * cj - dz * sj; pn.dz = dx * sj + dz * cj; pn.far = Math.min(1.5, 0.3 + 0.2 * (sp || 2)) * (0.6 + 0.6 * Math.random()); pn.yaw = (Math.random() - 0.5) * 9;
+  }
 
   /* ---------- particles and aim line ---------- */
   function burst(x, y, z, col, n, spd, up) {
@@ -1550,8 +1626,10 @@ var GFX = (function () {
     if (hole.setter) hole.setter.bar.position.y = 0.75 - awake * 0.55 * (0.5 + 0.5 * Math.sin(time * 1.1 + hole.setter.ph));
     hole.bars.forEach(function (m, k) { m.rotation.y = -barState(w.bars[k], s.t).a; });
     hole.pins.forEach(function (pn) {
-      if (pn.t < 0) return; if (pn.t < 1) pn.t = Math.min(1, pn.t + dt * 4.5);
-      var e = 1 - (1 - pn.t) * (1 - pn.t); AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); pn.g.position.y = (pn.y0 || 0) + 0.07 * e;
+      if (pn.t < 0) return; if (pn.t < 3) pn.t = Math.min(3, pn.t + dt * 4.5);
+      var tt = Math.min(1, pn.t), e = 1 - (1 - tt) * (1 - tt), sl = 1 - Math.exp(-1.6 * pn.t), hop = Math.sin(Math.min(1, pn.t / 1.4) * Math.PI);
+      AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); QY.setFromAxisAngle(UPV, (pn.yaw || 0) * sl); pn.g.quaternion.premultiply(QY);
+      pn.g.position.set(pn.x0 + pn.dx * (pn.far || 0) * sl, (pn.y0 || 0) + 0.07 * e + 0.22 * hop * Math.min(1, pn.far || 0), pn.z0 + pn.dz * (pn.far || 0) * sl);
     });
     if (hole.prize) { hole.prize.visible = !w.prize.got; hole.prize.rotation.y = time * 1.6; hole.prize.position.y = (hole.prize.userData.y0 || 0) + 0.5 + 0.06 * Math.sin(time * 2.4); }
     hole.tix.forEach(function (m, k) { m.visible = !w.tickets[k].got; m.rotation.y = time * 2.5 + k; m.position.y = (m.userData.y0 || 0) + 0.24 + 0.04 * Math.sin(time * 3 + k); });
@@ -1562,7 +1640,7 @@ var GFX = (function () {
       var b = balls[i], bm = ballPool[i], sm = shadowPool[i];
       if (b && b.alive && !b.sunk && !(b.delay > 0)) {
         var y = b.air > 0 && b.airT > 0 ? 2.6 * (1 - b.air / b.airT) * (b.air / b.airT) : 0;
-        bm.visible = sm.visible = true; var gy = floorAt(w, b.x, b.z), by = b.y === undefined ? gy : b.y; bm.position.set(b.x, BALL_R * 1.3 + y + by, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
+        bm.visible = sm.visible = true; var gy = floorAt(w, b.x, b.z), by = b.y === undefined ? gy : b.y; bm.scale.setScalar(bigBall ? 2.3 : 1.3); bm.position.set(b.x, BALL_R * (bigBall ? 2.3 : 1.3) + y + by, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
         bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.07 + (y + by - gy) * 0.62, 0.007 + gy, b.z - 0.05 - (y + by - gy) * 0.46);
         if (p >= 0.75 && Math.hypot(b.vx, b.vz) > 2.5 && Math.random() < 0.5) burst(b.x, 0.1 + y, b.z, i & 1 ? COL.amber : COL.bone, 1, 0.3, 0.3);
       } else { bm.visible = sm.visible = false; }
@@ -1835,5 +1913,5 @@ var GFX = (function () {
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();

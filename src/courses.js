@@ -3,7 +3,7 @@
 var HOLES = 9;
 var COURSES = [
   {
-    id: 'road', name: 'Roadside Putt-Putt', slug: 'EXT. ROADSIDE PUTT-PUTT - NIGHT', indoor: false, ease: 2, d: [0, 0.5], counts: [1, 1, 1, 1, 2, 2, 2, 2, 3], plainFirst: true, need: null,
+    id: 'road', end: 'LAST CALL', name: 'Roadside Putt-Putt', slug: 'EXT. ROADSIDE PUTT-PUTT - NIGHT', indoor: false, ease: 2, d: [0, 0.5], counts: [1, 1, 1, 1, 2, 2, 2, 2, 3], plainFirst: true, need: null,
     blurb: 'Windmill sweepers, sand and a pond or two. The dinosaur watches.',
     open: 'The course closed at midnight. I let myself in.',
     lines: ['The rain kept time. I kept score.', 'Somewhere a lamp buzzed like it knew something.', 'Every hole in this town has an angle.', 'The fairway was wet and the odds were worse.',
@@ -11,7 +11,7 @@ var COURSES = [
     stages: ['The lamps down the fairway buzzed awake. The OPEN sign went red.', 'The string lights came up slow, like a bad memory.', 'The dinosaur opened one eye. I pretended not to notice.', 'The rails lit up end to end. The whole lot was awake now.']
   },
   {
-    id: 'bowl', name: 'The Bowling Alley', slug: 'INT. BOWLING ALLEY - NIGHT', indoor: true, ease: 2, d: [0.15, 0.7], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
+    id: 'bowl', end: 'FINAL FRAME', name: 'The Bowling Alley', slug: 'INT. BOWLING ALLEY - NIGHT', indoor: true, ease: 2, d: [0.15, 0.7], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
     blurb: 'Oiled lanes run long. Gutters swallow. Pins pay.',
     open: 'The alley smelled like floor wax and old luck.',
     lines: ['The lanes were oiled. So was everybody who ever worked here.', 'Ten pins stood in the dark like a jury.', 'The gutter was patient. It could afford to be.', 'A ball rolls true on oil. Too true.',
@@ -19,7 +19,7 @@ var COURSES = [
     stages: ['The lights over the lanes came on, one pool at a time.', 'The BOWL sign hummed back to life.', 'Behind the wall, the pinsetter started to move.', 'The lane edges lit up. Somebody had left the party on.']
   },
   {
-    id: 'arcade', name: 'The Arcade', slug: 'INT. ARCADE - NIGHT', indoor: true, ease: 2, d: [0.25, 0.9], counts: [1, 1, 2, 2, 2, 2, 2, 3, 3], need: 'bowl',
+    id: 'arcade', end: 'GAME OVER', name: 'The Arcade', slug: 'INT. ARCADE - NIGHT', indoor: true, ease: 2, d: [0.25, 0.9], counts: [1, 1, 2, 2, 2, 2, 2, 3, 3], need: 'bowl',
     blurb: 'Flippers on a timer. Bumpers in packs. Drains that keep what they catch.',
     open: 'Forty machines, all of them asleep. I didn\'t bring quarters.',
     lines: ['The flippers moved on their own clock. I learned to wait.', 'Every machine in here was rigged. That was the charm.', 'The bumpers hit back. Most things do.', 'The carpet had a pattern nobody could prove.',
@@ -27,7 +27,7 @@ var COURSES = [
     stages: ['The track lights clicked on overhead.', 'The cabinets booted, one screen at a time.', 'The GAME sign lit. One screen in the row glowed red.', 'The floor lit up under the rails. The arcade was open for nobody.']
   },
   {
-    id: 'roof', name: 'The Rooftop', slug: 'EXT. ROOFTOP - NIGHT', indoor: false, dry: true, fall: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
+    id: 'roof', end: 'TOP FLOOR', name: 'The Rooftop', slug: 'EXT. ROOFTOP - NIGHT', indoor: false, dry: true, fall: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
     blurb: 'Terraces, ramps and ledges forty floors up. The pools are for looking at.',
     open: 'The elevator only went to forty. The stairs went one more.',
     lines: ['The towers stood around like they had all night. They did.', 'Up here the city was quiet enough to hear itself think.', 'Every terrace stepped down to somewhere.', 'The pool held the whole sky and wanted the ball too.',
@@ -35,7 +35,7 @@ var COURSES = [
     stages: ['The lamps along the deck came on, warm as a match.', 'A few windows across the way came on too.', 'Down by the parapet the searchlight woke and started looking.', 'The rails lit end to end. The roof was open for nobody.']
   },
   {
-    id: 'deck', name: 'The Sun Deck', slug: 'EXT. SUN DECK - FIRST LIGHT', indoor: false, dry: true, roll: 1, ease: 2, d: [0.15, 0.65], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'roof',
+    id: 'deck', end: 'LAND HO', name: 'The Sun Deck', slug: 'EXT. SUN DECK - FIRST LIGHT', indoor: false, dry: true, roll: 1, ease: 2, d: [0.15, 0.65], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'roof',
     blurb: 'A liner at first light. The whole deck rolls with the swell, so time your putt with the sea.',
     open: 'The ship had been at sea all night. So had I.',
     lines: ['The deck leaned one way, thought about it, and leaned back.', 'Nobody was up yet but the gulls and me.', 'The pool kept its own small weather.', 'The sea was the colour of a promise nobody made.',
@@ -43,7 +43,7 @@ var COURSES = [
     stages: ['The deck lamps came on, though the sky was already doing their job.', 'The portholes lit along the hull.', 'High on the mast the red ring caught the first sun.', 'The rails glowed end to end. The ship was open for nobody.']
   },
   {
-    id: 'glass', name: 'The Glasshouse', slug: 'INT. GLASSHOUSE - DAWN', indoor: false, dry: false, ease: 2, d: [0.2, 0.7], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'deck',
+    id: 'glass', end: 'IN BLOOM', name: 'The Glasshouse', slug: 'INT. GLASSHOUSE - DAWN', indoor: false, dry: false, ease: 2, d: [0.2, 0.7], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'deck',
     blurb: 'A greenhouse at dawn. Shallow channels carry the ball wherever the water is going.',
     open: 'The glass had fogged over in the night. Somebody left the sprinklers on.',
     lines: ['Everything in here was growing except my patience.', 'The water knew where it was going. I envied it.', 'A palm leaned over the green like it had money on the hole.', 'Rain tapped the roof and kept the count.',
@@ -51,7 +51,7 @@ var COURSES = [
     stages: ['The hanging lamps came on, small and warm under the glass.', 'Light came through the panes in long pale bars.', 'In the middle bed the red flower opened.', 'The fountain ran and the whole house breathed out.']
   },
   {
-    id: 'summit', name: 'The Summit', slug: 'EXT. SUMMIT - SUNRISE', indoor: false, dry: true, fall: true, ease: 2, d: [0.25, 0.75], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'glass',
+    id: 'summit', end: 'FIRST LIGHT', name: 'The Summit', slug: 'EXT. SUMMIT - SUNRISE', indoor: false, dry: true, fall: true, ease: 2, d: [0.25, 0.75], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'glass',
     blurb: 'Islands of rock above the clouds at sunrise. Where the green ends there is only sky, so jump it.',
     open: 'The path ran out a long way below. The course did not.',
     lines: ['The clouds lay under me like a floor nobody trusted.', 'Up here the night was already yesterday.', 'A gap is only a question about speed.', 'The wind brought the smell of snow and nothing else.',
@@ -60,13 +60,20 @@ var COURSES = [
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
+/* the Underside: finishing the Summit opens every place again from the other side. Darker, harder, with one changed rule each.
+   An Underside course is a copy of its place (`base`) under its own id, so stars, bests and a paused run are kept apart. It is not in COURSES,
+   so the town map and the tests do not list it. Roadside is the first: the streets are wet, so the ball runs on further (`slip`) */
+var UNDER = [{ base: 'road', name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 }].map(function (u) {
+  var b = COURSE_BY_ID[u.base], c = {}, k; for (k in b) c[k] = b[k]; for (k in u) c[k] = u[k];
+  c.id = 'u_' + u.base; c.under = true; c.need = 'summit'; c.dry = true; c.plainFirst = false; c.d = [Math.min(1, b.d[0] + u.up), Math.min(1, b.d[1] + u.up)]; COURSE_BY_ID[c.id] = c; return c;
+});
 
 /* what the generator is asked for on hole h (0-based) of a course */
 // the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
 var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
-if (typeof module !== 'undefined') module.exports = { COURSES: COURSES, COURSE_BY_ID: COURSE_BY_ID, HOLES: HOLES, holeCfg: holeCfg, holeSeed: holeSeed };
+if (typeof module !== 'undefined') module.exports = { UNDER: UNDER, COURSES: COURSES, COURSE_BY_ID: COURSE_BY_ID, HOLES: HOLES, holeCfg: holeCfg, holeSeed: holeSeed };

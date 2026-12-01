@@ -216,6 +216,11 @@ html.fl .ov, html.fl #hud { opacity: 0; }
 #town-cap .tc-info svg .a { stroke: var(--amber); }
 #town-cap .btn { grid-column: 2; grid-row: 1 / span 2; min-width: 112px; }
 #testpick div.wide { grid-template-columns: repeat(2, 1fr); }
+#town-wal { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; z-index: 3; min-height: 36px; min-width: 0; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; }
+#town-cap .tc-info .rep { min-width: 0; min-height: 30px; padding: 0 9px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+#town-cap .eggs { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; } #town-cap .eggs .btn { flex: 1; min-width: 0; min-height: 52px; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; }
+#town-cap .eggs .btn i { font: 11px/1 var(--mono); font-style: normal; letter-spacing: .1em; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; } #town-cap .eggs .btn.on { border-color: var(--amber); } #town-cap .eggs .btn.on i { color: var(--amber); }
+.btn.no { animation: no .3s; } @keyframes no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
 </style>
 </head>
@@ -549,7 +554,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: theme, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? 'under' : theme, base: theme, slip: cfg.slip || 1, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -743,7 +748,7 @@ function stepBall(ctx, b, dt) {
   if (w.lo) { var sk = Math.floor(b.z) * w.w + Math.floor(b.x); if (b.y === undefined) b.y = floorAt(w, b.x, b.z); if (sk >= 0 && sk < w.lo.length) slope = w.hi[sk] - w.lo[sk]; }
   var dx = cup.x - b.x, dz = cup.z - b.z, dc = Math.hypot(dx, dz) || 1e-6, pulled = false, pu = 0, i, j;
   if (!air) {
-    var fr = FRICTION * ((ct === T.SAND && !m.sandProof) ? 4.5 : ct === T.SLICK ? 0.35 : 1) * (ct === T.WATER ? 1.5 : 1);
+    var fr = FRICTION * ((ct === T.SAND && !m.sandProof) ? 4.5 : ct === T.SLICK ? 0.35 : 1) * (ct === T.WATER ? 1.5 : 1) * (w.slip || 1);   // slip: the wet streets of the Underside
     if (sp > 0) { var ns = Math.max(0, sp - fr * dt); b.vx *= ns / sp; b.vz *= ns / sp; sp = ns; }
     if (m.tilt > 0 && sp > 0.05) { b.vx += dx / dc * m.tilt * dt; b.vz += dz / dc * m.tilt * dt; }
     if (m.magnetR > 0 && dc < m.magnetR) {
@@ -834,11 +839,11 @@ function stepBall(ctx, b, dt) {
       var gd = Math.hypot(gx, gz); if (gd >= PIN_R + R || gd < 1e-6) continue;
       var gnx = gx / gd, gnz = gz / gd, gvn = b.vx * gnx + b.vz * gnz; if (gvn >= 0) continue;
       var gs = Math.hypot(b.vx, b.vz);
-      if (gs > 2.0) {
+      if (gs > 1.1) {
         // fast enough: the pin goes down and the ball carries on a little slower
         if (ctx.ghost) { if (!b.gp) b.gp = {}; if (b.gp[i]) continue; b.gp[i] = 1; }
-        else { pin.up = false; ctx.events.push({ type: 'pin', i: i, x: pin.x, z: pin.z, dx: b.vx / gs, dz: b.vz / gs, rack: pin.rack }); if (w.bonus) topple(ctx, pins, pin, -gnx, -gnz); }
-        b.vx -= 0.4 * gvn * gnx; b.vz -= 0.4 * gvn * gnz; b.vx *= 0.9; b.vz *= 0.9;
+        else { pin.up = false; ctx.events.push({ type: 'pin', i: i, x: pin.x, z: pin.z, dx: b.vx / gs, dz: b.vz / gs, rack: pin.rack, s: gs }); topple(ctx, pins, pin, -gnx, -gnz, gs); }
+        b.vx -= 0.25 * gvn * gnx; b.vz -= 0.25 * gvn * gnz; b.vx *= 0.95; b.vz *= 0.95;
       } else { b.x += gnx * (PIN_R + R - gd); b.z += gnz * (PIN_R + R - gd); bounce(ctx, b, gnx, gnz, 0, 0, 'pinb'); }
     }
   }
@@ -875,11 +880,12 @@ function bonusScore(w, b, sink) {
   return 0;
 }
 /* ten pins: a falling pin takes down the pins standing close behind it, in the line it fell */
-function topple(ctx, pins, pin, dx, dz) {
+function topple(ctx, pins, pin, dx, dz, sp) {
+  if (sp < 1.2) return;
   for (var q = 0; q < pins.length; q++) {
     var o = pins[q]; if (!o.up) continue;
-    var ex = o.x - pin.x, ez = o.z - pin.z, ed = Math.hypot(ex, ez); if (ed > 0.56 || ed < 1e-6 || (ex * dx + ez * dz) / ed < 0.6) continue;
-    o.up = false; ctx.events.push({ type: 'pin', i: q, x: o.x, z: o.z, dx: ex / ed, dz: ez / ed, rack: o.rack }); topple(ctx, pins, o, ex / ed, ez / ed);
+    var ex = o.x - pin.x, ez = o.z - pin.z, ed = Math.hypot(ex, ez); if (ed > 0.62 || ed < 1e-6 || (ex * dx + ez * dz) / ed < 0.4) continue;
+    o.up = false; ctx.events.push({ type: 'pin', i: q, x: o.x, z: o.z, dx: ex / ed, dz: ez / ed, rack: o.rack, s: sp * 0.8 }); topple(ctx, pins, o, ex / ed, ez / ed, sp * 0.8);
   }
 }
 function shotSpeed(power, m) { return VMAX * m.maxPower * Math.pow(clamp(power, 0, 1), 1.3); }
@@ -939,7 +945,7 @@ function botPlay(world) {
 var HOLES = 9;
 var COURSES = [
   {
-    id: 'road', name: 'Roadside Putt-Putt', slug: 'EXT. ROADSIDE PUTT-PUTT - NIGHT', indoor: false, ease: 2, d: [0, 0.5], counts: [1, 1, 1, 1, 2, 2, 2, 2, 3], plainFirst: true, need: null,
+    id: 'road', end: 'LAST CALL', name: 'Roadside Putt-Putt', slug: 'EXT. ROADSIDE PUTT-PUTT - NIGHT', indoor: false, ease: 2, d: [0, 0.5], counts: [1, 1, 1, 1, 2, 2, 2, 2, 3], plainFirst: true, need: null,
     blurb: 'Windmill sweepers, sand and a pond or two. The dinosaur watches.',
     open: 'The course closed at midnight. I let myself in.',
     lines: ['The rain kept time. I kept score.', 'Somewhere a lamp buzzed like it knew something.', 'Every hole in this town has an angle.', 'The fairway was wet and the odds were worse.',
@@ -947,7 +953,7 @@ var COURSES = [
     stages: ['The lamps down the fairway buzzed awake. The OPEN sign went red.', 'The string lights came up slow, like a bad memory.', 'The dinosaur opened one eye. I pretended not to notice.', 'The rails lit up end to end. The whole lot was awake now.']
   },
   {
-    id: 'bowl', name: 'The Bowling Alley', slug: 'INT. BOWLING ALLEY - NIGHT', indoor: true, ease: 2, d: [0.15, 0.7], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
+    id: 'bowl', end: 'FINAL FRAME', name: 'The Bowling Alley', slug: 'INT. BOWLING ALLEY - NIGHT', indoor: true, ease: 2, d: [0.15, 0.7], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
     blurb: 'Oiled lanes run long. Gutters swallow. Pins pay.',
     open: 'The alley smelled like floor wax and old luck.',
     lines: ['The lanes were oiled. So was everybody who ever worked here.', 'Ten pins stood in the dark like a jury.', 'The gutter was patient. It could afford to be.', 'A ball rolls true on oil. Too true.',
@@ -955,7 +961,7 @@ var COURSES = [
     stages: ['The lights over the lanes came on, one pool at a time.', 'The BOWL sign hummed back to life.', 'Behind the wall, the pinsetter started to move.', 'The lane edges lit up. Somebody had left the party on.']
   },
   {
-    id: 'arcade', name: 'The Arcade', slug: 'INT. ARCADE - NIGHT', indoor: true, ease: 2, d: [0.25, 0.9], counts: [1, 1, 2, 2, 2, 2, 2, 3, 3], need: 'bowl',
+    id: 'arcade', end: 'GAME OVER', name: 'The Arcade', slug: 'INT. ARCADE - NIGHT', indoor: true, ease: 2, d: [0.25, 0.9], counts: [1, 1, 2, 2, 2, 2, 2, 3, 3], need: 'bowl',
     blurb: 'Flippers on a timer. Bumpers in packs. Drains that keep what they catch.',
     open: 'Forty machines, all of them asleep. I didn\'t bring quarters.',
     lines: ['The flippers moved on their own clock. I learned to wait.', 'Every machine in here was rigged. That was the charm.', 'The bumpers hit back. Most things do.', 'The carpet had a pattern nobody could prove.',
@@ -963,7 +969,7 @@ var COURSES = [
     stages: ['The track lights clicked on overhead.', 'The cabinets booted, one screen at a time.', 'The GAME sign lit. One screen in the row glowed red.', 'The floor lit up under the rails. The arcade was open for nobody.']
   },
   {
-    id: 'roof', name: 'The Rooftop', slug: 'EXT. ROOFTOP - NIGHT', indoor: false, dry: true, fall: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
+    id: 'roof', end: 'TOP FLOOR', name: 'The Rooftop', slug: 'EXT. ROOFTOP - NIGHT', indoor: false, dry: true, fall: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
     blurb: 'Terraces, ramps and ledges forty floors up. The pools are for looking at.',
     open: 'The elevator only went to forty. The stairs went one more.',
     lines: ['The towers stood around like they had all night. They did.', 'Up here the city was quiet enough to hear itself think.', 'Every terrace stepped down to somewhere.', 'The pool held the whole sky and wanted the ball too.',
@@ -971,7 +977,7 @@ var COURSES = [
     stages: ['The lamps along the deck came on, warm as a match.', 'A few windows across the way came on too.', 'Down by the parapet the searchlight woke and started looking.', 'The rails lit end to end. The roof was open for nobody.']
   },
   {
-    id: 'deck', name: 'The Sun Deck', slug: 'EXT. SUN DECK - FIRST LIGHT', indoor: false, dry: true, roll: 1, ease: 2, d: [0.15, 0.65], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'roof',
+    id: 'deck', end: 'LAND HO', name: 'The Sun Deck', slug: 'EXT. SUN DECK - FIRST LIGHT', indoor: false, dry: true, roll: 1, ease: 2, d: [0.15, 0.65], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'roof',
     blurb: 'A liner at first light. The whole deck rolls with the swell, so time your putt with the sea.',
     open: 'The ship had been at sea all night. So had I.',
     lines: ['The deck leaned one way, thought about it, and leaned back.', 'Nobody was up yet but the gulls and me.', 'The pool kept its own small weather.', 'The sea was the colour of a promise nobody made.',
@@ -979,7 +985,7 @@ var COURSES = [
     stages: ['The deck lamps came on, though the sky was already doing their job.', 'The portholes lit along the hull.', 'High on the mast the red ring caught the first sun.', 'The rails glowed end to end. The ship was open for nobody.']
   },
   {
-    id: 'glass', name: 'The Glasshouse', slug: 'INT. GLASSHOUSE - DAWN', indoor: false, dry: false, ease: 2, d: [0.2, 0.7], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'deck',
+    id: 'glass', end: 'IN BLOOM', name: 'The Glasshouse', slug: 'INT. GLASSHOUSE - DAWN', indoor: false, dry: false, ease: 2, d: [0.2, 0.7], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'deck',
     blurb: 'A greenhouse at dawn. Shallow channels carry the ball wherever the water is going.',
     open: 'The glass had fogged over in the night. Somebody left the sprinklers on.',
     lines: ['Everything in here was growing except my patience.', 'The water knew where it was going. I envied it.', 'A palm leaned over the green like it had money on the hole.', 'Rain tapped the roof and kept the count.',
@@ -987,7 +993,7 @@ var COURSES = [
     stages: ['The hanging lamps came on, small and warm under the glass.', 'Light came through the panes in long pale bars.', 'In the middle bed the red flower opened.', 'The fountain ran and the whole house breathed out.']
   },
   {
-    id: 'summit', name: 'The Summit', slug: 'EXT. SUMMIT - SUNRISE', indoor: false, dry: true, fall: true, ease: 2, d: [0.25, 0.75], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'glass',
+    id: 'summit', end: 'FIRST LIGHT', name: 'The Summit', slug: 'EXT. SUMMIT - SUNRISE', indoor: false, dry: true, fall: true, ease: 2, d: [0.25, 0.75], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'glass',
     blurb: 'Islands of rock above the clouds at sunrise. Where the green ends there is only sky, so jump it.',
     open: 'The path ran out a long way below. The course did not.',
     lines: ['The clouds lay under me like a floor nobody trusted.', 'Up here the night was already yesterday.', 'A gap is only a question about speed.', 'The wind brought the smell of snow and nothing else.',
@@ -996,12 +1002,19 @@ var COURSES = [
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
+/* the Underside: finishing the Summit opens every place again from the other side. Darker, harder, with one changed rule each.
+   An Underside course is a copy of its place (`base`) under its own id, so stars, bests and a paused run are kept apart. It is not in COURSES,
+   so the town map and the tests do not list it. Roadside is the first: the streets are wet, so the ball runs on further (`slip`) */
+var UNDER = [{ base: 'road', name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 }].map(function (u) {
+  var b = COURSE_BY_ID[u.base], c = {}, k; for (k in b) c[k] = b[k]; for (k in u) c[k] = u[k];
+  c.id = 'u_' + u.base; c.under = true; c.need = 'summit'; c.dry = true; c.plainFirst = false; c.d = [Math.min(1, b.d[0] + u.up), Math.min(1, b.d[1] + u.up)]; COURSE_BY_ID[c.id] = c; return c;
+});
 
 /* what the generator is asked for on hole h (0-based) of a course */
 // the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
 var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.id, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
@@ -1061,7 +1074,7 @@ function rollOffers(owned, rng, count, unlocked) {
 var GFX = (function () {
   var skyline = [], renderer, scene, camera, shared, canvas, skyGroup, skyMat, moon, stars, gridMat, gridMesh, wire = false, baseFov = 60, worldMat, PR = 1;
   var GQ = [1, 0.6, 0.35], gq = 0, steady = false, aspect = 0.75, hole = null, power = 0, reduced = false, sunrise = 0, flash = 0, ltT = 9, thunderCb = null, rain, rainGeo, rainSeed = [], RN = 170;
-  var ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
+  var bigBall = false, ballPool = [], shadowPool = [], PN = 220, pGeo, pPos, pCol, pVel = [], pLife = [], pNext = 0, AIMN = 72, aimGeo, aimPts, pinGeo;
   var cam = { mode: 'title', p: [0, 8, 8], l: [0, 0, 0], t: 0, k: 6 };
   var V3 = function (x, y, z) { return new THREE.Vector3(x, y, z); };
 
@@ -1123,6 +1136,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], water: [0.05, 0.1, 0.32], slick: [0.2, 0.22, 0.34], rail: [0.86, 0.82, 0.8], block: [0.4, 0.15, 0.13] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], water: [0.03, 0.02, 0.08], slick: [0.36, 0.5, 0.74], rail: [0.94, 0.9, 1.0], block: [0.4, 0.32, 0.6], flow: [0.3, 0.9, 0.8] }
   };
 
@@ -1135,10 +1149,12 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], slick: [0.2, 0.22, 0.34], block: [0.4, 0.15, 0.13], lampA: [1.3, 1.0, 0.5], lampB: [1.1, 1.05, 1.2] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], slick: [0.36, 0.5, 0.74], block: [0.4, 0.32, 0.6], lampA: [1.2, 0.6, 1.2], lampB: [0.6, 0.9, 1.3] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    under: { amb: [0.36, 0.32, 0.47], key: [0.85, 0.44, 0.36], fog: [0.5, 0.06, 0.05], top: [0.62, 0.05, 0.04], bot: [0.95, 0.2, 0.08], grain: 0.13, skyGr: 0.1, fogNear: 34, fogFar: 300, stars: 0, lamp: 1 },   // the Underside: a red sky over a black city
     void: { amb: [0.5, 0.44, 0.7], key: [0.7, 0.62, 0.95], fog: [0.07, 0.03, 0.17], top: [0.015, 0.01, 0.06], bot: [0.34, 0.08, 0.42], grain: 0.07, skyGr: 0.05, fogNear: 40, fogFar: 430, stars: 1, lamp: 0.7 },   // the other side, where the mini games are
     summit: { amb: [0.6, 0.56, 0.6], key: [0.98, 0.8, 0.64], fog: [1.0, 0.82, 0.7], top: [0.36, 0.52, 0.82], bot: [1.0, 0.8, 0.6], grain: 0.1, skyGr: 0.06, fogNear: 50, fogFar: 430, stars: 0.06, lamp: 0.3 },
     glass: { amb: [0.6, 0.64, 0.56], key: [0.82, 0.74, 0.62], fog: [0.82, 0.84, 0.76], top: [0.62, 0.74, 0.78], bot: [0.98, 0.84, 0.72], grain: 0.12, skyGr: 0.07, fogNear: 30, fogFar: 150, stars: 0, lamp: 0.4 },
@@ -1218,7 +1234,8 @@ var GFX = (function () {
     W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'], A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
     M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
     S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'], K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
-    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100']
+    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+    H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'], T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100']
   };
   function word(gb, s, cx, y0, z, cw, ch, col) {
     var x0 = cx - (s.length * 6 - 1) * cw / 2;
@@ -2089,6 +2106,73 @@ var GFX = (function () {
       }); });
       hole.gardenCount = nPlants;
       hole.gqT = 0; hole.gqN = 0;
+    } else if (theme === 'under') {
+      /* the Underside (Tanner: dark, mysterious, goth noir, an underworld; his references are deco city posters: a flat red sky, black towers with
+         pinprick windows, brick walk-ups, an elevated line, a pale moon behind torn black cloud). The same course, in the city underneath */
+      var UR = mulberry32((world.seed ^ 0x90d) >>> 0), uq = function (a, b) { return a + (b - a) * UR(); }, uw = new GB(), ux, uz, UMX = W / 2;
+      var WINY = [1.5, 1.2, 0.45], CREAM = [1.35, 1.25, 0.95], BRICK = [0.36, 0.12, 0.1], INK = [0.05, 0.04, 0.08], nfm = function () { var m = glowMat(1); m.uniforms.uFogNear = { value: 1e5 }; m.uniforms.uFogFar = { value: 2e5 }; return m; };
+      st.flat(-300, -360, W + 300, H + 70, G0 - 0.01, pal.ground, 0);
+      var uclear = function (x0, z0, x1, z1) { if (x1 > -5 && x0 < W + 5 && z1 > -1.4 && z0 < H + 4) return false; for (var q7 = 0; q7 < busy.length; q7++) { var b7 = busy[q7]; if (x1 > b7[0] - 1.5 && x0 < b7[2] + 1.5 && z1 > b7[1] - 1.5 && z0 < b7[3] + 1.5) return false; } return true; };
+      // the street: wet asphalt stippled with light, puddles holding the red sky, long smears of window light, kerbs and a crossing
+      var wet = new GB(), GYu = G0 + 0.004;
+      for (k = 0; k < 2600; k++) { var spx = uq(-16, W + 16), spz = uq(-34, H + 9), sps = uq(0.015, 0.04), spc = UR() < 0.8 ? [0.5, 0.56, 0.8] : [0.9, 0.4, 0.3], spk = uq(0.25, 0.9); wet.flat(spx - sps, spz - sps, spx + sps, spz + sps, GYu, [spc[0] * spk, spc[1] * spk, spc[2] * spk], 1); }
+      for (k = 0; k < 26; k++) { var pdx = uq(-14, W + 14), pdz = uq(-30, H + 8), pdr = uq(0.5, 1.5), pds = 7 + ((UR() * 3) | 0), pda = uq(0, 6); for (var pq3 = 0; pq3 < pds; pq3++) { var a0 = pda + pq3 / pds * 6.283, a1 = pda + (pq3 + 1) / pds * 6.283, r0 = pdr * (0.7 + 0.3 * Math.sin(pq3 * 2.4 + k)), r1 = pdr * (0.7 + 0.3 * Math.sin((pq3 + 1) * 2.4 + k)); wet.tri([pdx, GYu + 0.001, pdz], [pdx + Math.cos(a1) * r1 * 1.5, GYu + 0.001, pdz + Math.sin(a1) * r1], [pdx + Math.cos(a0) * r0 * 1.5, GYu + 0.001, pdz + Math.sin(a0) * r0], [0.3, 0.04, 0.035], 1); } }
+      for (k = 0; k < 40; k++) { var smx = (k & 1 ? W + uq(3.5, 6) : -uq(3.5, 6)), smz = uq(-40, H + 4), smc = UR() < 0.7 ? [0.42, 0.36, 0.2] : [0.36, 0.1, 0.08]; wet.flat(smx - 0.06, smz, smx + 0.06, smz + uq(1.2, 3), GYu + 0.002, smc, 1); }
+      for (var kb = -1; kb <= 1; kb += 2) { var kx = kb < 0 ? -5.6 : W + 5.6; st.box(kx - 0.1, G0, -60, kx + 0.1, G0 + 0.09, H + 20, [0.2, 0.19, 0.25], 0); }
+      for (k = 0; k < 6; k++) st.flat(-5.2 + k * 0.42, H + 4.6, -5.0 + k * 0.42, H + 5.8, GYu, [0.34, 0.33, 0.4], 0.2);
+      mesh(wet.geo(), glowMat(1));
+      // a deco tower: stepped setbacks, a crown and a needle, windows as pinpricks in upright rows
+      var gtower = function (x, z, w, d, h, tiers, col, lit) {
+        var y = G0, ww = w, dd = d, th;
+        for (var tq = 0; tq < tiers; tq++) {
+          th = tq === 0 ? h * 0.55 : h * 0.45 / (tiers - 1 || 1); st.box(x - ww / 2, y, z - dd / 2, x + ww / 2, y + th, z + dd / 2, col, 0, [col[0] * 1.6, col[1] * 1.5, col[2] * 1.6]);
+          for (var wx = x - ww / 2 + 0.5; wx < x + ww / 2 - 0.4; wx += 1.0) for (var wy = y + 1.2; wy < y + th - 0.8; wy += 1.5) if (UR() < lit) uw.quad([wx, wy, z + dd / 2 + 0.03], [wx + 0.3, wy, z + dd / 2 + 0.03], [wx + 0.3, wy + 0.55, z + dd / 2 + 0.03], [wx, wy + 0.55, z + dd / 2 + 0.03], WINY, 1);
+          var sx = x < UMX ? x + ww / 2 + 0.03 : x - ww / 2 - 0.03;
+          for (var wz = z - dd / 2 + 0.5; wz < z + dd / 2 - 0.4; wz += 1.0) for (wy = y + 1.2; wy < y + th - 0.8; wy += 1.5) if (UR() < lit) { if (x < UMX) uw.quad([sx, wy, wz + 0.3], [sx, wy, wz], [sx, wy + 0.55, wz], [sx, wy + 0.55, wz + 0.3], WINY, 1); else uw.quad([sx, wy, wz], [sx, wy, wz + 0.3], [sx, wy + 0.55, wz + 0.3], [sx, wy + 0.55, wz], WINY, 1); }
+          y += th; ww *= 0.72; dd *= 0.72;
+        }
+        st.prism(x, z, ww * 0.62, y, y + h * 0.12, 8, col, 0, null, ww * 0.2); st.prism(x, z, ww * 0.2, y + h * 0.12, y + h * 0.3, 6, col, 0, null, 0.02); st.box(x - 0.05, y + h * 0.3, z - 0.05, x + 0.05, y + h * 0.42, z + 0.05, col, 0);
+      };
+      for (k = 0; k < 16; k++) gtower(UMX + (k - 7.5) * 13 + uq(-3, 3), uq(-150, -95), uq(8, 13), uq(8, 13), uq(45, 95), 3 + ((UR() * 2) | 0), INK, 0.2);
+      for (k = 0; k < 12; k++) { ux = UMX + (k - 5.5) * 11 + uq(-3, 3); uz = uq(-88, -58); if (uclear(ux - 5, uz - 5, ux + 5, uz + 5)) gtower(ux, uz, uq(6, 9), uq(6, 9), uq(26, 52), 3, [0.09, 0.08, 0.14], 0.24); }
+      for (k = 0; k < 14; k++) { var sgn2 = k & 1 ? 1 : -1; ux = sgn2 < 0 ? uq(-58, -24) : W + uq(24, 58); uz = uq(-50, H + 20); if (uclear(ux - 5, uz - 5, ux + 5, uz + 5)) gtower(ux, uz, uq(6, 9), uq(6, 9), uq(22, 44), 2 + ((UR() * 2) | 0), [0.1, 0.09, 0.15], 0.26); }
+      // brick walk-ups down both sides of the street: tall cream windows, a cornice, a fire escape, something on the roof
+      var hotel = false, walk = function (x0, z0, x1, z1, hb) {
+        var face = (x0 + x1) / 2 < UMX ? 1 : -1, fx = face > 0 ? x1 : x0, bc = [BRICK[0] * uq(0.8, 1.15), BRICK[1] * uq(0.85, 1.2), BRICK[2] * uq(0.85, 1.2)], wy2, wq;
+        st.box(x0, G0, z0, x1, hb, z1, bc, 0, [0.1, 0.08, 0.1]); st.box(x0 - 0.12, hb - 0.3, z0 - 0.12, x1 + 0.12, hb + 0.1, z1 + 0.12, [bc[0] * 0.6, bc[1] * 0.6, bc[2] * 0.6], 0, [0.1, 0.08, 0.1]); sh(x0, z0, x1, z1, 0, hb);
+        for (wy2 = 1.3; wy2 < hb - 1.3; wy2 += 1.7) {
+          for (wq = x0 + 0.5; wq < x1 - 0.9; wq += 1.25) { if (UR() < 0.5) uw.quad([wq, wy2, z1 + 0.02], [wq + 0.55, wy2, z1 + 0.02], [wq + 0.55, wy2 + 0.95, z1 + 0.02], [wq, wy2 + 0.95, z1 + 0.02], CREAM, 1); else st.quad([wq, wy2, z1 + 0.02], [wq + 0.55, wy2, z1 + 0.02], [wq + 0.55, wy2 + 0.95, z1 + 0.02], [wq, wy2 + 0.95, z1 + 0.02], [0.06, 0.05, 0.09], 0); }
+          for (wq = z0 + 0.5; wq < z1 - 0.9; wq += 1.25) { var lit2 = UR() < 0.45, tg2 = lit2 ? uw : st, tc2 = lit2 ? CREAM : [0.06, 0.05, 0.09], fx2 = fx + face * 0.02; if (face > 0) tg2.quad([fx2, wy2, wq + 0.55], [fx2, wy2, wq], [fx2, wy2 + 0.95, wq], [fx2, wy2 + 0.95, wq + 0.55], tc2, lit2 ? 1 : 0); else tg2.quad([fx2, wy2, wq], [fx2, wy2, wq + 0.55], [fx2, wy2 + 0.95, wq + 0.55], [fx2, wy2 + 0.95, wq], tc2, lit2 ? 1 : 0); }
+          st.box(Math.min(fx, fx + face * 0.5), wy2 - 0.14, z0 + 1.0, Math.max(fx, fx + face * 0.5), wy2 - 0.08, z0 + 3.4, [0.05, 0.05, 0.07], 0); st.box(fx + face * 0.46, wy2 - 0.08, z0 + 1.0, fx + face * 0.5, wy2 + 0.5, z0 + 3.4, [0.05, 0.05, 0.07], 0);   // fire escape landings
+        }
+        var rx = uq(x0 + 1, x1 - 1), rz = uq(z0 + 1, z1 - 1); if (UR() < 0.6) { st.prism(rx, rz, 0.6, hb + 1.0, hb + 2.3, 8, [0.14, 0.1, 0.12], 0, null, 0.6); st.prism(rx, rz, 0.66, hb + 2.3, hb + 2.8, 8, [0.1, 0.08, 0.1], 0, null, 0.03); for (wq = 0; wq < 4; wq++) st.box(rx + (wq & 1 ? 0.42 : -0.46), hb, rz + (wq & 2 ? 0.42 : -0.46), rx + (wq & 1 ? 0.46 : -0.42), hb + 1.0, rz + (wq & 2 ? 0.46 : -0.42), [0.06, 0.05, 0.07], 0); } else st.box(rx - 0.5, hb, rz - 0.4, rx + 0.5, hb + 1.5, rz + 0.4, [0.14, 0.1, 0.12], 0);
+        // a gargoyle crouched on the corner that looks down at the green
+        var gx2 = fx + face * 0.12, gz2 = z1 + 0.05; st.box(gx2 - 0.22, hb + 0.1, gz2 - 0.3, gx2 + 0.22, hb + 0.5, gz2 + 0.1, INK, 0); st.prism(gx2 + face * 0.12, gz2, 0.16, hb + 0.5, hb + 0.78, 5, INK, 0, null, 0.08); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 - 0.6, hb + 1.0, gz2 - 0.5], [gx2 - 0.15, hb + 0.2, gz2 - 0.3], INK, 0); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 - 0.15, hb + 0.2, gz2 - 0.3], [gx2 - 0.6, hb + 1.0, gz2 - 0.5], INK, 0); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 + 0.15, hb + 0.2, gz2 - 0.3], [gx2 + 0.6, hb + 1.0, gz2 - 0.5], INK, 0); st.tri([gx2, hb + 0.45, gz2 - 0.25], [gx2 + 0.6, hb + 1.0, gz2 - 0.5], [gx2 + 0.15, hb + 0.2, gz2 - 0.3], INK, 0);
+        if (!hotel && hb > 8 && z1 < H - 2 && z1 > 2) {   // one upright sign in the street
+          hotel = true; var hx2 = fx + face * 0.55, hz2 = z1 - 0.4, sg2 = new GB(); st.box(hx2 - 0.42, hb - 6.6, hz2 - 0.1, hx2 + 0.42, hb - 0.9, hz2 + 0.1, [0.08, 0.07, 0.08], 0); st.box(Math.min(fx, hx2), hb - 1.6, hz2 - 0.04, Math.max(fx, hx2), hb - 1.5, hz2 + 0.04, INK, 0); st.box(Math.min(fx, hx2), hb - 5.9, hz2 - 0.04, Math.max(fx, hx2), hb - 5.8, hz2 + 0.04, INK, 0);
+          sg2.quad([hx2 - 0.36, hb - 6.5, hz2 + 0.11], [hx2 + 0.36, hb - 6.5, hz2 + 0.11], [hx2 + 0.36, hb - 1.0, hz2 + 0.11], [hx2 - 0.36, hb - 1.0, hz2 + 0.11], [0.95, 1.0, 0.42], 1); glow(sg2, 0.25, 0.5, 1.15, 1);
+          'HOTEL'.split('').forEach(function (ch2, q8) { var lg2 = new GB(); word(lg2, ch2, hx2, hb - 2.05 - q8 * 1.05, hz2 + 0.125, 0.085, 0.11, [0.05, 0.04, 0.05]); for (var e2 = 0; e2 < lg2.p.length / 3; e2++) { st.p.push(lg2.p[e2 * 3], lg2.p[e2 * 3 + 1], lg2.p[e2 * 3 + 2]); st.n.push(0, 0, 1); st.c.push(0.03, 0.03, 0.04); st.e.push(1); } });
+          hole.lamps.push({ x: hx2, z: hz2 + 1.6, px: -99, y: hb - 5, at: 0.25, col: [0.95, 1.0, 0.42], rad: 5, sign: true, on: 0 });
+        }
+      };
+      for (var sdu = -1; sdu <= 1; sdu += 2) for (uz = H + 6; uz > -46; ) { var bd = uq(6, 9), bw2 = uq(6, 9), bh = uq(6.5, 13), bx = sdu < 0 ? -6.2 - uq(0, 1.5) - bw2 : W + 6.2 + uq(0, 1.5); if (uclear(bx, uz - bd, bx + bw2, uz)) walk(bx, uz - bd, bx + bw2, uz, bh); uz -= bd + (UR() < 0.3 ? 2.6 : 0.4); }
+      // the elevated line crossing beyond the cup, on black iron
+      var EZ = -2.7, EY = 4.7; st.box(-90, EY, EZ - 1.0, W + 90, EY + 0.3, EZ + 1.0, [0.07, 0.06, 0.09], 0, [0.12, 0.1, 0.14]); st.box(-90, EY + 0.3, EZ + 0.9, W + 90, EY + 0.75, EZ + 0.96, INK, 0);
+      for (ux = -87; ux < W + 90; ux += 6.5) { if (ux > -1.5 && ux < W + 1.5) continue; st.box(ux - 0.14, G0, EZ - 0.95, ux + 0.14, EY, EZ - 0.67, INK, 0); st.box(ux - 0.14, G0, EZ + 0.67, ux + 0.14, EY, EZ + 0.95, INK, 0); st.box(ux - 0.1, EY - 1.5, EZ - 0.7, ux + 0.1, EY - 1.3, EZ + 0.7, INK, 0); sh(ux - 0.14, EZ - 0.95, ux + 0.14, EZ + 0.95, 0, EY); }
+      var tS = new GB(), tG = new GB(), TL = 5.2; for (k = 0; k < 4; k++) { var tx0 = k * (TL + 0.3); tS.box(tx0, EY + 0.35, EZ - 0.75, tx0 + TL, EY + 1.9, EZ + 0.75, [0.1, 0.1, 0.14], 0, [0.16, 0.15, 0.2]); for (var tw5 = 0.4; tw5 < TL - 0.7; tw5 += 0.85) tG.quad([tx0 + tw5, EY + 0.95, EZ + 0.76], [tx0 + tw5 + 0.55, EY + 0.95, EZ + 0.76], [tx0 + tw5 + 0.55, EY + 1.5, EZ + 0.76], [tx0 + tw5, EY + 1.5, EZ + 0.76], CREAM, 1); }
+      var tm1 = mesh(tS.geo(), worldMat), tm2 = mesh(tG.geo(), glowMat(1)); tm1.frustumCulled = tm2.frustumCulled = false; hole.cars = [{ m: tm1, v: 4.2, span: 260, ax: 'x', off: -130 }, { m: tm2, v: 4.2, span: 260, ax: 'x', off: -130 }];
+      // old saloon cars at the kerb
+      for (k = 0; k < 4; k++) { s = spot(Math.floor(uq(2, H - 2)), k & 1 ? 1 : -1, 2.6 + uq(0, 0.5), 1.2); if (!s) continue; var cc = [0.07, 0.07, 0.11]; st.box(s[0] - 0.45, 0.02, s[1] - 1.1, s[0] + 0.45, 0.42, s[1] + 1.1, cc, 0, [0.12, 0.12, 0.18]); st.prism(s[0], s[1] + 0.1, 0.52, 0.42, 0.78, 8, cc, 0, [0.14, 0.14, 0.2], 0.36); sh(s[0] - 0.45, s[1] - 1.1, s[0] + 0.45, s[1] + 1.1, 0, 0.6); uw.quad([s[0] - 0.36, 0.2, s[1] + 1.11], [s[0] - 0.2, 0.2, s[1] + 1.11], [s[0] - 0.2, 0.34, s[1] + 1.11], [s[0] - 0.36, 0.34, s[1] + 1.11], CREAM, 1); uw.quad([s[0] + 0.2, 0.2, s[1] + 1.11], [s[0] + 0.36, 0.2, s[1] + 1.11], [s[0] + 0.36, 0.34, s[1] + 1.11], [s[0] + 0.2, 0.34, s[1] + 1.11], CREAM, 1); }
+      glow(uw, 0.25, 0.8, 1.25, 1);
+      // the sky: a pale moon, torn black cloud across it, bats turning round it
+      var MXc = UMX - 26, MYc = 78, MZc = -250, mgb = new GB(), cgb = new GB(), bgb = new GB();
+      for (k = 0; k < 28; k++) { var m0 = k / 28 * 6.283, m1 = (k + 1) / 28 * 6.283; mgb.tri([MXc, MYc, MZc], [MXc + Math.cos(m0) * 17, MYc + Math.sin(m0) * 17, MZc], [MXc + Math.cos(m1) * 17, MYc + Math.sin(m1) * 17, MZc], [1.0, 0.94, 0.86], 1); }
+      for (k = 0; k < 9; k++) { var cxc = UMX + uq(-170, 170), cyc = uq(48, 150), cL = uq(50, 120), cT = uq(3, 8), cz2 = MZc + 4 + k * 0.5, seg = 14, prevT = 0, prevB = 0; if (k === 0) { cxc = MXc + 6; cyc = MYc + 3; } if (k === 1) { cxc = MXc - 22; cyc = MYc - 9; }
+        for (var cs = 0; cs <= seg; cs++) { var cu = cs / seg, env = Math.pow(Math.sin(cu * Math.PI), 0.7), tt = cT * env * uq(0.55, 1.3), tb = cT * 0.45 * env * uq(0.4, 1.2), cx0 = cxc - cL / 2 + cu * cL, cyy = cyc + (cu - 0.5) * cL * 0.12; if (cs) cgb.quad([cx0 - cL / seg, cyy - cL * 0.12 / seg - prevB, cz2], [cx0, cyy - tb, cz2], [cx0, cyy + tt, cz2], [cx0 - cL / seg, cyy - cL * 0.12 / seg + prevT, cz2], [0.035, 0.012, 0.02], 1); prevT = tt; prevB = tb; } }
+      var mm2 = mesh(mgb.geo(), nfm()), cm2 = mesh(cgb.geo(), nfm()); mm2.frustumCulled = cm2.frustumCulled = false; mm2.renderOrder = -7; cm2.renderOrder = -6;
+      for (k = 0; k < 8; k++) { var ba = k / 8 * 6.283 + uq(-0.3, 0.3), br = uq(22, 44), bxx = Math.cos(ba) * br, byy = Math.sin(ba) * br, bs = uq(1.6, 2.8), tx2 = -Math.sin(ba), ty2 = Math.cos(ba), nx2 = Math.cos(ba), ny2 = Math.sin(ba), bp = function (u, v) { return [bxx + tx2 * u * bs + nx2 * v * bs, byy + ty2 * u * bs + ny2 * v * bs, 0]; };
+        [[bp(0, 0), bp(-1.5, 0.5), bp(-0.6, -0.25)], [bp(0, 0), bp(0.6, -0.25), bp(1.5, 0.5)], [bp(-0.25, 0.1), bp(0, 0.45), bp(0.25, 0.1)]].forEach(function (t3) { bgb.tri(t3[0], t3[1], t3[2], [0.02, 0.01, 0.015], 1); bgb.tri(t3[0], t3[2], t3[1], [0.02, 0.01, 0.015], 1); }); }
+      var bm3 = mesh(bgb.geo(), nfm()); bm3.position.set(MXc, MYc, MZc + 12); bm3.frustumCulled = false; (hole.spins = hole.spins || []).push({ g: bm3, v: 0.07 });
     } else if (theme === 'void') {
       /* the other side: a lane hanging in deep space. Depth comes in layers: a slab under the lane on four tethers of light, a gate behind the cup,
          a tunnel of slowly turning rings running away past it, crystals drifting at every height, a city of pillars on a lit grid far below, a ringed planet */
@@ -2462,7 +2546,7 @@ var GFX = (function () {
       var m = new THREE.Mesh(g.geo(), worldMat); m.position.set(b.x, fy(b.x, b.z), b.z); grp.add(m); hole.bars.push(m);
     });
     // pins stand until a fast ball takes them down
-    world.pins.forEach(function (pn) { var g = new THREE.Group(); g.position.set(pn.x, fy(pn.x, pn.z), pn.z); g.add(new THREE.Mesh(pinGeo, worldMat)); grp.add(g); hole.pins.push({ g: g, t: -1, dx: 0, dz: 1, y0: fy(pn.x, pn.z) }); if (!pn.up) { hole.pins[hole.pins.length - 1].t = 1; } });
+    world.pins.forEach(function (pn) { var g = new THREE.Group(); g.position.set(pn.x, fy(pn.x, pn.z), pn.z); g.add(new THREE.Mesh(pinGeo, worldMat)); grp.add(g); hole.pins.push({ g: g, t: -1, dx: 0, dz: 1, y0: fy(pn.x, pn.z), x0: pn.x, z0: pn.z, far: 0, yaw: 0 }); if (!pn.up) { hole.pins[hole.pins.length - 1].t = 1; } });
     // cup: black disc that grows with prizes, amber ring, magnet ring, red flag
     var cd = new GB(); cd.prism(0, 0, 0.24, 0, 0, 10, COL.shadow, 1);
     hole.cupDisc = mesh(cd.geo(), glowMat(1)); hole.cupDisc.position.set(cup.x, 0.009 + fy(cup.x, cup.z), cup.z);
@@ -2490,7 +2574,7 @@ var GFX = (function () {
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
     if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); hole.prize.userData.y0 = fy(world.prize.x, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); m.userData.y0 = fy(t.x, t.z); grp.add(m); hole.tix.push(m); });
-    camera.far = open ? 520 : 160; camera.updateProjectionMatrix();   // the Summit looks out over a sea of cloud to far peaks
+    camera.far = open || theme === 'under' ? 520 : 160; camera.updateProjectionMatrix();   // the Summit looks out over a sea of cloud to far peaks
     hole.mood = MOOD[theme] || null; skyGroup.visible = !indoor; rain.visible = !indoor && !hole.mood; skyline.forEach(function (m) { m.visible = !hole.mood; });
     shared.uGrain.value = hole.mood ? hole.mood.grain : 0.04; skyMat.uniforms.uSkyGr.value = hole.mood ? hole.mood.skyGr : 0;
     setPower(p, mods);
@@ -2510,7 +2594,12 @@ var GFX = (function () {
       hole.magRing.visible = mods.magnetR > 0; hole.magRing.scale.set(mods.magnetR || 1, 1, mods.magnetR || 1);
     }
   }
-  function knockPin(i, dx, dz) { var pn = hole && hole.pins[i]; if (pn && pn.t < 0) { pn.t = 0; pn.dx = dx; pn.dz = dz; } }
+  var QY = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+  function knockPin(i, dx, dz, sp) {   // a struck pin is thrown: it tips over, skids off at a slight angle and spins as it goes
+    var pn = hole && hole.pins[i]; if (!pn || pn.t >= 0) return;
+    var j = (Math.random() - 0.5) * 1.1, cj = Math.cos(j), sj = Math.sin(j);
+    pn.t = 0; pn.dx = dx * cj - dz * sj; pn.dz = dx * sj + dz * cj; pn.far = Math.min(1.5, 0.3 + 0.2 * (sp || 2)) * (0.6 + 0.6 * Math.random()); pn.yaw = (Math.random() - 0.5) * 9;
+  }
 
   /* ---------- particles and aim line ---------- */
   function burst(x, y, z, col, n, spd, up) {
@@ -2608,8 +2697,10 @@ var GFX = (function () {
     if (hole.setter) hole.setter.bar.position.y = 0.75 - awake * 0.55 * (0.5 + 0.5 * Math.sin(time * 1.1 + hole.setter.ph));
     hole.bars.forEach(function (m, k) { m.rotation.y = -barState(w.bars[k], s.t).a; });
     hole.pins.forEach(function (pn) {
-      if (pn.t < 0) return; if (pn.t < 1) pn.t = Math.min(1, pn.t + dt * 4.5);
-      var e = 1 - (1 - pn.t) * (1 - pn.t); AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); pn.g.position.y = (pn.y0 || 0) + 0.07 * e;
+      if (pn.t < 0) return; if (pn.t < 3) pn.t = Math.min(3, pn.t + dt * 4.5);
+      var tt = Math.min(1, pn.t), e = 1 - (1 - tt) * (1 - tt), sl = 1 - Math.exp(-1.6 * pn.t), hop = Math.sin(Math.min(1, pn.t / 1.4) * Math.PI);
+      AX.set(pn.dz, 0, -pn.dx); pn.g.quaternion.setFromAxisAngle(AX, e * 1.5); QY.setFromAxisAngle(UPV, (pn.yaw || 0) * sl); pn.g.quaternion.premultiply(QY);
+      pn.g.position.set(pn.x0 + pn.dx * (pn.far || 0) * sl, (pn.y0 || 0) + 0.07 * e + 0.22 * hop * Math.min(1, pn.far || 0), pn.z0 + pn.dz * (pn.far || 0) * sl);
     });
     if (hole.prize) { hole.prize.visible = !w.prize.got; hole.prize.rotation.y = time * 1.6; hole.prize.position.y = (hole.prize.userData.y0 || 0) + 0.5 + 0.06 * Math.sin(time * 2.4); }
     hole.tix.forEach(function (m, k) { m.visible = !w.tickets[k].got; m.rotation.y = time * 2.5 + k; m.position.y = (m.userData.y0 || 0) + 0.24 + 0.04 * Math.sin(time * 3 + k); });
@@ -2620,7 +2711,7 @@ var GFX = (function () {
       var b = balls[i], bm = ballPool[i], sm = shadowPool[i];
       if (b && b.alive && !b.sunk && !(b.delay > 0)) {
         var y = b.air > 0 && b.airT > 0 ? 2.6 * (1 - b.air / b.airT) * (b.air / b.airT) : 0;
-        bm.visible = sm.visible = true; var gy = floorAt(w, b.x, b.z), by = b.y === undefined ? gy : b.y; bm.position.set(b.x, BALL_R * 1.3 + y + by, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
+        bm.visible = sm.visible = true; var gy = floorAt(w, b.x, b.z), by = b.y === undefined ? gy : b.y; bm.scale.setScalar(bigBall ? 2.3 : 1.3); bm.position.set(b.x, BALL_R * (bigBall ? 2.3 : 1.3) + y + by, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
         bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.07 + (y + by - gy) * 0.62, 0.007 + gy, b.z - 0.05 - (y + by - gy) * 0.46);
         if (p >= 0.75 && Math.hypot(b.vx, b.vz) > 2.5 && Math.random() < 0.5) burst(b.x, 0.1 + y, b.z, i & 1 ? COL.amber : COL.bone, 1, 0.3, 0.3);
       } else { bm.visible = sm.visible = false; }
@@ -2893,7 +2984,7 @@ var GFX = (function () {
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();
 
 'use strict';
@@ -3131,6 +3222,7 @@ var SND = (function () {
   function setRain(v) { rainV = v; if (!ac) return; rainG.gain.setTargetAtTime(0.55 * v, ac.currentTime, 1.2); roomG.gain.setTargetAtTime(v < 0.5 ? 0.03 : 0, ac.currentTime, 1.2); }
 
   /* ---------- playing along: what happens on the green lands on the beat grid and leaves a short echo in the groove ---------- */
+  var pinT = 0, pinOff = 0;
   var KIT = ['k', 's', 'r', 'k', 'h', 's', 'r', 'h'];   // successive wall hits in one stroke walk this kit: kick, snare, rim, kick, hat...
   function grid() { return 60 / track.bpm / 8; }   // a thirty-second note
   function snap(t) { var g = grid(); return nextT + Math.ceil((t - nextT) / g - 1e-6) * g; }   // the next grid line at or after t
@@ -3144,8 +3236,8 @@ var SND = (function () {
     else if (v === 'c') { osc('square', H(540), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); osc('square', H(800), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); }  // cowbell
   }
   /* play a voice on the next grid line (one of each voice per line at most) and remember it so the beat echoes it for two bars */
-  function land(v, vel, m) {
-    var tq = snap(ac.currentTime + 0.004), key = v + Math.round(tq * 1000), sd = grid() * 2, abs = step + Math.round((tq - nextT) / sd);
+  function land(v, vel, m, off) {
+    var tq = snap(ac.currentTime + 0.004 + (off || 0)), key = v + Math.round(tq * 1000), sd = grid() * 2, abs = step + Math.round((tq - nextT) / sd);
     if (slot[key]) return; slot[key] = 1; if (++slotN > 80) { slot = {}; slotN = 0; }
     hit(v, tq + (track.kind === 'lofi' && v !== 'k' ? Math.random() * 0.018 : 0), vel, m);   // the lo-fi kit drags a hair behind the beat
     ghost.push({ s: ((abs % 16) + 16) % 16, bar: bar + Math.floor(abs / 16), v: v, vel: vel, m: m, life: 2 }); if (ghost.length > 8) ghost.shift();
@@ -3182,7 +3274,10 @@ var SND = (function () {
     bumper: function () { land('b', 1, deg(curD + [0, 2, 4][Math.floor(Math.random() * 3)], 0)); },   // a bell on a note of the chord playing now
     bar: function () { land('c', 0.9); },
     land: function () { land('k', 0.8); },
-    pin: function () { land('w', 0.9, pent(pinN++ % 5, 0)); },   // each pin is a woodblock, one step up the scale
+    pin: function (t) {
+      if (t - pinT < 0.1) pinOff += grid(); else pinOff = 0;
+      pinT = t; land('w', 0.9, pent(pinN % 5, 0), pinOff); land(KIT[pinN++ % KIT.length], 0.8, undefined, pinOff);
+    },   // each pin is a woodblock, one step up the scale
     strike: function (t) { t = snap(t); for (var i = 0; i < 5; i++) noise(t + i * 0.045 + Math.random() * 0.02, 0.06, sfx, 0.1, 'bandpass', 900 + Math.random() * 900, null, 4); [0, 2, 4].forEach(function (n, i) { osc('sine', pent(n, 0), t + 0.12 + i * 0.06, 0.9, sfx, 0.09, 0.01, 0.6); }); },
     pipe: function (t) { var q = snap(t), h = 30 / track.bpm; osc('sine', H(520), q, h, sfx, 0.13, 0.01, 0.1, 0, 140); osc('sine', H(140), q + h, h * 0.8, sfx, 0.12, 0.01, 0.1, 0, 520); },   // down for half a beat, back up for the next
     splash: function (t) { noise(t, 0.35, sfx, 0.12, 'lowpass', 1500, 300, 0.7, 0.02); osc('sine', H(520), t, 0.3, sfx, 0.12, 0.005, 0.15, 0, 90); tone.frequency.setTargetAtTime(baseTone * 0.2, t, 0.03); tone.frequency.setTargetAtTime(baseTone, t + 60 / track.bpm, 0.4); },   // the whole mix goes under water for a beat
@@ -3221,7 +3316,7 @@ var SND = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
-  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, stars: {}, hidden: {}, seenOpen: {}, bonus: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, stars: {}, hidden: {}, seenOpen: {}, bonus: {}, seen: {}, seenHaz: {}, openAll: false, paused: {}, wallet: 0, eggs: {} };
   var cv, slugT = 0, toastT = 0;
   /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
   var ICON = {
@@ -3254,7 +3349,7 @@ var SND = (function () {
 
   /* ---------- save: unlocks and records live on this device ---------- */
   function loadSave() {
-    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused', 'stars', 'hidden', 'seenOpen', 'bonus'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused', 'stars', 'hidden', 'seenOpen', 'bonus', 'eggs'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll, S.wallet = +d.wallet || 0; } catch (e) { /* storage is optional */ }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
   function checkUnlocks() {
@@ -3264,7 +3359,7 @@ var SND = (function () {
     return out;
   }
   var TEST = /[?&#]test\b/.test(location.search + location.hash);   // parnoir.club/?test opens a picker for any hole of any place, for playtesting
-  function courseOpen(c) { return !c.need || S.openAll || TEST || (S.reached[c.need] || 0) >= 5; }
+  function courseOpen(c) { return !c.need || S.openAll || TEST || (c.under ? !!S.cleared[c.need] : (S.reached[c.need] || 0) >= 5); }
 
   /* the music runs ahead of the lights: it builds with every hole as well as every prize */
   function mpower() { var r = G.run; return r ? clamp(0.25 + r.hole * 0.1 + upgradeCount(r.owned) * 0.125, 0, 1) : 0.25; }
@@ -3334,8 +3429,8 @@ var SND = (function () {
     h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
     h.balls = [restBall(h.pos)]; h.bonus = bw ? bw.bonus : null;
     var rest = []; if (tour) for (i = r.hole + 3; i < HOLES; i++) rest.push(worldFor(r, i));   // a new run opens with a fly-over of the holes still to come
-    GFX.buildHole(w, p, r.mods, cl, bw ? [] : [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)], rest); GFX.setMode('play'); if (fall) GFX.fallShot(w); else if (rest.length) GFX.tourShot(w); else GFX.introShot(w);
-    SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0, !!r.bright); r.bright = false; SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
+    GFX.buildHole(w, p, r.mods, cl, bw ? [] : [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)], rest); GFX.setMode('play'); if (S.eggs.wire === 1) GFX.setWire(true); GFX.setBig(S.eggs.big === 1); if (fall) GFX.fallShot(w); else if (rest.length) GFX.tourShot(w); else GFX.introShot(w);
+    SND.setTrack(c.base || c.id, (Math.random() * 1e9) | 0, r.lift || 0, !!r.bright); r.bright = false; SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
     $('b-map').classList.remove('on');
     $('b-steady').hidden = !w.roll; $('b-steady').classList.toggle('on', !!S.flags.steady);   // the rip cord: only on a deck that rolls
     $('b-steady').classList.toggle('nudge', !!w.roll && !S.flags.cordSeen); if (w.roll && !S.flags.cordSeen) { S.flags.cordSeen = true; save(); }   // it glows the first time, so it is found before anyone feels queasy
@@ -3357,7 +3452,7 @@ var SND = (function () {
   }
 
   function shoot(ang, pw) {
-    var h = G.h, m = G.run.mods, v = shotSpeed(pw, m);
+    var h = G.h, m = G.run.mods, v = shotSpeed(h.world.bonus ? 0.7 + 0.3 * pw : pw, m);   // a mini game lane is long: any pull reaches the far end, a harder one goes deeper
     var wait = h.t - (h.restT || 0); G.run.pace = clamp((G.run.pace || 0) * 0.6 + clamp((4.5 - wait) / 3.5, -1, 1) * 0.4, -1, 1); SND.setPace(G.run.pace);   // quick shots push the groove on, long looks let it settle
     h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
     h.strokeT = 0; h.sinkT = 0; h.printer = 0; h.pin = 0; h.boosts = m.boost; h.hops = m.hop; h.banks = 0; h.rackSwing = [];
@@ -3383,7 +3478,7 @@ var SND = (function () {
     for (i = 0; i < h.balls.length; i++) { var bb = h.balls[i]; if (bb.stopped && bb.alive && !bb.sunk && hitBars(h.ctx, bb) && Math.hypot(bb.vx, bb.vz) > 0.3) bb.stopped = false; stepBall(h.ctx, bb, STEP); }
     if (h.ctx.newBalls.length) { for (i = 0; i < h.ctx.newBalls.length; i++) if (h.balls.length < MAX_BALLS) h.balls.push(h.ctx.newBalls[i]); h.ctx.newBalls.length = 0; }
   }
-  function earn(n) { G.run.tickets += n; G.run.earned += n; G.h.gain += n; hudTix(true); }
+  function earn(n) { G.run.tickets += n; G.run.earned += n; G.h.gain += n; S.wallet += n; hudTix(true); }   // every ticket also goes in the wallet, which is kept between runs
   function events() {
     var h = G.h, m = G.run.mods, ev = h.ctx.events, C = GFX.COL;
     for (var i = 0; i < ev.length; i++) {
@@ -3392,10 +3487,11 @@ var SND = (function () {
       else if (e.type === 'bumper') { SND.play('bumper'); S.stats.bump++; GFX.burst(e.x, 0.2, e.z, C.amber, 6, 2, 2); if (m.pinball && h.pin < 4 * m.pinball) { h.pin++; earn(1); } }
       else if (e.type === 'bar') SND.play('bar');
       else if (e.type === 'pin') {
-        GFX.knockPin(e.i, e.dx, e.dz); SND.play('pin'); S.stats.pins++; GFX.burst(e.x, 0.3, e.z, C.bone, 4, 1.6, 2.5);
+        GFX.knockPin(e.i, e.dx, e.dz, e.s); SND.play('pin'); S.stats.pins++; GFX.burst(e.x, 0.3, e.z, C.bone, 7, 2.2, 3);
+        if (h.pinTick % 2 === 0) SND.layer(h.layers = (h.layers || 0) + 1);   // pins wake the track: every second one adds a layer for the rest of the hole
         if (++h.pinTick % 3 === 0) earn(1);
         h.rackSwing[e.rack] = (h.rackSwing[e.rack] || 0) + 1;
-        if (h.rackSwing[e.rack] === h.rackTotal[e.rack]) { h.strikes++; S.flags.strike = true; earn(2); SND.play('strike'); GFX.burst(e.x, 0.4, e.z, C.red, 26, 3, 5); }
+        if (h.rackSwing[e.rack] === h.rackTotal[e.rack]) { h.strikes++; S.flags.strike = true; earn(2); SND.play('strike'); SND.layer(h.layers = (h.layers || 0) + 2); GFX.burst(e.x, 0.4, e.z, C.red, 26, 3, 5); }
       }
       else if (e.type === 'splash') { SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
       else if (e.type === 'skip') { SND.play('skip'); GFX.burst(e.x, 0.05, e.z, C.splash, 5, 1.2, 2); }
@@ -3418,25 +3514,25 @@ var SND = (function () {
     var h = G.h; if (h.phase !== 'rolling') return;
     if (h.sinkT > 0) h.sinkT += dt;
     var moving = h.pending.length > 0;
-    for (var i = 0; i < h.balls.length; i++) { var b = h.balls[i]; if (b.alive && !b.sunk && !b.stopped) moving = true; }
+    for (var i = 0; i < h.balls.length; i++) { var b = h.balls[i]; if (b.alive && !b.sunk && !b.stopped) { moving = true; if (S.eggs.trail === 1 && Math.hypot(b.vx, b.vz) > 0.6 && (h.trailT = (h.trailT || 0) + dt) > 0.035) { h.trailT = 0; GFX.burst(b.x, 0.14 + (b.y || 0), b.z, [1, 0.72, 0.2], 1, 0.25, 0.5); } } }   // the comet: a tail of sparks behind the ball
     if (!moving || h.strokeT > 14 || h.sinkT > 2.2) endStroke();
   }
   /* a mini game room: one putt, and where the ball ends up is the score. It pays in tickets and the best is kept */
   var BONUS_OF = { road: 'skee', bowl: 'pins', roof: 'drop', deck: 'shuffle', glass: 'rapids', summit: 'jump' }, BONUS_ALL = ['skee', 'pins', 'drop', 'shuffle', 'rapids', 'jump'];
   function startBonus(kind) {
-    kind = kind || BONUS_OF[G.run.course] || BONUS_ALL[Math.abs(G.run.seed | 0) % BONUS_ALL.length];   // the Arcade has every machine: its hidden cup opens any of them
+    kind = kind || BONUS_OF[(COURSE_BY_ID[G.run.course] || {}).base || G.run.course] || BONUS_ALL[Math.abs(G.run.seed | 0) % BONUS_ALL.length];   // the Arcade has every machine: its hidden cup opens any of them
     var w = bonusWorld(kind, G.run.seed); if (!w) return nextStart();
     startHole(false, false, w); GFX.warpShot(w); $('hint').hidden = true;
   }
   function nextStart() { G.run.hole++; startHole(true); }   // back from the other side: the camera falls onto the next hole
   function bonusDone() {
     var h = G.h, r = G.run, rb = h.balls.filter(function (b) { return b.alive && !b.sunk; })[0], pts = bonusScore(h.world, rb, h.sunk > 0 ? { ring: h.ringPts || 50 } : null), gain = Math.max(1, pts / 10);
-    h.phase = 'done'; h.balls = []; r.strokes = Math.max(0, r.strokes - h.strokes); r.tickets += gain; r.earned += gain;
+    h.phase = 'done'; h.balls = []; r.strokes = Math.max(0, r.strokes - h.strokes); r.tickets += gain; r.earned += gain; S.wallet += gain;
     S.bonus[h.bonus] = Math.max(S.bonus[h.bonus] || 0, pts); save();
     $('st-name').textContent = pts ? String(pts) : 'MISS'; $('st-stars').innerHTML = ''; $('st-sub').textContent = ''; $('st-line').textContent = '';
     $('st-lines').innerHTML = '<li class="new"><span class="tk"></span><b>+' + gain + '</b></li>' + (S.bonus[h.bonus] === pts && pts ? '<li>' + icon('hidden') + '<b>BEST</b></li>' : '');
     G.screen = 'stamp'; hud(); hudTix(true); $('stamp').hidden = false;
-    G.after = function () { later(function () { cut('', nextStart, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000); };
+    G.after = function () { later(function () { cut('', r.replay ? function () { G.run = null; G.h = null; GFX.setMode('play'); courses(); } : nextStart, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000); };
     G.stampT = later(afterStamp, (SND.beat(1.2) + 1.6) * 1000);
   }
   function endStroke() {
@@ -3477,14 +3573,14 @@ var SND = (function () {
     if (h.gain) lines.push(['ON THE GREEN', '+' + h.gain]);
     if (diff > 0) { spareD -= diff; r.lost += diff; }
     r.lift = clamp((r.lift || 0) + (diff < 0 ? 1 : diff > 1 ? -1 : 0), -2, 3);   // play well and the next hole's track sits a step higher
-    r.tickets += gain; r.earned += gain;
+    r.tickets += gain; r.earned += gain; S.wallet += gain;
     var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
     var dead = r.spare < 0, last = r.hole === HOLES - 1;
     if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
     var bits = picked ? 0 : 1 | (diff <= 0 ? 2 : 0) | (h.world.tickets.length && h.world.tickets.every(function (t) { return t.got; }) ? 4 : 0), foundHid = false;
     if (!picked && h.strokes === 1) bits = 7;   // a hole in one is always three stars   // three stars: holed out, par or better, every ticket on the green
     { var sc = S.stars[r.course] = S.stars[r.course] || []; sc[r.hole] = (sc[r.hole] || 0) | bits; }
-    if (h.hid && !picked) { foundHid = !S.hidden[r.course]; S.hidden[r.course] = (S.hidden[r.course] || 0) + 1; gain += 5; r.tickets += 5; r.earned += 5; }
+    if (h.hid && !picked) { foundHid = !S.hidden[r.course]; S.hidden[r.course] = (S.hidden[r.course] || 0) + 1; gain += 5; r.tickets += 5; r.earned += 5; S.wallet += 5; }
     var won = !picked && h.prizeA ? grant(h.alt ? h.prizeB : h.prizeA) : null;   // the cup you sank decides the prize
     var fresh = checkUnlocks(); save();
     $('st-name').textContent = scoreName(s, diff, picked);
@@ -3519,12 +3615,12 @@ var SND = (function () {
     if (won) { GFX.setMode('win'); GFX.setWire(true); SND.play('win'); SND.setPower(1); SND.setRain(0); }
     else { GFX.setMode('title'); GFX.setPower(0, r.mods); SND.setPower(0); SND.play('over'); }
     $('end-slug').textContent = c.slug.replace('NIGHT', won ? 'DAWN' : 'LATER');
-    $('end-title').textContent = won ? 'CASE CLOSED' : 'LIGHTS OUT';
+    $('end-title').textContent = won ? (c.end || 'CASE CLOSED') : 'LIGHTS OUT';
     $('end-sub').textContent = won ? (c.indoor ? 'Nine holes down. Somebody upstairs hit the house lights.' : c.dry ? 'Nine holes down. Across the way, the last window went dark.' : 'Nine holes down. The rain quit. Somewhere east, the sky started to turn.') : 'Out of spare strokes on hole ' + (r.hole + 1) + ' of ' + HOLES + '. The night didn\'t care.';
     $('end-stats').innerHTML = '<li><span>Strokes</span><b>' + r.strokes + '</b></li><li><span>Prizes</span><b>' + upgradeCount(r.owned) + '</b></li>';
     var news = [];
     if (r.news.length) news.push('New prizes unlocked: ' + r.news.join(', ') + '.');
-    if (nxt && courseOpen(nxt) && (S.reached[c.id] || 0) >= 5 ) { news.push(nxt.name + ' is open.'); }
+    if (!c.under && nxt && courseOpen(nxt) && (S.reached[c.id] || 0) >= 5 ) { news.push(nxt.name + ' is open.'); }
     if (won && S.best[c.id] === r.strokes) news.push('Best night here: ' + r.strokes + ' strokes.');
     $('end-news').textContent = news.join(' '); show('ov-end');
   }
@@ -3548,18 +3644,37 @@ var SND = (function () {
     var hereI = -1; list.forEach(function (it, q) { if (S.paused[it.id]) hereI = q; }); if (hereI < 0) list.forEach(function (it, q) { if (it.open && !it.done) hereI = q; }); if (hereI < 0) list.forEach(function (it, q) { if (it.open) hereI = q; });
     if (hereI >= 0) { var hid2 = list[hereI].id; list[hereI].here = true; list[hereI].next = S.paused[hid2] ? S.paused[hid2].hole : Math.min(HOLES - 1, (S.reached && S.reached[hid2]) || 0); }
     save(); GFX.buildTown(list); GFX.setMode('town'); townSel = null;
-    $('courses').innerHTML = '<div id="town-hits">' + COURSES.map(function (c) { return '<button class="hit" data-pick="' + c.id + '" aria-label="' + esc(c.name) + '"></button>'; }).join('') + '</div><div id="town-cap" hidden></div>';
+    $('courses').innerHTML = '<div id="town-hits">' + COURSES.map(function (c) { return '<button class="hit" data-pick="' + c.id + '" aria-label="' + esc(c.name) + '"></button>'; }).join('') + '</div><button class="btn" id="town-wal" data-booth="1" aria-label="Ticket booth"></button><div id="town-cap" hidden></div>'; walletChip();
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
-    if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('') + '<p>MINI GAMES</p><div class="wide">' + BONUS_ALL.map(function (k) { return '<button class="btn" data-bonus="' + k + '">' + { skee: 'SKEE-BALL', pins: 'TEN PINS', drop: 'LONG DROP', shuffle: 'SHUFFLEBOARD', rapids: 'RAPIDS', jump: 'LONG JUMP' }[k] + '</button>'; }).join('') + '</div>';
+    if (TEST) $('testpick').innerHTML = COURSES.concat(UNDER).map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('') + '<p>MINI GAMES</p><div class="wide">' + BONUS_ALL.map(function (k) { return '<button class="btn" data-bonus="' + k + '">' + { skee: 'SKEE-BALL', pins: 'TEN PINS', drop: 'LONG DROP', shuffle: 'SHUFFLEBOARD', rapids: 'RAPIDS', jump: 'LONG JUMP' }[k] + '</button>'; }).join('') + '</div>';
     show('ov-courses');
     if (hereI >= 0) townPick(list[hereI].id);   // open on the place you are up to, not the middle of the map
+  }
+  /* tickets have a job: they are kept in a wallet between runs. A found mini game can be played again from the map for a few, and the
+     ticket booth (the wallet, top right of the map) sells a few surprises. Nobody is told what a surprise is until it is bought */
+  var REPLAY = 5, EGGS = [{ id: 'big', name: 'BIG BALL', cost: 25 }, { id: 'trail', name: 'COMET', cost: 40 }, { id: 'wire', name: 'NIGHT VISION', cost: 60 }];
+  function walletChip() { var el = $('town-wal'); if (el) el.innerHTML = '<span class="tk"></span><b>' + S.wallet + '</b>'; }
+  function short(el) { if (!el) return; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); SND.play('click'); }
+  function booth() {
+    var cap = $('town-cap'); if (!cap) return; townSel = null; GFX.townFocus(-1); cap.hidden = false;
+    cap.innerHTML = '<b class="tc-name">TICKET BOOTH</b><span class="tc-info"><span class="tk"></span><i>' + S.wallet + '</i></span><div class="eggs">' + EGGS.map(function (e) {
+      var st = S.eggs[e.id]; return '<button class="btn egg' + (st === 1 ? ' on' : '') + '" data-egg="' + e.id + '">' + (st ? esc(e.name) + '<i>' + (st === 1 ? 'ON' : 'OFF') + '</i>' : '?<i><span class="tk"></span>' + e.cost + '</i>') + '</button>'; }).join('') + '</div>';
+  }
+  function eggTap(id, el) {
+    var e = EGGS.filter(function (q) { return q.id === id; })[0]; if (!e) return;
+    if (S.eggs[id]) S.eggs[id] = S.eggs[id] === 1 ? 2 : 1; else { if (S.wallet < e.cost) return short(el); S.wallet -= e.cost; S.eggs[id] = 1; SND.play('ace'); }
+    save(); walletChip(); booth();
+  }
+  function replay(id, el) {
+    if (S.wallet < REPLAY) return short(el); S.wallet -= REPLAY; save(); SND.init();
+    cut('', function () { G.run = { course: id, seed: (Math.random() * 2147483647) | 0, hole: 0, spare: SPARE0, tickets: 0, owned: {}, strokes: 0, aces: 0, earned: 0, lost: 0, news: [], replay: true }; G.sun = 0; GFX.setSunrise(0); startBonus(); });
   }
   function townPick(id) {
     var c = id ? COURSE_BY_ID[id] : null, cap = $('town-cap'); if (!cap) return; townSel = c ? c.id : null;
     GFX.townFocus(c ? COURSES.indexOf(c) : -1); cap.hidden = !c; if (!c) return;
     var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, sn = 0; (S.stars[c.id] || []).forEach(function (b2) { sn += (b2 & 1) + (b2 >> 1 & 1) + (b2 >> 2 & 1); });
-    cap.innerHTML = '<b class="tc-name">' + esc(c.name) + '</b><span class="tc-info">' + (open ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg><i>' + sn + '/' + HOLES * 3 + '</i>' + (S.hidden[c.id] ? icon('hidden') : '') + (S.paused[c.id] ? '<i>HOLE ' + (S.paused[c.id].hole + 1) + '</i>' : S.best[c.id] ? '<i>BEST ' + S.best[c.id] + '</i>' : '') : '<i>HOLE 5 AT ' + esc(need.name.toUpperCase()) + '</i>') + '</span>' +
+    cap.innerHTML = '<b class="tc-name">' + esc(c.name) + '</b><span class="tc-info">' + (open ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg><i>' + sn + '/' + HOLES * 3 + '</i>' + (S.hidden[c.id] ? '<button class="btn rep" data-replay="' + c.id + '" aria-label="Play the mini game for ' + REPLAY + ' tickets">' + icon('hidden') + '<span class="tk"></span><b>' + REPLAY + '</b></button>' : '') + (S.paused[c.id] ? '<i>HOLE ' + (S.paused[c.id].hole + 1) + '</i>' : S.best[c.id] ? '<i>BEST ' + S.best[c.id] + '</i>' : '') : '<i>HOLE 5 AT ' + esc(need.name.toUpperCase()) + '</i>') + '</span>' +
       '<button class="btn go" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '>' + (open ? (S.paused[c.id] ? 'RESUME' : 'PLAY') : 'LOCKED') + '</button>';
   }
   function townLayout() {
@@ -3709,7 +3824,7 @@ var SND = (function () {
     $('ov-courses').addEventListener('pointermove', function (e) { if (panY === null || !e.buttons && e.pointerType === 'mouse') return; GFX.townPan(-(e.clientY - panY) * 0.05); panY = e.clientY; });
     window.addEventListener('pointerup', function () { panY = null; });
     $('ov-courses').addEventListener('click', function (e) { var pk = e.target.closest ? e.target.closest('[data-pick]') : null; if (pk) { SND.init(); SND.play('click'); townPick(pk.getAttribute('data-pick')); } else if (townSel && !(e.target.closest && e.target.closest('button'))) townPick(null); });
-    $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; var held = S.paused[c.id]; delete S.paused[c.id]; save(); cut(c.slug, function () { newRun(c.id, held && typeof held.hole === 'number' ? held : null); }); });
+    $('courses').addEventListener('click', function (e) { var x = e.target.closest ? e.target.closest('[data-booth],[data-egg],[data-replay]') : null; if (x) { e.stopPropagation(); if (x.hasAttribute('data-booth')) { SND.play('click'); booth(); } else if (x.hasAttribute('data-egg')) eggTap(x.getAttribute('data-egg'), x); else replay(x.getAttribute('data-replay'), x); return; } var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; var held = S.paused[c.id]; delete S.paused[c.id]; save(); cut(c.slug, function () { newRun(c.id, held && typeof held.hole === 'number' ? held : null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
     tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').classList.toggle('on', !m); legend(m ? [] : (G.h.note || []).concat(hazards(G.h.world)), m ? 0 : 999); });

@@ -233,6 +233,7 @@ var SND = (function () {
   function setRain(v) { rainV = v; if (!ac) return; rainG.gain.setTargetAtTime(0.55 * v, ac.currentTime, 1.2); roomG.gain.setTargetAtTime(v < 0.5 ? 0.03 : 0, ac.currentTime, 1.2); }
 
   /* ---------- playing along: what happens on the green lands on the beat grid and leaves a short echo in the groove ---------- */
+  var pinT = 0, pinOff = 0;
   var KIT = ['k', 's', 'r', 'k', 'h', 's', 'r', 'h'];   // successive wall hits in one stroke walk this kit: kick, snare, rim, kick, hat...
   function grid() { return 60 / track.bpm / 8; }   // a thirty-second note
   function snap(t) { var g = grid(); return nextT + Math.ceil((t - nextT) / g - 1e-6) * g; }   // the next grid line at or after t
@@ -246,8 +247,8 @@ var SND = (function () {
     else if (v === 'c') { osc('square', H(540), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); osc('square', H(800), t, 0.07, perc, 0.04 * vel, 0.001, 0.05); }  // cowbell
   }
   /* play a voice on the next grid line (one of each voice per line at most) and remember it so the beat echoes it for two bars */
-  function land(v, vel, m) {
-    var tq = snap(ac.currentTime + 0.004), key = v + Math.round(tq * 1000), sd = grid() * 2, abs = step + Math.round((tq - nextT) / sd);
+  function land(v, vel, m, off) {
+    var tq = snap(ac.currentTime + 0.004 + (off || 0)), key = v + Math.round(tq * 1000), sd = grid() * 2, abs = step + Math.round((tq - nextT) / sd);
     if (slot[key]) return; slot[key] = 1; if (++slotN > 80) { slot = {}; slotN = 0; }
     hit(v, tq + (track.kind === 'lofi' && v !== 'k' ? Math.random() * 0.018 : 0), vel, m);   // the lo-fi kit drags a hair behind the beat
     ghost.push({ s: ((abs % 16) + 16) % 16, bar: bar + Math.floor(abs / 16), v: v, vel: vel, m: m, life: 2 }); if (ghost.length > 8) ghost.shift();
@@ -284,7 +285,10 @@ var SND = (function () {
     bumper: function () { land('b', 1, deg(curD + [0, 2, 4][Math.floor(Math.random() * 3)], 0)); },   // a bell on a note of the chord playing now
     bar: function () { land('c', 0.9); },
     land: function () { land('k', 0.8); },
-    pin: function () { land('w', 0.9, pent(pinN++ % 5, 0)); },   // each pin is a woodblock, one step up the scale
+    pin: function (t) {
+      if (t - pinT < 0.1) pinOff += grid(); else pinOff = 0;
+      pinT = t; land('w', 0.9, pent(pinN % 5, 0), pinOff); land(KIT[pinN++ % KIT.length], 0.8, undefined, pinOff);
+    },   // each pin is a woodblock, one step up the scale
     strike: function (t) { t = snap(t); for (var i = 0; i < 5; i++) noise(t + i * 0.045 + Math.random() * 0.02, 0.06, sfx, 0.1, 'bandpass', 900 + Math.random() * 900, null, 4); [0, 2, 4].forEach(function (n, i) { osc('sine', pent(n, 0), t + 0.12 + i * 0.06, 0.9, sfx, 0.09, 0.01, 0.6); }); },
     pipe: function (t) { var q = snap(t), h = 30 / track.bpm; osc('sine', H(520), q, h, sfx, 0.13, 0.01, 0.1, 0, 140); osc('sine', H(140), q + h, h * 0.8, sfx, 0.12, 0.01, 0.1, 0, 520); },   // down for half a beat, back up for the next
     splash: function (t) { noise(t, 0.35, sfx, 0.12, 'lowpass', 1500, 300, 0.7, 0.02); osc('sine', H(520), t, 0.3, sfx, 0.12, 0.005, 0.15, 0, 90); tone.frequency.setTargetAtTime(baseTone * 0.2, t, 0.03); tone.frequency.setTargetAtTime(baseTone, t + 60 / track.bpm, 0.4); },   // the whole mix goes under water for a beat
