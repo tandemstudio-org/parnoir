@@ -12,7 +12,11 @@ var SND = (function () {
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
+  var MAJOR = [0, 2, 4, 5, 7, 9, 11], PENT_MAJ = [0, 2, 4, 7, 9];
   var STYLES = {
+    /* the title and course screens: slower, in a major key, with warm major-seventh chords on vibes, so the front door does not sound like the courses */
+    title: { kind: 'lofi', flavor: 'vibes', bpm: 66, swing: 0.3, drunk: 0.8, scale: MAJOR, pent: PENT_MAJ, roots: [53, 51, 55], progs: [[3, 2, 1, 0], [0, 5, 3, 4], [3, 4, 2, 5], [0, 3, 5, 4]], toneLo: 900, toneHi: 4200, pump: 0,
+      filt: { drone: 800, chords: 2200, bass: 400, drums: 4200, arp: 2000, lead: 2200 } },
     road: { kind: 'lofi', flavor: 'rhodes', bpm: 72, swing: 0.3, drunk: 1, roots: [50, 48, 53, 45], progs: [[0, 5, 2, 6], [0, 3, 6, 2], [5, 6, 0, 0], [3, 6, 2, 5]], toneLo: 1100, toneHi: 5600, pump: 0,
       filt: { drone: 900, chords: 2600, bass: 420, drums: 5200, arp: 2400, lead: 2600 } },
     bowl: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.28, drunk: 0.9, roots: [45, 52, 47, 50], progs: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 2, 6, 5], [5, 6, 0, 2]], toneLo: 1000, toneHi: 6000, pump: 0,
@@ -27,9 +31,9 @@ var SND = (function () {
   var RHY = [[0, 3, 6, 8, 12], [0, 2, 4, 8, 11, 14], [2, 6, 8, 10, 14], [0, 4, 6, 10, 12]];
   function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function H(f) { return { f: f }; }
-  function deg(d, oct) { return track.root + MINOR[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * (oct || 0); }
+  function deg(d, oct) { var sc = track.st.scale || MINOR; return track.root + sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * (oct || 0); }
   function fold(m) { return m > track.root + 18 ? m - 12 : m; }   // keep chord voicings in one register
-  function pent(i, oct) { return (track ? track.root : 50) + PENT[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5) + 12 * (oct === undefined ? 1 : oct); }
+  function pent(i, oct) { var ps = (track && track.st.pent) || PENT; return (track ? track.root : 50) + ps[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5) + 12 * (oct === undefined ? 1 : oct); }
 
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }

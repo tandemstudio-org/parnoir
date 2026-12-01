@@ -317,7 +317,6 @@ var GFX = (function () {
       bcap.prism(b.x, b.z, b.r * 0.55, 0.265, 0.265, 8, COL.amber, 1);
     });
     st.ring(cup.x, cup.z, 0.24, 0.3, 0.006, 10, COL.bone, 0.5); sh(cup.x - 0.02, cup.z - 0.02, cup.x + 0.02, cup.z + 0.02, 0, 1.25);
-    st.box(cup.x - 0.02, 0, cup.z - 0.02, cup.x + 0.02, 1.25, cup.z + 0.02, COL.bone, 0.4);
     if (world.cup2) {   // the second cup: smaller, ringed and flagged in amber
       var c2 = world.cup2, am = [3.2, 2.1, 0.7]; st.prism(c2.x, c2.z, c2.r, 0.008, 0.009, 10, COL.shadow, 1); wat.ring(c2.x, c2.z, c2.r, c2.r + 0.07, 0.01, 10, am, 1); st.box(c2.x - 0.02, 0, c2.z - 0.02, c2.x + 0.02, 1.25, c2.z + 0.02, COL.bone, 0.4);
       wat.tri([c2.x + 0.02, 0.92, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 1.24, c2.z], am, 1); wat.tri([c2.x + 0.02, 1.24, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 0.92, c2.z], am, 1);
@@ -484,6 +483,8 @@ var GFX = (function () {
     hole.mats.mag = glowMat(0.35); hole.magRing = mesh(mr.geo(), hole.mats.mag); hole.magRing.position.set(cup.x, 0.007 + fy(cup.x, cup.z), cup.z);
     var fg = new GB(); fg.tri([0, -0.16, 0], [0.5, 0, 0], [0, 0.16, 0], COL.red, 1); fg.tri([0, 0.16, 0], [0.5, 0, 0], [0, -0.16, 0], COL.red, 1);
     hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08 + fy(cup.x, cup.z), cup.z);
+    // the flagstick is its own piece so it can drop out of the way when the camera follows the ball down the cup
+    var pole = new GB(); pole.box(-0.02, 0, -0.02, 0.02, 1.25, 0.02, COL.bone, 0.4); hole.pole = mesh(pole.geo(), worldMat); hole.pole.position.set(cup.x, fy(cup.x, cup.z), cup.z); hole.poleY = fy(cup.x, cup.z); hole.pull = 0;
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
     if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); hole.prize.userData.y0 = fy(world.prize.x, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); m.userData.y0 = fy(t.x, t.z); grp.add(m); hole.tix.push(m); });
@@ -565,6 +566,8 @@ var GFX = (function () {
     shared.uLPos.value[5].set(w.cup.x, 0.7, w.cup.z); shared.uLCol.value[5].set(1.0, 0.7, 0.28).multiplyScalar((0.55 + 0.3 * pulse) * (1 - day)); shared.uLRad.value[5] = 2.4;
     hole.mats.cupRing.uniforms.uGlow.value = 0.5 + 0.5 * pulse;
     hole.flag.rotation.y = Math.sin(time * 2.2) * 0.25;
+    hole.pull += ((cam.mode === 'dive' ? 1 : 0) - hole.pull) * (1 - Math.exp(-dt * 6));   // into the cup: the pin lifts out and away, and the view goes black
+    hole.pole.position.y = hole.poleY + hole.pull * 2.4; hole.flag.position.y = hole.poleY + 1.08 + hole.pull * 2.4; hole.pole.visible = hole.flag.visible = hole.pull < 0.6;
     // everything that wakes
     hole.wakes.forEach(function (k) {
       var on = p >= k.at, v = on ? k.hi : k.lo;
@@ -620,7 +623,7 @@ var GFX = (function () {
       cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
     } else if (cam.mode === 'win') {
       dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
-    } else if (cam.mode === 'dive') { var cyb = floorAt(w, w.cup.x, w.cup.z); dl = [w.cup.x, cyb, w.cup.z]; dp = [w.cup.x, 0.28 + cyb, w.cup.z + 0.04];   // follow the ball down the cup
+    } else if (cam.mode === 'dive') { var cyb = floorAt(w, w.cup.x, w.cup.z); dl = [w.cup.x, cyb, w.cup.z]; dp = [w.cup.x, 0.05 + cyb, w.cup.z + 0.02];   // follow the ball down the cup until the black of the cup fills the screen
     } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); var fyb = f.y !== undefined ? f.y : floorAt(w, f.x, f.z); dl = [f.x + sy * lead, airY * 0.6 + fyb, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt + fyb, f.z + cy * (back - lead)]; }
     var kk = 1 - Math.exp(-cam.k * dt);
     for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }

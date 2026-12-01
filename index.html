@@ -1197,7 +1197,6 @@ var GFX = (function () {
       bcap.prism(b.x, b.z, b.r * 0.55, 0.265, 0.265, 8, COL.amber, 1);
     });
     st.ring(cup.x, cup.z, 0.24, 0.3, 0.006, 10, COL.bone, 0.5); sh(cup.x - 0.02, cup.z - 0.02, cup.x + 0.02, cup.z + 0.02, 0, 1.25);
-    st.box(cup.x - 0.02, 0, cup.z - 0.02, cup.x + 0.02, 1.25, cup.z + 0.02, COL.bone, 0.4);
     if (world.cup2) {   // the second cup: smaller, ringed and flagged in amber
       var c2 = world.cup2, am = [3.2, 2.1, 0.7]; st.prism(c2.x, c2.z, c2.r, 0.008, 0.009, 10, COL.shadow, 1); wat.ring(c2.x, c2.z, c2.r, c2.r + 0.07, 0.01, 10, am, 1); st.box(c2.x - 0.02, 0, c2.z - 0.02, c2.x + 0.02, 1.25, c2.z + 0.02, COL.bone, 0.4);
       wat.tri([c2.x + 0.02, 0.92, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 1.24, c2.z], am, 1); wat.tri([c2.x + 0.02, 1.24, c2.z], [c2.x + 0.52, 1.08, c2.z], [c2.x + 0.02, 0.92, c2.z], am, 1);
@@ -1364,6 +1363,8 @@ var GFX = (function () {
     hole.mats.mag = glowMat(0.35); hole.magRing = mesh(mr.geo(), hole.mats.mag); hole.magRing.position.set(cup.x, 0.007 + fy(cup.x, cup.z), cup.z);
     var fg = new GB(); fg.tri([0, -0.16, 0], [0.5, 0, 0], [0, 0.16, 0], COL.red, 1); fg.tri([0, 0.16, 0], [0.5, 0, 0], [0, -0.16, 0], COL.red, 1);
     hole.flag = mesh(fg.geo(), glowMat(1)); hole.flag.position.set(cup.x + 0.02, 1.08 + fy(cup.x, cup.z), cup.z);
+    // the flagstick is its own piece so it can drop out of the way when the camera follows the ball down the cup
+    var pole = new GB(); pole.box(-0.02, 0, -0.02, 0.02, 1.25, 0.02, COL.bone, 0.4); hole.pole = mesh(pole.geo(), worldMat); hole.pole.position.set(cup.x, fy(cup.x, cup.z), cup.z); hole.poleY = fy(cup.x, cup.z); hole.pull = 0;
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
     if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); hole.prize.userData.y0 = fy(world.prize.x, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); m.userData.y0 = fy(t.x, t.z); grp.add(m); hole.tix.push(m); });
@@ -1445,6 +1446,8 @@ var GFX = (function () {
     shared.uLPos.value[5].set(w.cup.x, 0.7, w.cup.z); shared.uLCol.value[5].set(1.0, 0.7, 0.28).multiplyScalar((0.55 + 0.3 * pulse) * (1 - day)); shared.uLRad.value[5] = 2.4;
     hole.mats.cupRing.uniforms.uGlow.value = 0.5 + 0.5 * pulse;
     hole.flag.rotation.y = Math.sin(time * 2.2) * 0.25;
+    hole.pull += ((cam.mode === 'dive' ? 1 : 0) - hole.pull) * (1 - Math.exp(-dt * 6));   // into the cup: the pin lifts out and away, and the view goes black
+    hole.pole.position.y = hole.poleY + hole.pull * 2.4; hole.flag.position.y = hole.poleY + 1.08 + hole.pull * 2.4; hole.pole.visible = hole.flag.visible = hole.pull < 0.6;
     // everything that wakes
     hole.wakes.forEach(function (k) {
       var on = p >= k.at, v = on ? k.hi : k.lo;
@@ -1500,7 +1503,7 @@ var GFX = (function () {
       cam.t += dt; dl = [f.x + Math.sin(cam.t * 0.1) * 1.5, 1.3, f.z - 4]; dp = [f.x + Math.sin(cam.t * 0.13) * 3.5, 2.1 + Math.sin(cam.t * 0.07) * 0.3, f.z + 6.5];
     } else if (cam.mode === 'win') {
       dl = indoor ? [f.x, 1.2, f.z - 8] : [f.x - 20, 14, f.z - 60]; dp = [f.x + 2, 2.2, f.z + 7];
-    } else if (cam.mode === 'dive') { var cyb = floorAt(w, w.cup.x, w.cup.z); dl = [w.cup.x, cyb, w.cup.z]; dp = [w.cup.x, 0.28 + cyb, w.cup.z + 0.04];   // follow the ball down the cup
+    } else if (cam.mode === 'dive') { var cyb = floorAt(w, w.cup.x, w.cup.z); dl = [w.cup.x, cyb, w.cup.z]; dp = [w.cup.x, 0.05 + cyb, w.cup.z + 0.02];   // follow the ball down the cup until the black of the cup fills the screen
     } else { var sy = Math.sin(cam.yaw || 0), cy = Math.cos(cam.yaw || 0); var fyb = f.y !== undefined ? f.y : floorAt(w, f.x, f.z); dl = [f.x + sy * lead, airY * 0.6 + fyb, f.z - cy * lead]; dp = [f.x - sy * (back - lead), hgt + fyb, f.z + cy * (back - lead)]; }
     var kk = 1 - Math.exp(-cam.k * dt);
     for (i = 0; i < 3; i++) { cam.p[i] += (dp[i] - cam.p[i]) * kk; cam.l[i] += (dl[i] - cam.l[i]) * kk; }
@@ -1536,7 +1539,11 @@ var SND = (function () {
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
+  var MAJOR = [0, 2, 4, 5, 7, 9, 11], PENT_MAJ = [0, 2, 4, 7, 9];
   var STYLES = {
+    /* the title and course screens: slower, in a major key, with warm major-seventh chords on vibes, so the front door does not sound like the courses */
+    title: { kind: 'lofi', flavor: 'vibes', bpm: 66, swing: 0.3, drunk: 0.8, scale: MAJOR, pent: PENT_MAJ, roots: [53, 51, 55], progs: [[3, 2, 1, 0], [0, 5, 3, 4], [3, 4, 2, 5], [0, 3, 5, 4]], toneLo: 900, toneHi: 4200, pump: 0,
+      filt: { drone: 800, chords: 2200, bass: 400, drums: 4200, arp: 2000, lead: 2200 } },
     road: { kind: 'lofi', flavor: 'rhodes', bpm: 72, swing: 0.3, drunk: 1, roots: [50, 48, 53, 45], progs: [[0, 5, 2, 6], [0, 3, 6, 2], [5, 6, 0, 0], [3, 6, 2, 5]], toneLo: 1100, toneHi: 5600, pump: 0,
       filt: { drone: 900, chords: 2600, bass: 420, drums: 5200, arp: 2400, lead: 2600 } },
     bowl: { kind: 'lofi', flavor: 'vibes', bpm: 80, swing: 0.28, drunk: 0.9, roots: [45, 52, 47, 50], progs: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 2, 6, 5], [5, 6, 0, 2]], toneLo: 1000, toneHi: 6000, pump: 0,
@@ -1551,9 +1558,9 @@ var SND = (function () {
   var RHY = [[0, 3, 6, 8, 12], [0, 2, 4, 8, 11, 14], [2, 6, 8, 10, 14], [0, 4, 6, 10, 12]];
   function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function H(f) { return { f: f }; }
-  function deg(d, oct) { return track.root + MINOR[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * (oct || 0); }
+  function deg(d, oct) { var sc = track.st.scale || MINOR; return track.root + sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * (oct || 0); }
   function fold(m) { return m > track.root + 18 ? m - 12 : m; }   // keep chord voicings in one register
-  function pent(i, oct) { return (track ? track.root : 50) + PENT[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5) + 12 * (oct === undefined ? 1 : oct); }
+  function pent(i, oct) { var ps = (track && track.st.pent) || PENT; return (track ? track.root : 50) + ps[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5) + 12 * (oct === undefined ? 1 : oct); }
 
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -2083,7 +2090,7 @@ var SND = (function () {
   function backdrop() {
     var w = genCourse(holeCfg(COURSES[0], 6), 20261130);
     G.run = null; G.h = { world: w, t: 0, balls: [], phase: 'demo' };
-    GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setTrack('road', 7); SND.setPower(0.25); SND.setRain(1);
+    GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setTrack('title', 7); SND.setPower(0.25); SND.setRain(1);
   }
   function title() { G.screen = 'title'; if (!G.h || G.h.phase !== 'demo') backdrop(); show('ov-title'); }
   function courses() {

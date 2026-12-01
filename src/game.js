@@ -273,7 +273,7 @@
   function backdrop() {
     var w = genCourse(holeCfg(COURSES[0], 6), 20261130);
     G.run = null; G.h = { world: w, t: 0, balls: [], phase: 'demo' };
-    GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setTrack('road', 7); SND.setPower(0.25); SND.setRain(1);
+    GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setTrack('title', 7); SND.setPower(0.25); SND.setRain(1);
   }
   function title() { G.screen = 'title'; if (!G.h || G.h.phase !== 'demo') backdrop(); show('ov-title'); }
   function courses() {
