@@ -49,6 +49,16 @@ var CHUNKS = {
     lift: ['  000  ', ' 00000 ', ' 22222 ', ' 22222 ', ' 0aaa0 ', ' 0aaa0 ', ' 00000 ', '  000  '] },
   kicker: { d: 0.5, rows: ['  ...  ', ' t.... ', ' ..... ', ' ~~~~. ', ' ~~~~. ', ' ~.... ', ' ..... ', '  ...  '],
     lift: ['  000  ', ' 00000 ', ' 00000 ', ' 00000 ', ' 00000 ', ' 0bbb0 ', ' 00000 ', '  000  '] },   // jump the pond off the lip, or go the long way round the dry edge
+  /* the rooftop: stepped terraces, a narrow bridge, planters and reflecting pools */
+  terrace: { d: 0.3, rows: ['  ...  ', ' ..... ', ' .t... ', ' ..#.. ', ' ..... ', ' #...# ', ' #...# ', ' ..... ', '  ...  '],
+    lift: ['  000  ', ' 00000 ', ' 11111 ', ' 22222 ', ' 22222 ', ' 0aaa0 ', ' 0aaa0 ', ' 00000 ', '  000  '] },
+  cascade: { d: 0.4, rows: ['  ...  ', ' ..... ', ' .t... ', ' ...#. ', ' .#... ', ' ~...~ ', ' ~...~ ', ' ~...~ ', ' ..... ', '  ...  '],
+    lift: ['  000  ', ' 00000 ', ' 11111 ', ' 22222 ', ' 33333 ', ' 0aaa0 ', ' 0aaa0 ', ' 0aaa0 ', ' 00000 ', '  000  '] },
+  bridge: { d: 0.45, rows: ['  ...  ', ' ..... ', ' ..... ', ' ~...~ ', ' t.... ', ' ~...~ ', ' ..... ', ' ..... ', '  ...  '],
+    lift: ['  000  ', ' 00000 ', ' 00A00 ', ' 00A00 ', ' 00220 ', ' 00020 ', ' 00220 ', ' 00a00 ', '  0a0  '] },
+  planter: { d: 0.3, rows: ['  ...  ', ' :.t.: ', ' :#.#: ', ' ..... ', ' .:#:. ', ' ..... ', '  ...  '] },
+  cupStep: { kind: 'cup', d: 0.5, rows: [' ..... ', ' ..O.. ', ' ..... ', ' ##.## ', ' ##.## ', ' ..... ', '  ...  '],
+    lift: [' 22222 ', ' 22222 ', ' 22222 ', ' 22a22 ', ' 00a00 ', ' 00000 ', '  000  '] },
   /* the bowling alley */
   lane: { d: 0.25, rows: ['  ...  ', ' ..#.. ', ' ..I.. ', ' ~===~ ', ' ~===~ ', ' ~===~ ', '  ...  '] },
   pinwall: { d: 0.35, rows: ['  ...  ', ' ..t.. ', ' iiiii ', ' ..... ', '  ...  '] },
@@ -67,6 +77,7 @@ var CHUNKS = {
 var DECKS = {
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
+  roof: { mids: ['funnel', 'planter', 'terrace', 'ricochet', 'needle', 'mesa', 'sbend', 'cascade', 'bridge', 'pond', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland'] },
   arcade: { mids: ['bumpers', 'plinko', 'needle', 'drain', 'warp', 'flippers', 'sideslope', 'gap', 'twins', 'sbend', 'gauntlet', 'split', 'sweeper'], cups: ['cupFunnel', 'cupGuard', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] }
 };
 /* how many middle pieces each of the nine holes gets, unless the course sets its own `counts` */

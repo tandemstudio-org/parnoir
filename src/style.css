@@ -12,6 +12,8 @@ body { font: 16px/1.5 var(--mono); -webkit-user-select: none; user-select: none;
 #grain { position: absolute; inset: -64px; pointer-events: none; background-size: 128px 128px; animation: grain .5s steps(5) infinite; }
 @keyframes grain { 20% { transform: translate(-23px, 17px); } 40% { transform: translate(31px, -11px); } 60% { transform: translate(-9px, -29px); } 80% { transform: translate(19px, 27px); } }
 [hidden] { display: none !important; }
+.ov, #hud { transition: opacity .45s ease-out; }
+html.fl .ov, html.fl #hud { opacity: 0; }
 
 /* ---------- buttons ---------- */
 .btn { font: 700 13px/1 var(--mono); letter-spacing: .14em; color: var(--ink); background: var(--panel); border: 1px solid var(--line); min-height: 48px; padding: 0 18px; box-shadow: var(--hard); cursor: pointer; text-transform: uppercase; white-space: nowrap; }

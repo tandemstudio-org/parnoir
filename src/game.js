@@ -333,13 +333,15 @@
   }
   function onDown(e) {
     SND.init();
+    if (G.drag && e.pointerType === 'mouse' && G.drag.mouse) G.drag = null;   // a mouse drag whose release was lost off the page never blocks the next one
     if (G.screen !== 'play' || !G.h || G.h.phase !== 'aim' || G.drag) return;
     if (legT > 0 && legT < 900) legT = 0.01;   // the notes clear the moment you start to aim
-    G.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ang: 0, pw: 0, live: false };
+    G.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ang: 0, pw: 0, live: false, mouse: e.pointerType === 'mouse' };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not fatal */ }
   }
   function onMove(e) {
     var d = G.drag; if (!d || e.pointerId !== d.id) return;
+    if (d.mouse && e.buttons === 0) { onUp({ type: 'pointerup', pointerId: e.pointerId }); return; }   // the button came up somewhere we never heard about
     var dx = e.clientX - d.x, dy = e.clientY - d.y, len = Math.hypot(dx, dy), ref = Math.min(cv.clientWidth, cv.clientHeight) * 0.4;
     d.pw = clamp((len - 8) / ref, 0, 1); d.ang = Math.atan2(-dy, -dx); d.live = len > 10;
   }
@@ -408,6 +410,9 @@
       gx.putImageData(gd, 0, 0); $('grain').style.backgroundImage = 'url(' + gc.toDataURL() + ')'; } catch (e) { /* grain is optional */ }
     GFX.setThunder(function () { setTimeout(function () { SND.play('thunder'); }, 600 + Math.random() * 900); });
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
+    // a release off the canvas or outside the window still lets go of the ball; losing the window cancels the shot
+    window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp); cv.addEventListener('lostpointercapture', function (e) { onUp({ type: 'pointerup', pointerId: e.pointerId }); });
+    window.addEventListener('blur', function () { if (G.drag) onUp({ type: 'pointercancel', pointerId: G.drag.id }); });
     window.addEventListener('resize', GFX.resize);
     document.addEventListener('visibilitychange', function () { SND.pause(document.hidden); });
     function tap(id, fn) { $(id).addEventListener('click', function () { SND.init(); fn(); }); }
