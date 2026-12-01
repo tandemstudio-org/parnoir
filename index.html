@@ -1000,7 +1000,7 @@ var GFX = (function () {
     bowl: { indoor: true, ground: [0.09, 0.09, 0.1], turf: [[0.58, 0.56, 0.5], [0.52, 0.5, 0.45]], sand: [0.24, 0.23, 0.25], water: [0.06, 0.06, 0.075], slick: [0.86, 0.84, 0.76], rail: [0.8, 0.78, 0.74], block: [0.55, 0.54, 0.52] },
     roof: { ground: [0.34, 0.38, 0.5], turf: [[0.56, 0.6, 0.7], [0.5, 0.54, 0.65]], sand: [0.74, 0.6, 0.52], water: [0.16, 0.26, 0.56], slick: [0.62, 0.66, 0.76], rail: [0.92, 0.88, 0.8], block: [0.66, 0.7, 0.82] },
     deck: { ground: [0.74, 0.69, 0.62], turf: [[0.6, 0.72, 0.68], [0.55, 0.67, 0.63]], sand: [0.86, 0.76, 0.6], water: [0.24, 0.42, 0.58], slick: [0.8, 0.84, 0.86], rail: [0.96, 0.92, 0.84], block: [0.9, 0.62, 0.54] },
-    glass: { ground: [0.4, 0.52, 0.36], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
+    glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] }
   };
 
@@ -1010,12 +1010,12 @@ var GFX = (function () {
     bowl: { ground: [0.05, 0.09, 0.13], turf: [[0.8, 0.6, 0.36], [0.72, 0.52, 0.3]], sand: [0.34, 0.16, 0.42], slick: [0.95, 0.86, 0.6], block: [0.2, 0.5, 0.55], lampA: [1.2, 0.4, 0.9], lampB: [0.4, 1.0, 1.2] },
     roof: { ground: [0.32, 0.36, 0.52], turf: [[0.62, 0.66, 0.76], [0.55, 0.6, 0.71]], sand: [0.86, 0.6, 0.5], slick: [0.7, 0.74, 0.84], block: [0.86, 0.56, 0.46], lampA: [1.3, 0.72, 0.4], lampB: [1.15, 1.02, 0.86] },
     deck: { ground: [0.76, 0.7, 0.62], turf: [[0.56, 0.74, 0.68], [0.5, 0.68, 0.62]], sand: [0.9, 0.76, 0.56], slick: [0.82, 0.86, 0.9], block: [0.94, 0.6, 0.5], lampA: [1.3, 0.86, 0.6], lampB: [1.2, 1.08, 0.9] },
-    glass: { ground: [0.38, 0.54, 0.34], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
+    glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
-    glass: { amb: [0.5, 0.54, 0.48], key: [0.82, 0.74, 0.62], fog: [0.82, 0.84, 0.76], top: [0.62, 0.74, 0.78], bot: [0.98, 0.84, 0.72], grain: 0.12, skyGr: 0.07, fogNear: 30, fogFar: 150, stars: 0, lamp: 0.4 },
+    glass: { amb: [0.6, 0.64, 0.56], key: [0.82, 0.74, 0.62], fog: [0.82, 0.84, 0.76], top: [0.62, 0.74, 0.78], bot: [0.98, 0.84, 0.72], grain: 0.12, skyGr: 0.07, fogNear: 30, fogFar: 150, stars: 0, lamp: 0.4 },
     deck: { amb: [0.52, 0.48, 0.48], key: [0.86, 0.74, 0.64], fog: [0.88, 0.7, 0.62], top: [0.36, 0.45, 0.64], bot: [0.96, 0.72, 0.6], grain: 0.12, skyGr: 0.08, fogNear: 22, fogFar: 100, stars: 0.12, lamp: 0.35 },
     roof: { amb: [0.36, 0.38, 0.5], key: [0.62, 0.58, 0.54], fog: [0.32, 0.41, 0.7], top: [0.05, 0.08, 0.34], bot: [0.36, 0.48, 0.78], grain: 0.13, skyGr: 0.09, fogNear: 18, fogFar: 80, stars: 0.95 }
   };
@@ -1201,7 +1201,7 @@ var GFX = (function () {
     var flowQ = [], st = new GB(), neon = new GB(), shd = new GB(), wat = new GB(), i, j, k, r = mulberry32(world.seed ^ 0x5bd1), th = 0.14, G0 = -0.14, lifted = !!world.lo;
     function fy(x, z) { return floorAt(world, x, z); }
     // the fly-over at the start of a run: the rest of the course laid out behind the tee, the last hole furthest away
-    var tourAt = [], tz = H + 8, ZB = H + 3, busy = [];
+    var tourAt = [], tz = H + 8, ZB = H + 3, busy = [], ghosts = [];
     (tour || []).forEach(function (nw, q) {
       if (!nw) return; var gx = W / 2 - nw.w / 2 + (theme === 'deck' ? 0 : (q & 1 ? 3 : -3)), dy = theme === 'roof' ? (q & 1 ? -4 : -9) : 0;
       tourAt.push({ w: nw, x: gx, z: tz, y: dy }); tz += nw.h + (theme === 'roof' ? 8 : 5);
@@ -1338,14 +1338,14 @@ var GFX = (function () {
       var n0 = st.p.length, gx = !indoor && q === 0 ? (world.seed & 1 ? 3 : -3) : (q === 1 && indoor ? -nw.w - 4 : W + 4), gz = !indoor && q === 0 ? -nw.h - 4 : H - nw.h - (q ? 2 : 0);
       if (theme === 'roof') { gx = q === 0 ? gx : W + 9; gz = q === 0 ? gz - 1 : H - nw.h - 6; }
       ghostHole(st, nw, gx, gz, pal);
-      busy.push([gx - 1.5, gz - 1.5, gx + nw.w + 1.5, gz + nw.h + 1.5, 2]);
+      busy.push([gx - 1.5, gz - 1.5, gx + nw.w + 1.5, gz + nw.h + 1.5, 2]); ghosts.push([nw, gx, gz]);
       if (theme === 'roof') {   // each next hole is on its own building, a storey or two lower: the free fall drops you onto it
         var dy = q === 0 ? -4 : -9; for (var pq = n0 + 1; pq < st.p.length; pq += 3) st.p[pq] += dy;
         roofBlock(gx - 3, gz - 2, gx + nw.w + 3, gz + nw.h + 2, G0 + dy, true);
       }
     });
     tourAt.forEach(function (t) {
-      var n0 = st.p.length; ghostHole(st, t.w, t.x, t.z, pal); busy.push([t.x - 1.5, t.z - 1.5, t.x + t.w.w + 1.5, t.z + t.w.h + 1.5, 2]);
+      var n0 = st.p.length; ghostHole(st, t.w, t.x, t.z, pal); busy.push([t.x - 1.5, t.z - 1.5, t.x + t.w.w + 1.5, t.z + t.w.h + 1.5, 2]); ghosts.push([t.w, t.x, t.z]);
       if (theme === 'roof') { for (var pq = n0 + 1; pq < st.p.length; pq += 3) st.p[pq] += t.y; roofBlock(t.x - 3, t.z - 2, t.x + t.w.w + 3, t.z + t.w.h + 2, G0 + t.y, true); }
     });
     if (tourAt.length && theme !== 'roof' && theme !== 'deck') st.flat(-34, H + 16, W + 34, tz + 16, G0, pal.ground, 0);
@@ -1513,8 +1513,7 @@ var GFX = (function () {
         dq([a[0] - nx, a[1], a[2] - nz], [a[0] + nx, a[1], a[2] + nz], [b[0] + nx, b[1], b[2] + nz], [b[0] - nx, b[1], b[2] - nz], col, 0);
       };
       var clear = function (x, z, rad) { if (!free(x, z, rad)) return false; for (var q = 0; q < busy.length; q++) { var bq = busy[q]; if (x + rad > bq[0] && x - rad < bq[2] && z + rad > bq[1] && z - rad < bq[3]) return false; } return true; };
-      st.flat(-90, -130, W + 90, Math.max(H + 40, tz + 20), G0 - 0.006, pal.ground, 0);   // the lawn runs out to the trees
-      for (var mz = -60; mz < Math.max(H + 40, tz + 20); mz += 3.2) st.flat(-90, mz, W + 90, mz + 1.6, G0 - 0.004, mixc(pal.ground, [0.62, 0.72, 0.5], 0.14), 0);   // mowing stripes
+      st.flat(-90, -130, W + 90, Math.max(H + 40, tz + 20), G0 - 0.006, pal.ground, 0);   // dark soil under everything
 
       /* ---- the glasshouse itself: one enormous hall over the whole course and its garden ----
          A stone plinth and glazed walls with tall arched bays, a curved glass vault on sage-green iron ribs and purlins,
@@ -1548,7 +1547,7 @@ var GFX = (function () {
       [-1, 1].forEach(function (sd) { var colx = cxm + sd * (W / 2 + 24), topy = WH + 0.5 + Math.sin(Math.acos(Math.min(1, (W / 2 + 24) / HWd))) * RISE;
         for (var cz2 = HZ0 + 8; cz2 < HZ1 - 4; cz2 += 12) { st.prism(colx, cz2, 0.45, G0, 0.6, 8, stoneC, 0); st.prism(colx, cz2, 0.18, 0.6, topy - 0.6, 8, iron, 0); st.prism(colx, cz2, 0.18, topy - 0.6, topy, 8, iron, 0, null, 0.45);
           for (var bq2 = 0; bq2 < 4; bq2++) { var ba2 = bq2 / 4 * 6.283; strip([colx, topy - 2.2, cz2], [colx + Math.cos(ba2) * 1.6, topy - 0.1, cz2 + Math.sin(ba2) * 1.6], 0.05, iron); }
-          busy.push([colx - 0.7, cz2 - 0.7, colx + 0.7, cz2 + 0.7]); } });
+          busy.push([colx - 0.35, cz2 - 0.35, colx + 0.35, cz2 + 0.35, 3]); } });
       // the gables: glass from the floor to the vault, a great fan window, and an arched doorway
       [HZ0, HZ1].forEach(function (gz2) {
         for (var gx3 = HX0; gx3 < HX1 - 0.1; gx3 += 3) { var xa2 = gx3, xb2 = Math.min(HX1, gx3 + 3), ya = function (x) { var u = (x - cxm) / HWd; return WH + 0.5 + Math.sqrt(Math.max(0, 1 - u * u)) * RISE; };
@@ -1593,96 +1592,146 @@ var GFX = (function () {
           prevP = [px, pz]; pathPts.push(prevP);
         }
       });
-      // clipped box hedges in short runs
-      for (i = 0; i < 8; i++) { var hs = findSpot(-24, W + 24, -30, ZB2, 2.2); if (!hs) continue; var hl = rr(2, 4), hx = R2() < 0.5; st.box(hs[0] - (hx ? hl : 0.35), G0, hs[1] - (hx ? 0.35 : hl), hs[0] + (hx ? hl : 0.35), rr(0.6, 0.9), hs[1] + (hx ? 0.35 : hl), jit([0.26, 0.42, 0.28], 0.1), 0, jit([0.32, 0.5, 0.32], 0.1)); }
-      // boulders, alone and in pairs, and round mulched beds with a young shrub
-      for (i = 0; i < 20; i++) { var bs = findSpot(-18, W + 18, -26, ZB2, 0.9); if (!bs) continue; var bcnt = R2() < 0.5 ? 1 : 2 + Math.floor(R2() * 2);
-        for (k = 0; k < bcnt; k++) { var br = rr(0.4, 1.0); st.prism(bs[0] + k * rr(0.6, 1), bs[1] + rr(-0.5, 0.5), br, G0, br * rr(0.6, 1.1), 5 + Math.floor(R2() * 3), jit([0.66, 0.6, 0.54], 0.15), 0, null, br * rr(0.3, 0.6)); } }
       // two garden benches
       for (i = 0; i < 2; i++) { var bn = spot(mid + (i ? 4 : -4), i ? tSide : -tSide, 2.2, 0.9); if (bn) { st.box(bn[0] - 0.3, 0.38, bn[1] - 0.9, bn[0] + 0.3, 0.45, bn[1] + 0.9, [0.6, 0.48, 0.38], 0); st.box(bn[0] + (i ? 0.25 : -0.3), 0.45, bn[1] - 0.9, bn[0] + (i ? 0.3 : -0.25), 0.9, bn[1] + 0.9, [0.6, 0.48, 0.38], 0); [-0.75, 0.75].forEach(function (o) { st.box(bn[0] - 0.3, G0, bn[1] + o - 0.05, bn[0] + 0.3, 0.38, bn[1] + o + 0.05, iron, 0); }); } }
       // the fountain past the cup: a basin and three tiers
       var fz = cup.z - 6, stone = [0.86, 0.82, 0.76]; if (free(cxm, fz, 2.2)) { st.prism(cxm, fz, 2.2, G0, 0.5, 14, stone, 0, null, 2.2); st.prism(cxm, fz, 1.95, 0.5, 0.52, 14, [0.5, 0.68, 0.7], 0.15, null, 1.95); st.prism(cxm, fz, 0.25, 0.5, 2.2, 8, stone, 0, null, 0.2); st.prism(cxm, fz, 1, 1.5, 1.7, 12, stone, 0, null, 1.1); st.prism(cxm, fz, 0.5, 2.2, 2.35, 10, stone, 0, null, 0.55); placed.push([cxm, fz, 2.4]); }
       // one red thing: an anthurium in a pot by the green, that wakes third
       s = spot(mid, -tSide, 1.6, 0.6); if (s) { var terra = [0.78, 0.5, 0.4]; st.prism(s[0], s[1], 0.3, G0, 0.4, 8, terra, 0, null, 0.38); st.prism(s[0], s[1], 0.4, 0.4, 0.9, 6, [0.36, 0.52, 0.4], 0, null, 0.1); var fl2 = new GB(); fl2.tri([s[0] - 0.22, 1.0, s[1]], [s[0] + 0.22, 1.0, s[1]], [s[0], 1.38, s[1] - 0.05], COL.red, 1); fl2.tri([s[0] + 0.22, 1.0, s[1]], [s[0] - 0.22, 1.0, s[1]], [s[0], 1.38, s[1] - 0.05], COL.red, 1); glow(fl2, 0.75, 0.5, 1.2, 0); }
-      /* ---- the planting engine: thousands of plants as instances of a few pillowy, faceted shapes ----
-         A grid over the garden marks what is taken (paths, pond, buildings) and holds each spot's distance from the nearest green.
-         Low cushions and flowers hug the course, shrubs mound up behind them, then trees, with lawn glades left open by a noise field. */
-      var GX0 = cxm - W / 2 - 40, GX1 = cxm + W / 2 + 40, GZ0 = -50, GZ1 = ZB2 + 4, GS = 0.5, GW = Math.ceil((GX1 - GX0) / GS), GHh = Math.ceil((GZ1 - GZ0) / GS);
-      var occ = new Uint8Array(GW * GHh), dist = new Float32Array(GW * GHh).fill(1e9), qd = [];
-      var mark = function (x0, z0, x1, z1, v) { for (var gj = Math.max(0, Math.floor((z0 - GZ0) / GS)); gj <= Math.min(GHh - 1, Math.floor((z1 - GZ0) / GS)); gj++) for (var gi = Math.max(0, Math.floor((x0 - GX0) / GS)); gi <= Math.min(GW - 1, Math.floor((x1 - GX0) / GS)); gi++) { var id = gj * GW + gi; if (v === 2) { if (occ[id] !== 2) { occ[id] = 2; dist[id] = 0; qd.push(id); } } else if (!occ[id]) occ[id] = 1; } };
-      for (j = 0; j < H; j++) for (i = 0; i < W; i++) if (ins(i, j)) mark(i - 0.4, j - 0.4, i + 1.4, j + 1.4, 2);
-      busy.forEach(function (bq) { mark(bq[0], bq[1], bq[2], bq[3], bq[4] || 1); });
-      pathPts.forEach(function (pp) { mark(pp[0] - 1.4, pp[1] - 0.6, pp[0] + 1.4, pp[1] + 0.6, 1); });
-      placed.forEach(function (pp) { mark(pp[0] - pp[2], pp[1] - pp[2], pp[0] + pp[2], pp[1] + pp[2], 1); });
-      hole.lamps.forEach(function (l) { mark(l.px - 0.3, l.z - 0.3, l.px + 0.3, l.z + 0.3, 1); });
-      for (var qh = 0; qh < qd.length; qh++) { var qi = qd[qh], qx = qi % GW, qz = (qi - qx) / GW, dn = dist[qi] + GS; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { var ax = qx + o[0], az = qz + o[1]; if (ax < 0 || az < 0 || ax >= GW || az >= GHh) return; var id = az * GW + ax; if (dist[id] > dn) { dist[id] = dn; qd.push(id); } }); }
-      var hsh = function (a, b) { var h = Math.sin(a * 127.1 + b * 311.7 + world.seed * 0.013) * 43758.5453; return h - Math.floor(h); };
+      /* ---- the planting engine ----
+         Real plant forms, built leaf by leaf: ferns, broad-leaved clumps, strap-leaved rosettes, bananas, feather and fan palms, tree ferns,
+         bamboo, leafy shrubs, flowers, grasses and mossy rocks. Each form is built once and drawn as thousands of instances, each with its
+         own place, size, turn and tint. A fine grid holds every spot's distance from the nearest green, so the beds run right up to the rail
+         of every hole: carpets and small ferns at the edge, taller clumps behind, shrubs, then the palms and trees. Plants are set out in
+         drifts of one kind with others mixed through, the way a planted bed is. Near the hole in play the forms are fully detailed; further
+         off they are simpler versions of the same plants. */
+      var GX0 = HX0 + 1.2, GX1 = HX1 - 1.2, GZ0 = HZ0 + 1.5, GZ1 = HZ1 - 1.5, GS = 0.25, GW = Math.ceil((GX1 - GX0) / GS), GHh = Math.ceil((GZ1 - GZ0) / GS);
+      var occ = new Uint8Array(GW * GHh), dist = new Float32Array(GW * GHh).fill(1e9);
+      var mark = function (x0, z0, x1, z1) { for (var gj = Math.max(0, Math.floor((z0 - GZ0) / GS)); gj <= Math.min(GHh - 1, Math.floor((z1 - GZ0) / GS)); gj++) for (var gi = Math.max(0, Math.floor((x0 - GX0) / GS)); gi <= Math.min(GW - 1, Math.floor((x1 - GX0) / GS)); gi++) occ[gj * GW + gi] = 1; };
+      var seedHole = function (hw, ox, oz) { for (var b = 0; b < hw.h; b++) for (var a = 0; a < hw.w; a++) if (hw.cells[b * hw.w + a] !== T.VOID) for (var gj = Math.max(0, Math.ceil((oz + b - GZ0) / GS - 0.5)); gj <= Math.min(GHh - 1, Math.floor((oz + b + 1 - GZ0) / GS - 0.5)); gj++) for (var gi = Math.max(0, Math.ceil((ox + a - GX0) / GS - 0.5)); gi <= Math.min(GW - 1, Math.floor((ox + a + 1 - GX0) / GS - 0.5)); gi++) dist[gj * GW + gi] = 0; };
+      seedHole(world, 0, 0); ghosts.forEach(function (gh) { seedHole(gh[0], gh[1], gh[2]); });
+      (function () { var D1 = GS, D2 = GS * 1.4142, a, b, id, v;   // a two-pass distance transform
+        for (b = 0; b < GHh; b++) for (a = 0; a < GW; a++) { id = b * GW + a; v = dist[id]; if (a > 0) v = Math.min(v, dist[id - 1] + D1); if (b > 0) { v = Math.min(v, dist[id - GW] + D1); if (a > 0) v = Math.min(v, dist[id - GW - 1] + D2); if (a < GW - 1) v = Math.min(v, dist[id - GW + 1] + D2); } dist[id] = v; }
+        for (b = GHh - 1; b >= 0; b--) for (a = GW - 1; a >= 0; a--) { id = b * GW + a; v = dist[id]; if (a < GW - 1) v = Math.min(v, dist[id + 1] + D1); if (b < GHh - 1) { v = Math.min(v, dist[id + GW] + D1); if (a < GW - 1) v = Math.min(v, dist[id + GW + 1] + D2); if (a > 0) v = Math.min(v, dist[id + GW - 1] + D2); } dist[id] = v; } })();
+      busy.forEach(function (bq) { if (bq[4] !== 2) mark(bq[0], bq[1], bq[2], bq[3]); });
+      pathPts.forEach(function (pp) { mark(pp[0] - 1.25, pp[1] - 0.5, pp[0] + 1.25, pp[1] + 0.5); });
+      placed.forEach(function (pp) { mark(pp[0] - pp[2], pp[1] - pp[2], pp[0] + pp[2], pp[1] + pp[2]); });
+      hole.lamps.forEach(function (l) { mark(l.px - 0.15, l.z - 0.15, l.px + 0.15, l.z + 0.15); });
+      var hsh = function (a, b) { var h = Math.sin(a * 127.1 + b * 311.7 + (world.seed % 1000) * 0.37) * 43758.5453; return h - Math.floor(h); };
       var vnoise = function (x, z) { var xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz); var a = hsh(xi, zi), b = hsh(xi + 1, zi), c = hsh(xi, zi + 1), d = hsh(xi + 1, zi + 1); return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz; };
-      // the shapes. Each is built once in its own unit space, base at y = 0, and tinted per plant by its instance colour
-      var ico = function (lvl) {   // an icosphere: rounded, but every face stays a flat facet
-        var t0 = (1 + Math.sqrt(5)) / 2, V = [[-1, t0, 0], [1, t0, 0], [-1, -t0, 0], [1, -t0, 0], [0, -1, t0], [0, 1, t0], [0, -1, -t0], [0, 1, -t0], [t0, 0, -1], [t0, 0, 1], [-t0, 0, -1], [-t0, 0, 1]].map(function (v) { var l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; });
-        var F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-        for (var L = 0; L < lvl; L++) { var F2 = [], cache = {}; var midp = function (a, b) { var k = a < b ? a + '_' + b : b + '_' + a; if (cache[k] !== undefined) return cache[k]; var m = [(V[a][0] + V[b][0]) / 2, (V[a][1] + V[b][1]) / 2, (V[a][2] + V[b][2]) / 2], l = Math.hypot(m[0], m[1], m[2]); V.push([m[0] / l, m[1] / l, m[2] / l]); return (cache[k] = V.length - 1); };
-          F.forEach(function (f) { var a = midp(f[0], f[1]), b = midp(f[1], f[2]), c = midp(f[2], f[0]); F2.push([f[0], a, c], [f[1], b, a], [f[2], c, b], [a, b, c]); }); F = F2; }
-        return { V: V, F: F };
+
+      /* -- the forms. Unit size, base at y = 0. Colour is a shade only (dark at the base, light at the tip); the plant's own tint comes per instance -- */
+      var PR = mulberry32(977), pr = function (a, b) { return a + (b - a) * PR(); };   // the forms are the same on every hole; only the planting changes
+      var leaf = function (g, bx, by, bz, ang, L, wd, rise, droop, segs, fold, s0, s1, p, tv) {
+        var ca = Math.cos(ang), sa = Math.sin(ang), prev = null; tv = tv || [1, 1, 1];
+        for (var k = 0; k <= segs; k++) {
+          var t = k / segs, rch = L * Math.sin(t * 1.35) / Math.sin(1.35), y = Math.max(0.02, by + rise * (1 - (1 - t) * (1 - t)) - droop * t * t * t), w = wd * Math.sin(Math.PI * (0.1 + 0.9 * Math.pow(t, p || 1))), sx = bx + ca * rch, sz = bz + sa * rch;
+          var cur = { l: [sx + sa * w, y, sz - ca * w], s: [sx, y - fold * w, sz], r: [sx - sa * w, y, sz + ca * w] };
+          if (prev) { var sh2 = s0 + (s1 - s0) * (t - 0.5 / segs), c1 = [sh2 * tv[0], sh2 * tv[1], sh2 * tv[2]], c2 = [c1[0] * 0.86, c1[1] * 0.86, c1[2] * 0.86];
+            if (fold) { g.tri(prev.r, prev.s, cur.s, c1, 0); if (k < segs) g.tri(prev.r, cur.s, cur.r, c1, 0); g.tri(prev.s, prev.l, cur.l, c2, 0); g.tri(prev.s, cur.l, cur.s, c2, 0); }
+            else { g.tri(prev.r, prev.l, cur.l, c1, 0); if (k < segs) g.tri(prev.r, cur.l, cur.r, c1, 0); } }
+          prev = cur;
+        }
       };
-      var pillowGeo = function (lvl, lump, seedP) {   // a cushion: an icosphere squashed into a mound, its surface pushed in and out a little so it reads as grown, not turned
-        var I = ico(lvl), g = new GB(), P = I.V.map(function (v, k) { var n = 1 + lump * (Math.sin(v[0] * 5.1 + seedP) * Math.cos(v[2] * 4.3 + seedP * 2) + 0.5 * Math.sin(v[1] * 7 + k)); var y = v[1] < -0.25 ? -0.25 : v[1]; return [v[0] * n * 0.5, (y + 0.25) * 0.8 * n, v[2] * n * 0.5]; });
-        I.F.forEach(function (f, k) { var a = P[f[0]], b = P[f[1]], c = P[f[2]]; if (a[1] < 0.02 && b[1] < 0.02 && c[1] < 0.02) return; var sh2 = 0.9 + 0.2 * hsh(k, seedP); g.tri(a, b, c, [sh2, sh2, sh2], 0); });
+      var rosette = function (n, L, wd, rise, droop, segs, fold, p, s0, s1, tiltJ) { var g = new GB(); for (var q = 0; q < n; q++) { var a = q / n * 6.283 + pr(-0.25, 0.25), k = pr(0.75, 1.1), up = (q % 3 === 0) ? 1.5 : 1, yel = pr(0.9, 1.1); leaf(g, 0, 0, 0, a, L * k / (up > 1 ? 1.5 : 1), wd * pr(0.85, 1.1), rise * up * pr(0.85, 1.15), droop * pr(0.7, 1.2) * (up > 1 ? 0.3 : 1) + (tiltJ || 0) * pr(-1, 1), segs, fold, s0, s1 * pr(0.9, 1.08), p, [yel, 1, 2 - yel]); } return g; };
+      var ico = function () { var t0 = (1 + Math.sqrt(5)) / 2, V = [[-1, t0, 0], [1, t0, 0], [-1, -t0, 0], [1, -t0, 0], [0, -1, t0], [0, 1, t0], [0, -1, -t0], [0, 1, -t0], [t0, 0, -1], [t0, 0, 1], [-t0, 0, -1], [-t0, 0, 1]].map(function (v) { var l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }); return { V: V, F: [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]] }; };
+      var lump = function (g, cx, cy, cz, rx, ry, rz, s0, s1, tv) { var I = ico(), P = I.V.map(function (v) { var n = pr(0.82, 1.15); return [cx + v[0] * rx * n, Math.max(0, cy + v[1] * ry * n), cz + v[2] * rz * n]; }); I.F.forEach(function (f) { var a = P[f[0]], b = P[f[1]], c = P[f[2]], sh2 = s0 + (s1 - s0) * Math.min(1, Math.max(0, ((a[1] + b[1] + c[1]) / 3 - cy + ry) / (2 * ry))) * pr(0.9, 1.1); g.tri(a, b, c, [sh2 * (tv ? tv[0] : 1), sh2 * (tv ? tv[1] : 1), sh2 * (tv ? tv[2] : 1)], 0); }); };
+      var shell = function (n, core) {   // a shrub: small leaves facing outward all over a dome, around a dark heart, so it reads as foliage and not a solid
+        var g = new GB(); if (core) lump(g, 0, 0.36, 0, 0.36, 0.36, 0.36, 0.22, 0.4);
+        for (var q = 0; q < n; q++) { var yy = 1 - (q + 0.5) / n * 1.15, rad = Math.sqrt(Math.max(0, 1 - yy * yy)), a = q * 2.39996 + pr(-0.2, 0.2), dx = Math.cos(a) * rad, dz = Math.sin(a) * rad, R = 0.5 * pr(0.86, 1.12);
+          var bx = dx * R * 0.72, by = 0.42 + yy * R * 0.8, bz = dz * R * 0.72, tx = dx * R * 1.1, ty = 0.42 + yy * R * 1.0 - 0.05, tz2 = dz * R * 1.1, wl = pr(0.085, 0.13), px = -Math.sin(a) * wl, pz = Math.cos(a) * wl, mx = (bx + tx) / 2, my = (by + ty) / 2 + 0.035, mz = (bz + tz2) / 2;
+          var sh2 = (0.5 + 0.55 * Math.max(0, yy + 0.3)) * pr(0.85, 1.12), yel = pr(0.9, 1.12), c1 = [sh2 * yel, sh2, sh2 * (2 - yel)];
+          if (by < 0.03) continue; g.tri([bx, by, bz], [mx + px, my, mz + pz], [tx, Math.max(0.02, ty), tz2], c1, 0); g.tri([bx, by, bz], [tx, Math.max(0.02, ty), tz2], [mx - px, my, mz - pz], [c1[0] * 0.84, c1[1] * 0.84, c1[2] * 0.84], 0); }
         return g;
       };
       var protos = {
-        cushion: [pillowGeo(1, 0.12, 1.3), pillowGeo(1, 0.16, 4.1), pillowGeo(1, 0.1, 7.7)],
-        mound: [pillowGeo(0, 0.12, 3.3), pillowGeo(0, 0.16, 5.9)],
-        bud: [(function () { var g = new GB(), T6 = [[0, 1, 0], [0.5, 0.45, 0], [0, 0.45, 0.5], [-0.5, 0.45, 0], [0, 0.45, -0.5], [0, 0, 0]]; [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4], [5, 1, 2], [5, 2, 3], [5, 3, 4], [5, 4, 1]].forEach(function (f, k) { var sh2 = 0.9 + 0.2 * (k % 3) / 2; g.tri(T6[f[0]], T6[f[1]], T6[f[2]], [sh2, sh2, sh2], 0); }); return g; })()],
-        cone: [(function () { var g = new GB(); for (var q = 0; q < 5; q++) { var y0 = q * 0.17, r = 0.5 * (1 - q / 5.5); g.prism(0, 0, r, y0, y0 + 0.3, 7, [1, 1, 1], 0, null, r * 0.18); } return g; })()],
-        trunk: [(function () { var g = new GB(); g.prism(0, 0, 0.5, 0, 1, 6, [1, 1, 1], 0, null, 0.32); return g; })()],
-        spike: [(function () { var g = new GB(); for (var q = 0; q < 4; q++) { var a = q / 4 * 6.283, ox = Math.cos(a) * 0.18, oz = Math.sin(a) * 0.18; g.prism(ox, oz, 0.07, 0.25, 1 - q * 0.08, 4, [1, 1, 1], 0, null, 0.01); } g.prism(0, 0, 0.3, 0, 0.3, 6, [0.55, 0.7, 0.5], 0, null, 0.1); return g; })()],
-        grass: [(function () { var g = new GB(); for (var q = 0; q < 11; q++) { var a = q / 11 * 6.283, l = 0.3 + 0.25 * ((q * 7) % 3) / 2, yy = 0.7 + 0.3 * ((q * 5) % 4) / 3; g.tri([-0.04 * Math.sin(a), 0, 0.04 * Math.cos(a)], [0.04 * Math.sin(a), 0, -0.04 * Math.cos(a)], [Math.cos(a) * l, yy, Math.sin(a) * l], [1, 1, 1], 0); g.tri([0.04 * Math.sin(a), 0, -0.04 * Math.cos(a)], [-0.04 * Math.sin(a), 0, 0.04 * Math.cos(a)], [Math.cos(a) * l, yy, Math.sin(a) * l], [1, 1, 1], 0); } return g; })()],
-        curtain: [(function () { var g = new GB(); for (var q = 0; q < 22; q++) { var a = q / 22 * 6.283, r = 0.46 + 0.05 * Math.sin(q * 3), w2 = 0.09, top = 1, bot = 0.15 + 0.25 * ((q * 7) % 5) / 4, sh2 = 0.85 + 0.3 * ((q * 3) % 4) / 3, cx2 = Math.cos(a) * r, cz2 = Math.sin(a) * r, tx = -Math.sin(a) * w2, tz2 = Math.cos(a) * w2, col = [sh2, sh2, sh2];
-          g.quad([cx2 - tx, top, cz2 - tz2], [cx2 + tx, top, cz2 + tz2], [cx2 * 1.12 + tx * 0.5, bot, cz2 * 1.12 + tz2 * 0.5], [cx2 * 1.12 - tx * 0.5, bot, cz2 * 1.12 - tz2 * 0.5], col, 0); g.quad([cx2 * 1.12 - tx * 0.5, bot, cz2 * 1.12 - tz2 * 0.5], [cx2 * 1.12 + tx * 0.5, bot, cz2 * 1.12 + tz2 * 0.5], [cx2 + tx, top, cz2 + tz2], [cx2 - tx, top, cz2 - tz2], col, 0); } return g; })()],
-        shade: [(function () { var g = new GB(); for (var q = 0; q < 9; q++) { var a0 = q / 9 * 6.283, a1 = (q + 1) / 9 * 6.283; g.tri([0, 0.004, 0], [Math.cos(a1) * 0.6, 0.004, Math.sin(a1) * 0.6], [Math.cos(a0) * 0.6, 0.004, Math.sin(a0) * 0.6], [1, 1, 1], 0); } return g; })()]
+        fern: [rosette(11, 0.62, 0.15, 0.58, 0.72, 3, 0.35, 0.8, 0.5, 1.08), rosette(6, 0.62, 0.17, 0.55, 0.7, 2, 0, 0.8, 0.6, 1.02)],
+        broad: [rosette(9, 0.52, 0.3, 0.5, 0.5, 3, 0.3, 0.75, 0.52, 1.06), rosette(5, 0.52, 0.32, 0.48, 0.48, 2, 0, 0.75, 0.62, 1.0)],
+        strap: [rosette(13, 0.55, 0.075, 0.75, 0.35, 2, 0.5, 0.6, 0.5, 1.05, 0.2), rosette(7, 0.55, 0.09, 0.7, 0.3, 1, 0, 0.6, 0.7, 0.95)],
+        carpet: [(function () { var g = new GB(); for (var q = 0; q < 16; q++) { var a = pr(0, 6.283), d2 = Math.sqrt(PR()) * 0.42, yel = pr(0.88, 1.12), sh2 = pr(0.6, 1.05); leaf(g, Math.cos(a) * d2, pr(0.0, 0.05), Math.sin(a) * d2, pr(0, 6.283), 0.2, 0.09, 0.07, 0.03, 1, 0, sh2, sh2, 0.8, [yel, 1, 2 - yel]); } return g; })(),
+          (function () { var g = new GB(); for (var q = 0; q < 6; q++) { var a = q / 6 * 6.283, yel = pr(0.88, 1.12), sh2 = pr(0.65, 1); leaf(g, Math.cos(a) * 0.2, 0.02, Math.sin(a) * 0.2, a + pr(-1, 1), 0.3, 0.16, 0.08, 0.03, 1, 0, sh2, sh2, 0.8, [yel, 1, 2 - yel]); } return g; })()],
+        grass: [(function () { var g = new GB(); for (var q = 0; q < 16; q++) leaf(g, 0, 0, 0, pr(0, 6.283), pr(0.2, 0.5), 0.028, pr(0.7, 1.05), pr(0.1, 0.5), 2, 0, 0.55, 1.05, 0.5); return g; })(), (function () { var g = new GB(); for (var q = 0; q < 8; q++) leaf(g, 0, 0, 0, q / 8 * 6.283, pr(0.25, 0.5), 0.04, pr(0.7, 1), 0.3, 1, 0, 0.8, 0.9, 0.5); return g; })()],
+        banana: [(function () { var g = new GB(); g.prism(0, 0, 0.07, 0, 0.42, 5, [0.62, 0.72, 0.5], 0, null, 0.045); for (var q = 0; q < 7; q++) { var a = q / 7 * 6.283 + pr(-0.3, 0.3); leaf(g, 0, 0.38, 0, a, pr(0.42, 0.56), pr(0.15, 0.19), pr(0.42, 0.6) * (q % 3 ? 1 : 1.25), pr(0.3, 0.62) * (q % 3 ? 1 : 0.25), 3, 0.22, 0.55, 1.08, 0.55, [pr(0.95, 1.1), 1, 0.92]); } return g; })(),
+          (function () { var g = new GB(); g.prism(0, 0, 0.07, 0, 0.42, 4, [0.62, 0.72, 0.5], 0, null, 0.045); for (var q = 0; q < 5; q++) leaf(g, 0, 0.38, 0, q / 5 * 6.283, 0.5, 0.18, 0.5 * (q % 2 ? 1 : 1.2), 0.5 * (q % 2 ? 1 : 0.3), 2, 0, 0.65, 1.02, 0.55); return g; })()],
+        crown: [(function () { var g = new GB(); for (var q = 0; q < 14; q++) { var a = q / 14 * 6.283 + pr(-0.15, 0.15), up = q % 3 === 0; leaf(g, 0, 0, 0, a, pr(0.42, 0.52) * (up ? 0.7 : 1), pr(0.085, 0.11), up ? pr(0.34, 0.44) : pr(0.16, 0.26), up ? 0.1 : pr(0.34, 0.6), 4, 0.5, 0.5, 1.06, 0.7, [pr(0.94, 1.08), 1, 0.94]); } lump(g, 0, 0.02, 0, 0.05, 0.07, 0.05, 0.5, 0.7, [1.1, 0.9, 0.7]); return g; })(),
+          (function () { var g = new GB(); for (var q = 0; q < 8; q++) leaf(g, 0, 0, 0, q / 8 * 6.283, 0.48, 0.11, q % 2 ? 0.2 : 0.38, q % 2 ? 0.5 : 0.12, 2, 0, 0.6, 1.0, 0.7); return g; })()],
+        fan: [(function () { var g = new GB(); for (var q = 0; q < 9; q++) { var a = q / 9 * 6.283 + pr(-0.3, 0.3), el = pr(0.25, 1.1), L = pr(0.3, 0.42), hx = Math.cos(a) * Math.cos(el) * L, hy = Math.sin(el) * L + 0.02, hz = Math.sin(a) * Math.cos(el) * L, sh2 = pr(0.7, 1.05);
+            g.tri([0.012, 0, 0], [-0.012, 0, 0], [hx, hy, hz], [0.5, 0.56, 0.36], 0); var R = pr(0.17, 0.23), ux = Math.cos(a) * Math.cos(el), uy = Math.sin(el), uz = Math.sin(a) * Math.cos(el), vx = -Math.sin(a), vz = Math.cos(a);
+            for (var f = 0; f < 5; f++) { var f0 = (f / 5 - 0.5) * 3.6, f1 = ((f + 1) / 5 - 0.5) * 3.6, s3 = sh2 * (f % 2 ? 0.86 : 1); g.tri([hx, hy, hz], [hx + (ux * Math.cos(f0) + vx * Math.sin(f0)) * R, hy + uy * Math.cos(f0) * R, hz + (uz * Math.cos(f0) + vz * Math.sin(f0)) * R], [hx + (ux * Math.cos(f1) + vx * Math.sin(f1)) * R, hy + uy * Math.cos(f1) * R, hz + (uz * Math.cos(f1) + vz * Math.sin(f1)) * R], [s3, s3, s3], 0); } } return g; })()],
+        bamboo: [(function () { var g = new GB(); for (var q = 0; q < 8; q++) { var bx = pr(-0.1, 0.1), bz = pr(-0.1, 0.1), lx = pr(-0.1, 0.1), lz = pr(-0.1, 0.1), hh = pr(0.75, 1), w = 0.011;
+            g.quad([bx - w, 0, bz], [bx + w, 0, bz], [bx + lx + w, hh, bz + lz], [bx + lx - w, hh, bz + lz], [0.62, 0.7, 0.36], 0); g.quad([bx, 0, bz - w], [bx, 0, bz + w], [bx + lx, hh, bz + lz + w], [bx + lx, hh, bz + lz - w], [0.52, 0.6, 0.3], 0);
+            for (var n2 = 0; n2 < 4; n2++) { var t = pr(0.45, 1); leaf(g, bx + lx * t, hh * t, bz + lz * t, pr(0, 6.283), pr(0.1, 0.17), 0.028, 0.02, pr(0.05, 0.12), 1, 0, pr(0.7, 1.05), 1, 0.6); } } return g; })()],
+        bush: [shell(64, true), shell(13, true)],
+        heads: [(function () { var g = new GB(); for (var q = 0; q < 11; q++) { var yy = pr(0.25, 1), rad = Math.sqrt(1 - yy * yy), a = pr(0, 6.283), x = Math.cos(a) * rad * 0.5, y = 0.42 + yy * 0.52, z = Math.sin(a) * rad * 0.5, r = pr(0.035, 0.06), sh2 = pr(0.85, 1.1); [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(function (o, k) { var o2 = [[0, 1], [-1, 0], [0, -1], [1, 0]][k]; g.tri([x, y + r * 0.9, z], [x + o[0] * r, y, z + o[1] * r], [x + o2[0] * r, y, z + o2[1] * r], [sh2 * (k % 2 ? 0.85 : 1), sh2 * (k % 2 ? 0.85 : 1), sh2 * (k % 2 ? 0.85 : 1)], 0); }); } return g; })()],
+        spikes: [(function () { var g = new GB(); for (var q = 0; q < 5; q++) { var x = pr(-0.2, 0.2), z = pr(-0.2, 0.2), h0 = pr(0.3, 0.5), h1 = pr(0.75, 1); g.prism(x, z, pr(0.035, 0.05), h0, h1, 4, [pr(0.85, 1.1), pr(0.85, 1.05), pr(0.85, 1.1)], 0, null, 0.008); } return g; })()],
+        trunk: [(function () { var g = new GB(); for (var q = 0; q < 4; q++) g.prism(Math.sin(q * 0.7) * 0.03, 0, 0.5 * (1.15 - q * 0.09), q / 4, (q + 1) / 4 + 0.005, 5, q % 2 ? [0.86, 0.86, 0.86] : [1, 1, 1], 0, null, 0.5 * (1.0 - q * 0.09)); return g; })()],
+        bole: [(function () { var g = new GB(); g.prism(0, 0, 0.5, 0, 0.62, 6, [0.9, 0.9, 0.9], 0, null, 0.3); for (var q = 0; q < 4; q++) { var a = q / 4 * 6.283 + 0.4, ex = Math.cos(a) * 1.5, ez = Math.sin(a) * 1.5, w = 0.14; g.quad([-w, 0.58, 0], [w, 0.58, 0], [ex + w * 0.4, 1, ez], [ex - w * 0.4, 1, ez], [0.8, 0.8, 0.8], 0); g.quad([0, 0.58, -w], [0, 0.58, w], [ex, 1, ez + w * 0.4], [ex, 1, ez - w * 0.4], [1, 1, 1], 0); } return g; })()],
+        rock: [(function () { var g = new GB(); lump(g, 0, 0.2, 0, 0.5, 0.34, 0.42, 0.6, 1.05); return g; })(), (function () { var g = new GB(); lump(g, 0, 0.16, 0, 0.5, 0.26, 0.36, 0.6, 1.05); return g; })()],
+        shade: [(function () { var g = new GB(); for (var q = 0; q < 9; q++) { var a0 = q / 9 * 6.283, a1 = (q + 1) / 9 * 6.283; g.tri([0, 0, 0], [Math.cos(a1) * 0.5, 0, Math.sin(a1) * 0.5], [Math.cos(a0) * 0.5, 0, Math.sin(a0) * 0.5], [1, 1, 1], 0); } return g; })()]
       };
-      var SWAY = { mound: 0.012, cushion: 0.012, bud: 0.03, cone: 0.006, trunk: 0, spike: 0.06, grass: 0.09, curtain: 0.05, shade: 0 };
+      var SWAY = { fern: 0.05, broad: 0.035, strap: 0.02, carpet: 0, grass: 0.1, banana: 0.035, crown: 0.02, fan: 0.03, bamboo: 0.05, bush: 0.012, heads: 0.014, spikes: 0.04, trunk: 0, bole: 0, rock: 0, shade: 0 };
       var inst = {}; Object.keys(protos).forEach(function (k) { inst[k] = protos[k].map(function () { return []; }); });
-      var put = function (kind, x, y, z, sx, sy, sz, col, ry) { var v = protos[kind].length > 1 ? Math.floor(R2() * protos[kind].length) : 0; inst[kind][v].push([x, y, z, sx, sy, sz, ry === undefined ? R2() * 6.283 : ry, col]); };
-      var cushion = function (x, z, w2, h2, col, y0, lo) { put(lo ? 'mound' : 'cushion', x, y0 || G0, z, w2 * rr(0.85, 1.15), h2, w2 * rr(0.85, 1.15), col); };
-      var shade = function (x, z, r) { put('shade', x, G0 + 0.002, z, r, 1, r, [0.18, 0.26, 0.16]); };
-      var canopyCol = function () { return jit(pick(greens), 0.18); };
-      var tree = function (x, z, kind) {
-        var h, c;
-        if (kind === 0) { h = rr(5, 8); c = canopyCol(); put('trunk', x, G0, z, 0.5, h * 0.55, 0.5, [0.42, 0.35, 0.28]); for (var q = 0; q < 6; q++) { var a = rr(0, 6.283), d2 = q ? rr(0.6, 1.5) : 0; cushion(x + Math.cos(a) * d2, z + Math.sin(a) * d2, rr(1.8, 2.8), rr(1.4, 2.2), jit(c, 0.1), h * rr(0.42, 0.62)); } shade(x, z, 2.6); }
-        else if (kind === 1) { h = rr(6, 11); c = jit([0.3, 0.46, 0.48], 0.15); put('trunk', x, G0, z, 0.4, 1, 0.4, [0.38, 0.32, 0.26]); put('cone', x, 0.5, z, h * 0.5, h, h * 0.5, c); shade(x, z, h * 0.3); }
-        else if (kind === 2) { h = rr(6, 8.5); c = jit([0.6, 0.72, 0.34], 0.12); put('trunk', x, G0, z, 0.55, h * 0.6, 0.55, [0.4, 0.34, 0.27]); cushion(x, z, rr(3.2, 4), rr(1.6, 2.2), c, h * 0.62); put('curtain', x, h * 0.05, z, rr(5.5, 7), h * 0.68, rr(5.5, 7), jit(c, 0.08)); shade(x, z, 3.2); }
-        else { h = rr(2.4, 3.6); c = jit(pick([[0.62, 0.32, 0.5], [0.9, 0.56, 0.42], [0.86, 0.68, 0.36]]), 0.12); put('trunk', x, G0, z, 0.22, h * 0.45, 0.22, [0.36, 0.3, 0.27]); for (q = 0; q < 4; q++) { a = rr(0, 6.283); cushion(x + Math.cos(a) * 0.6, z + Math.sin(a) * 0.6, rr(1.2, 1.8), rr(0.8, 1.2), jit(c, 0.1), h * rr(0.4, 0.55)); } shade(x, z, 1.6); }
+      var put = function (kind, lo, x, y, z, sx, sy, sz, col, ry) { var v = lo && protos[kind].length > 1 ? 1 : 0; inst[kind][v].push([x, y, z, sx, sy, sz, ry === undefined ? R2() * 6.283 : ry, col]); };
+
+      /* -- colour: real foliage greens, each plant a little off its neighbours; flowers in drifts of one colour -- */
+      var FOL = { deep: [0.2, 0.4, 0.25], forest: [0.26, 0.5, 0.26], mid: [0.36, 0.6, 0.28], lime: [0.56, 0.74, 0.28], blue: [0.27, 0.52, 0.45], olive: [0.48, 0.56, 0.26], sage: [0.6, 0.72, 0.6], wine: [0.56, 0.3, 0.4], chart: [0.7, 0.8, 0.32] };
+      var BLM = [[0.98, 0.6, 0.3], [0.99, 0.84, 0.36], [0.72, 0.56, 0.9], [0.99, 0.7, 0.74], [0.98, 0.96, 0.9], [0.86, 0.4, 0.66], [0.99, 0.74, 0.5]];
+      var tint = function (c, k) { var m = 1 + (R2() - 0.5) * k, w = (R2() - 0.5) * k * 0.6; return [c[0] * (m + w), c[1] * m, c[2] * (m - w)]; };
+      var gnd = function (x, z, r) { put('shade', 0, x, G0 + 0.004, z, r, 1, r, [0.1, 0.13, 0.08]); };
+
+      /* -- the plants. Each takes a place, a size and whether to use the simple form -- */
+      var P = {
+        carpet: function (x, z, s, lo, c) { put('carpet', lo, x, G0, z, s * 2.2, s * 1.6, s * 2.2, tint(c || pick([FOL.mid, FOL.lime, FOL.forest, FOL.sage, FOL.chart]), 0.2)); },
+        fern: function (x, z, s, lo, c) { put('fern', lo, x, G0, z, s * 1.9, s * 1.5, s * 1.9, tint(c || pick([FOL.mid, FOL.lime, FOL.forest]), 0.2)); },
+        broad: function (x, z, s, lo, c) { put('broad', lo, x, G0, z, s * 1.9, s * 1.5, s * 1.9, tint(c || pick([FOL.forest, FOL.deep, FOL.blue, FOL.mid]), 0.2)); },
+        strap: function (x, z, s, lo, c) { put('strap', lo, x, G0, z, s * 1.8, s * 1.5, s * 1.8, tint(c || pick([FOL.blue, FOL.sage, FOL.olive, FOL.wine]), 0.18)); },
+        grass: function (x, z, s, lo, c) { put('grass', lo, x, G0, z, s * 1.8, s * 1.4, s * 1.8, tint(c || pick([FOL.olive, FOL.lime, FOL.sage]), 0.2)); },
+        flower: function (x, z, s, lo, c, bc) { put('bush', lo || s < 0.5, x, G0, z, s * 1.5, s * 1.05, s * 1.5, tint(c || FOL.forest, 0.18)); put('heads', 0, x, G0, z, s * 1.6, s * 1.12, s * 1.6, tint(bc, 0.14)); },
+        spire: function (x, z, s, lo, c, bc) { put('broad', 1, x, G0, z, s * 1.3, s * 0.7, s * 1.3, tint(c || FOL.mid, 0.2)); put('spikes', 0, x, G0, z, s * 1.2, s * 1.5, s * 1.2, tint(bc, 0.14)); },
+        bush: function (x, z, s, lo, c) { put('bush', lo, x, G0, z, s * 1.7 * rr(0.85, 1.15), s * 1.25, s * 1.7 * rr(0.85, 1.15), tint(c || pick([FOL.forest, FOL.deep, FOL.mid, FOL.blue]), 0.2)); if (s > 0.9) gnd(x, z, s * 1.2); },
+        banana: function (x, z, s, lo, c) { put('banana', lo, x, G0, z, s * 2.1, s * 2.0, s * 2.1, tint(c || pick([FOL.lime, FOL.mid]), 0.15)); if (s > 0.9) gnd(x, z, s * 1.1); },
+        bamboo: function (x, z, s, lo, c) { for (var q = 0; q < (lo ? 1 : 2); q++) put('bamboo', 0, x + rr(-0.3, 0.3) * s, G0, z + rr(-0.3, 0.3) * s, s * 2.2, s * 3.4 * rr(0.8, 1.1), s * 2.2, tint(FOL.lime, 0.15)); },
+        fanpalm: function (x, z, s, lo, c) { put('fan', 0, x, G0, z, s * 2.6, s * 2.3, s * 2.6, tint(c || pick([FOL.blue, FOL.forest, FOL.sage]), 0.15)); if (s > 0.9) gnd(x, z, s * 1.1); },
+        rock: function (x, z, s, lo) { var g2 = rr(0.42, 0.6); put('rock', 1, x, G0 - 0.04, z, s * rr(0.9, 1.5), s * rr(0.7, 1.1), s * rr(0.8, 1.2), [g2 * 1.03, g2, g2 * 0.93]); if (R2() < 0.6) put('carpet', 1, x + rr(-0.2, 0.2) * s, G0 + s * 0.22, z + rr(-0.2, 0.2) * s, s * 0.9, s * 0.5, s * 0.9, tint(FOL.lime, 0.2)); },
+        palm: function (x, z, s, lo) { var h = rr(5, 9.5) * s, cs = rr(6.5, 8.5) * s, c = tint(pick([FOL.forest, FOL.mid, FOL.blue]), 0.14); put('trunk', 0, x, G0, z, 0.36 * s, h, 0.36 * s, tint([0.5, 0.43, 0.36], 0.12)); put('crown', lo, x, h - 0.1, z, cs, cs * 0.8, cs, c); gnd(x, z, 1.4); },
+        treefern: function (x, z, s, lo) { var h = rr(1.6, 3.4) * s, cs = rr(3.2, 4.4) * s; put('trunk', 0, x, G0, z, 0.3 * s, h, 0.3 * s, tint([0.3, 0.24, 0.2], 0.12)); put('fern', lo, x, h - 0.15, z, cs, cs * 0.6, cs, tint(pick([FOL.mid, FOL.lime]), 0.14)); gnd(x, z, 1.2); },
+        tree: function (x, z, s, lo) { var h = rr(5.5, 8.5) * s, c = pick([FOL.forest, FOL.deep, FOL.mid, FOL.olive]); put('bole', 0, x, G0, z, 0.9 * s, h * 0.72, 0.9 * s, tint([0.4, 0.34, 0.28], 0.12)); for (var q = 0; q < 5; q++) { var a = q ? q / 4 * 6.283 + 0.4 + rr(-0.3, 0.3) : 0, d2 = q ? rr(1.1, 1.7) * s : 0, cw = rr(3.2, 4.6) * s; put('bush', lo && q > 0, x + Math.cos(a) * d2, h * (q ? rr(0.52, 0.66) : 0.68), z + Math.sin(a) * d2, cw, cw * 0.72, cw, tint(c, 0.14)); } gnd(x, z, 2.4 * s); }
       };
-      var lowOnly = function (x, z) { return Math.abs(x - cxm) < W / 2 + 6 && z > tee.z - 1 && z < tee.z + 16; };   // keep the camera's view of the tee clear
+      // what grows in each band of a bed, edge to back; a drift takes one of these and plants it through with a few of the others
+      var BANDS = [
+        { to: 0.34, step: 0.19, size: [0.1, 0.2], kinds: ['carpet', 'carpet', 'fern', 'grass', 'carpet', 'broad'] },   // the edging: low plants hard against the rail, a leaf or two spilling over it
+        { to: 1.3, step: 0.3, size: [0.2, 0.34], kinds: ['carpet', 'carpet', 'fern', 'broad', 'flower', 'strap', 'grass', 'carpet'] },
+        { to: 3.6, step: 0.45, size: [0.36, 0.7], kinds: ['fern', 'broad', 'flower', 'spire', 'strap', 'grass', 'bush', 'fern', 'broad'] },
+        { to: 8.5, step: 0.76, size: [0.75, 1.3], kinds: ['bush', 'flower', 'banana', 'fanpalm', 'fern', 'broad', 'bamboo', 'bush', 'spire'] },
+        { to: 1e9, step: 1.8, size: [1.3, 2.1], kinds: ['bush', 'banana', 'fanpalm', 'bush', 'broad', 'bamboo', 'fern', 'flower'] }
+      ];
+      var TREES = ['palm', 'palm', 'treefern', 'tree', 'palm', 'tree'];
+      var corridor = function (x, z) { return Math.abs(x - cxm) < W / 2 + 9 && z > tee.z - 2 && z < tee.z + 28; };   // behind the tee, where the camera sits: nothing tall
+      var flyway = function (x, z) { return tourAt.length && z > tee.z - 2 && Math.abs(x - cxm) < W / 2 + 12; };   // the fly-over passes low along here: no crowns in the lens
+      var dAt = function (x, z) { var gi = Math.floor((x - GX0) / GS), gj = Math.floor((z - GZ0) / GS); if (gi < 0 || gj < 0 || gi >= GW || gj >= GHh) return -1; var id = gj * GW + gi; return occ[id] ? -1 : dist[id]; };
       var nPlants = 0;
-      for (var pzz = GZ0 + 0.3; pzz < GZ1; pzz += 0.62) for (var pxx = GX0 + 0.3; pxx < GX1; pxx += 0.62) {
-        var x = pxx + rr(-0.26, 0.26), z = pzz + rr(-0.26, 0.26), gi2 = Math.floor((x - GX0) / GS), gj2 = Math.floor((z - GZ0) / GS); if (gi2 < 0 || gj2 < 0 || gi2 >= GW || gj2 >= GHh) continue;
-        var id2 = gj2 * GW + gi2; if (occ[id2]) continue; var d = dist[id2]; if (d < 0.9) continue;
-        var n1 = vnoise(x * 0.09, z * 0.09), n2 = vnoise(x * 0.23 + 40, z * 0.23), low = lowOnly(x, z);
-        if (d > 8 && R2() < 0.4) continue; if (d > 18 && R2() < Math.min(0.75, (d - 18) / 14)) continue;                   // thinner toward the far lawns
-        if (n1 < 0.3 && d > 2.5) { if (!low && d > 8 && R2() < 0.004) tree(x, z, Math.floor(R2() * 4)); continue; }   // an open glade, now and then a lone tree in it
-        var bc = blooms[Math.floor(hsh(Math.floor(x / 4.2), Math.floor(z / 4.2)) * blooms.length)], gc = greens[Math.floor(n2 * greens.length * 0.999)];
-        nPlants++; var LO = d > 6;
-        if (d < 3 || low) {   // the low border: cushions of groundcover, starred with flowers, and the odd grass
-          var r3 = R2(); if (r3 < 0.1) put('grass', x, G0, z, rr(0.5, 0.8), rr(0.4, 0.7), rr(0.5, 0.8), jit([0.62, 0.68, 0.46], 0.15));
-          else { cushion(x, z, rr(0.5, 0.8), rr(0.18, 0.36), jit(gc, 0.15)); if (r3 < 0.55) for (var q = 0; q < 2; q++) put('bud', x + rr(-0.2, 0.2), rr(0.08, 0.2), z + rr(-0.2, 0.2), rr(0.12, 0.2), rr(0.1, 0.16), rr(0.12, 0.2), jit(bc, 0.1)); }
-        } else if (d < 8) {   // the middle: mounded shrubs, flowering cushions, spikes and grasses
-          var r4 = R2();
-          if (r4 < 0.14) put('spike', x, G0, z, rr(0.7, 1.1), rr(0.7, 1.3), rr(0.7, 1.1), jit(bc, 0.12));
-          else if (r4 < 0.24) put('grass', x, G0, z, rr(0.8, 1.3), rr(0.8, 1.5), rr(0.8, 1.3), jit([0.66, 0.7, 0.48], 0.18));
-          else { var sw = rr(0.8, 1.4), shh = rr(0.5, 1.1); cushion(x, z, sw, shh, jit(gc, 0.15), G0, LO); if (r4 < 0.6) for (q = 0; q < 3; q++) { var ba = rr(0, 6.283); put('bud', x + Math.cos(ba) * sw * 0.22, shh * rr(0.55, 0.8), z + Math.sin(ba) * sw * 0.22, rr(0.2, 0.32), rr(0.14, 0.22), rr(0.2, 0.32), jit(bc, 0.1)); } if (sw > 1.1) shade(x, z, sw * 0.7); }
-        } else {               // the back: big shrubs, flowering banks and trees
-          if (!low && R2() < 0.045) { tree(x, z, n2 < 0.3 ? 1 : n2 < 0.45 ? 2 : n2 < 0.85 ? 0 : 3); continue; }
-          var bw2 = rr(1.2, 2), bh2 = rr(0.9, 1.8); cushion(x, z, bw2, bh2, jit(gc, 0.15), G0, true); if (R2() < 0.35) for (q = 0; q < 3; q++) { ba = rr(0, 6.283); put('bud', x + Math.cos(ba) * bw2 * 0.25, bh2 * rr(0.6, 0.85), z + Math.sin(ba) * bw2 * 0.25, rr(0.25, 0.4), rr(0.18, 0.28), rr(0.25, 0.4), jit(bc, 0.1)); } if (R2() < 0.3) shade(x, z, bw2 * 0.7);
+      BANDS.forEach(function (B, bi) {
+        var from = bi ? BANDS[bi - 1].to : 0.05, cell = bi < 3 ? 2.6 : bi === 3 ? 4.5 : 7;
+        for (var pzz = GZ0 + B.step / 2; pzz < GZ1; pzz += B.step) for (var pxx = GX0 + B.step / 2; pxx < GX1; pxx += B.step) {
+          var x = pxx + rr(-0.42, 0.42) * B.step, z = pzz + rr(-0.42, 0.42) * B.step, d = dAt(x, z); if (d < from || d >= B.to) continue;
+          var mainD = Math.hypot(Math.max(0, -x, x - W), Math.max(0, -z, z - H)), lo = mainD > 9, low = corridor(x, z);
+          if (bi === 4 && mainD > 26 && R2() < 0.5) continue;                                      // the far ends of the hall are planted more loosely
+          var wx = x + (vnoise(x * 0.35, z * 0.35) - 0.5) * cell * 0.9, wz = z + (vnoise(x * 0.35 + 9, z * 0.35 + 5) - 0.5) * cell * 0.9, ci = Math.floor(wx / cell), cj = Math.floor(wz / cell), hv = hsh(ci + bi * 31, cj), hv2 = hsh(ci + 7, cj + bi * 13);
+          var kind = R2() < 0.68 ? B.kinds[Math.floor(hv * B.kinds.length)] : pick(B.kinds), bc = BLM[Math.floor(hv2 * BLM.length)], s2 = rr(B.size[0], B.size[1]);
+          if (bi >= 3 && !low && !flyway(x, z) && R2() < (bi === 3 ? 0.03 : 0.12) && d > 6) { P[TREES[Math.floor(hsh(ci + 3, cj + 5) * TREES.length)]](x, z, rr(0.85, 1.15), lo); nPlants++; continue; }
+          if (bi === 0) s2 = Math.min(s2, (d + 0.1) / 1.25); else if (bi < 3) s2 = Math.min(s2, 0.16 + d * 0.3);                                             // nothing at the rail stands taller than the rail's own reach
+          if (kind === 'bamboo' && flyway(x, z)) kind = 'banana';
+          if (low) { s2 = Math.min(s2, 0.42); if (kind === 'banana' || kind === 'bamboo' || kind === 'fanpalm') kind = 'fern'; }
+          if (bi && R2() < (bi === 1 ? 0.035 : 0.02)) { P.rock(x, z, s2 * rr(0.8, 1.6), lo); continue; }
+          P[kind](x, z, s2, lo, null, bc); nPlants++;
         }
-      }
+      });
+      // climbers up the iron columns
+      busy.forEach(function (bq) { if (bq[4] !== 3) return; var cx3 = (bq[0] + bq[2]) / 2, cz3 = (bq[1] + bq[3]) / 2, c = tint(FOL.forest, 0.15); for (var q = 0; q < 9; q++) put('bush', 1, cx3 + rr(-0.2, 0.2), 0.3 + q * rr(0.8, 1.1), cz3 + rr(-0.2, 0.2), rr(0.9, 1.5) * (1 - q * 0.06), rr(1, 1.5), rr(0.9, 1.5) * (1 - q * 0.06), tint(c, 0.2)); });
       hole.gardenMats = [];
       Object.keys(inst).forEach(function (k) { inst[k].forEach(function (list, v) {
         if (!list.length) return; for (var sq = list.length - 1; sq > 0; sq--) { var sj = Math.floor(R2() * (sq + 1)), tmp = list[sq]; list[sq] = list[sj]; list[sj] = tmp; }   // shuffled, so thinning for a slow phone takes plants evenly from everywhere
-        var geo = protos[k][v].geo(), mat = new THREE.ShaderMaterial({ uniforms: Object.assign({}, shared, { uTime: { value: 0 }, uSway: { value: SWAY[k] } }), vertexShader: GARDEN_VS, fragmentShader: WORLD_FS });
+        var geo = protos[k][v].geo(), mat = new THREE.ShaderMaterial({ uniforms: Object.assign({}, shared, { uTime: { value: 0 }, uSway: { value: SWAY[k] } }), vertexShader: GARDEN_VS, fragmentShader: WORLD_FS, side: THREE.DoubleSide });
         var im = new THREE.InstancedMesh(geo, mat, list.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), Vp = new THREE.Vector3(), Vs = new THREE.Vector3(), C3 = new THREE.Color();
         list.forEach(function (it, q) { E.set(0, it[6], 0); Q.setFromEuler(E); Vp.set(it[0], it[1], it[2]); Vs.set(it[3], it[4], it[5]); M4.compose(Vp, Q, Vs); im.setMatrixAt(q, M4); C3.setRGB(it[7][0], it[7][1], it[7][2]); im.setColorAt(q, C3); });
         im.frustumCulled = false; im.userData.full = list.length; im.count = Math.max(1, Math.floor(list.length * GQ[gq])); grp.add(im); hole.gardenMats.push(mat); hole.garden = hole.garden || []; hole.garden.push(im);
