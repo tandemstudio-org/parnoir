@@ -27,7 +27,7 @@ var COURSES = [
     stages: ['The track lights clicked on overhead.', 'The cabinets booted, one screen at a time.', 'The GAME sign lit. One screen in the row glowed red.', 'The floor lit up under the rails. The arcade was open for nobody.']
   },
   {
-    id: 'roof', name: 'The Rooftop', slug: 'EXT. ROOFTOP - NIGHT', indoor: false, dry: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
+    id: 'roof', name: 'The Rooftop', slug: 'EXT. ROOFTOP - NIGHT', indoor: false, dry: true, fall: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'road',
     blurb: 'Terraces, ramps and ledges forty floors up. The pools are for looking at.',
     open: 'The elevator only went to forty. The stairs went one more.',
     lines: ['The towers stood around like they had all night. They did.', 'Up here the city was quiet enough to hear itself think.', 'Every terrace stepped down to somewhere.', 'The pool held the whole sky and wanted the ball too.',

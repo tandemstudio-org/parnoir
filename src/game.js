@@ -106,14 +106,14 @@
     G.sun = 0; GFX.setSunrise(0);
     startHole();
   }
-  function startHole() {
+  function startHole(fall) {
     var r = G.run, c = COURSE_BY_ID[r.course] || COURSES[0]; r.mods = computeMods(r.owned);
     var w = worldFor(r, r.hole), p = power(), i, cl = clamp(r.hole / (HOLES - 1) * 0.85 + upgradeCount(r.owned) * 0.05, 0, 1);
     var h = G.h = { world: w, par: w.par, strokes: 0, balls: [], pending: [], phase: 'aim', pos: { x: w.tee.x, z: w.tee.z }, origin: { x: w.tee.x, z: w.tee.z }, t: 0, printer: 0, pin: 0, brakes: r.mods.brake, boosts: 0, hops: 0, sunk: 0, strokeT: 0, sinkT: 0, gain: 0, banks: 0, pinTick: 0, rackTotal: [], rackSwing: [], strikes: 0, sinkBanks: 0 };
     for (i = 0; i < w.pins.length; i++) h.rackTotal[w.pins[i].rack] = (h.rackTotal[w.pins[i].rack] || 0) + 1;
     h.ctx = { world: w, mods: r.mods, t: 0, events: [], ghost: false, newBalls: [], count: function () { return h.balls.length + h.pending.length; } };
     h.balls = [restBall(h.pos)];
-    GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)]); GFX.setMode('play'); GFX.introShot(w);
+    GFX.buildHole(w, p, r.mods, cl, [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)]); GFX.setMode('play'); if (fall) GFX.fallShot(w); else GFX.introShot(w);
     SND.setTrack(c.id, (Math.random() * 1e9) | 0, r.lift || 0); SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
     $('b-map').classList.remove('on');
     G.screen = 'play'; show(null); hud(); track();
@@ -245,7 +245,7 @@
     if (won) html += '<li class="new">' + icon(won.id) + '<b>' + esc(won.name.toUpperCase()) + '</b></li>';
     fresh.forEach(function (n) { html += '<li class="new">' + icon(idOf(n)) + '<b>' + esc(n.toUpperCase()) + '</b></li>'; });
     $('st-lines').innerHTML = html; $('st-line').textContent = won ? won.desc(r.owned[won.id]) : resultLine(s, diff, picked);
-    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; GFX.setMode('dive', h.alt);   // the camera is already following the ball down while the score shows
+    G.screen = 'stamp'; hud(); hudTix(gain > 0); $('stamp').hidden = false; GFX.setMode('dive', h.alt, !!(COURSE_BY_ID[r.course] || {}).fall && !dead && !last);   // the camera is already following the ball down while the score shows
     G.after = dead ? function () { endRun(false); } : last ? function () { endRun(true); } : nextHole;
     G.stampT = later(afterStamp, (SND.beat(1.2) + (won || fresh.length ? 1.4 : 0)) * 1000);   // about two beats, a little longer when there is a prize to show
   }
@@ -254,6 +254,7 @@
   function nextHole() {
     var r = G.run, c = COURSE_BY_ID[r.course];
     // follow the ball down the cup, fade on a beat, and open the next hole on the beat after: the track never stops
+    if (c.fall) { later(function () { r.hole++; startHole(true); }, SND.beat(0.25) * 1000); return; }   // the sky places: no cut to black, the camera falls straight down onto the next hole
     later(function () { cut('', function () { r.hole++; startHole(); }, SND.beat(0.45) * 1000); }, SND.beat(0.1) * 1000);
   }
 
