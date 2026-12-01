@@ -12,7 +12,7 @@ var SND = (function () {
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
-  var MAJOR = [0, 2, 4, 5, 7, 9, 11], PENT_MAJ = [0, 2, 4, 7, 9];
+  var MAJOR = [0, 2, 4, 5, 7, 9, 11], PENT_MAJ = [0, 2, 4, 7, 9], DORIAN = [0, 2, 3, 5, 7, 9, 10], MIXO = [0, 2, 4, 5, 7, 9, 10];
   var STYLES = {
     /* the title and course screens: slower, in a major key, with warm major-seventh chords on vibes, so the front door does not sound like the courses */
     title: { kind: 'lofi', flavor: 'vibes', bpm: 66, swing: 0.3, drunk: 0.8, scale: MAJOR, pent: PENT_MAJ, roots: [53, 51, 55], progs: [[3, 2, 1, 0], [0, 5, 3, 4], [3, 4, 2, 5], [0, 3, 5, 4]], toneLo: 900, toneHi: 4200, pump: 0,
@@ -33,9 +33,9 @@ var SND = (function () {
   var RHY = [[0, 3, 6, 8, 12], [0, 2, 4, 8, 11, 14], [2, 6, 8, 10, 14], [0, 4, 6, 10, 12]];
   function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function H(f) { return { f: f }; }
-  function deg(d, oct) { var sc = track.st.scale || MINOR; return track.root + sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * (oct || 0); }
+  function deg(d, oct) { var sc = track.scale || track.st.scale || MINOR; return track.root + sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * (oct || 0); }
   function fold(m) { return m > track.root + 18 ? m - 12 : m; }   // keep chord voicings in one register
-  function pent(i, oct) { var ps = (track && track.st.pent) || PENT; return (track ? track.root : 50) + ps[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5) + 12 * (oct === undefined ? 1 : oct); }
+  function pent(i, oct) { var ps = (track && (track.pent || track.st.pent)) || PENT; return (track ? track.root : 50) + ps[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5) + 12 * (oct === undefined ? 1 : oct); }
 
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -187,7 +187,8 @@ var SND = (function () {
   /* ---------- track and level ---------- */
   function makeTrack() {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
-    return { id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
+    var sc0 = st.scale || MINOR, bright = !!want.bright && sc0 !== MAJOR, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
+    return { scale: sc, pent: bright && sc === MIXO ? PENT_MAJ : null, bright: bright, id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
   }
   function applyTrack() {
     track = makeTrack(); var st = track.st;
@@ -200,9 +201,9 @@ var SND = (function () {
     halo.o.frequency.setTargetAtTime(hz(track.root + 12), t, 0.05);
     setPower(power); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0, t, 0.1); mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, power), t + 0.4, 0.8);   // a different place: dip, then bring the new track up
   }
-  function setTrack(id, seed, lift) {
+  function setTrack(id, seed, lift, bright) {
     if (track && want.id === id && want.seed === seed) return;
-    var same = ac && track && track.id === id; want = { id: id, seed: seed, lift: lift || 0 };
+    var same = ac && track && track.id === id; want = { id: id, seed: seed, lift: lift || 0, bright: !!bright };
     if (same) pending = true; else applyTrack();   // same place: keep playing, and change key and patterns on the next downbeat
   }
   /* seconds until the first beat that is at least `min` seconds away, so the game can cut on the beat */
@@ -292,10 +293,12 @@ var SND = (function () {
   };
   function play(name, a) { if (!ac || muted || ac.state !== 'running' || !track) return; try { FX[name](ac.currentTime, a || 0); } catch (e) { /* audio is optional */ } }
   /* the player steers the track: layers earned on this hole, and how quickly they play (-1 slow and deliberate .. 1 quick) */
+  /* the ball is in the air: the filter opens and the pedal swells while it flies, and settles back when it lands */
+  function air(on) { if (!ac || !track) return; var t = ac.currentTime; tone.frequency.setTargetAtTime(on ? Math.min(3200, baseTone * 1.8) : baseTone, t, on ? 0.12 : 0.3); if (halo) halo.g.gain.setTargetAtTime(on ? 0.018 : 0, t, on ? 0.15 : 0.3); }
   function layer(n) { extra = Math.max(0, Math.min(5, n | 0)); }
   function setPace(p) { pace = Math.max(-1, Math.min(1, p)); }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
+  return { init: init, play: play, air: air, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();

@@ -319,7 +319,7 @@ function stepBall(ctx, b, dt) {
     if (b.fly) {
       b.vy -= GRAV * dt; b.y += b.vy * dt;
       if (b.y <= fl) { b.y = fl; b.fly = false; b.vy = 0; b.vx *= 0.88; b.vz *= 0.88; air = b.air > 0; if (!ctx.ghost) ctx.events.push({ type: 'land', x: b.x, z: b.z }); }
-    } else if (fl < b.y - STEP * 0.5) { b.fly = true; air = true; }
+    } else if (fl < b.y - STEP * 0.5) { b.fly = true; air = true; if (!ctx.ghost) ctx.events.push({ type: 'fly', x: b.x, z: b.z }); }
     else { var sl2 = w.hi[Math.floor(b.z) * w.w + Math.floor(b.x)] - w.lo[Math.floor(b.z) * w.w + Math.floor(b.x)]; b.y = fl; b.vy = -b.vz * (sl2 || 0); }
   }
   if (!air) {
