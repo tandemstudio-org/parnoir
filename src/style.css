@@ -168,3 +168,20 @@ html.fl .ov, html.fl #hud { opacity: 0; }
 
 .btn.nudge { animation: nudge 1.4s ease-in-out 6; }
 @keyframes nudge { 50% { border-color: var(--amber); box-shadow: 0 0 12px rgba(242,182,48,.45); } }
+
+/* ---------- the town map and the opening ---------- */
+#fade { position: absolute; inset: 0; background: #000; pointer-events: none; opacity: 0; }
+#fade.go { animation: fadein 2.2s ease-out both; }
+@keyframes fadein { from { opacity: 1; } to { opacity: 0; } }
+#ov-title.pre { opacity: 0; pointer-events: none; }
+#ov-courses { background: linear-gradient(to top, rgba(8, 8, 10, .8) 0, transparent 26%); touch-action: none; }
+#town-hits { position: fixed; inset: 0; pointer-events: none; }
+#town-hits .hit { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; background: none; border: 0; pointer-events: auto; cursor: pointer; }
+#town-cap { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 14px; text-shadow: 0 2px 0 #000, 0 0 18px #000; animation: rise .25s both; }
+#town-cap .tc-name { font: 800 32px/1 var(--display); letter-spacing: .01em; white-space: nowrap; }
+#town-cap .tc-info { grid-column: 1; display: flex; align-items: center; gap: 8px; font: 12px/16px var(--mono); letter-spacing: .1em; color: var(--muted); }
+#town-cap .tc-info i { font-style: normal; } #town-cap .tc-info i + i { margin-left: 8px; }
+#town-cap .tc-info svg { width: 15px; height: 15px; fill: var(--amber); stroke: none; }
+#town-cap .tc-info svg + svg, #town-cap .tc-info i + svg { fill: none; stroke: var(--ink); stroke-width: 1.6; width: 17px; height: 17px; }
+#town-cap .tc-info svg .a { stroke: var(--amber); }
+#town-cap .btn { grid-column: 2; grid-row: 1 / span 2; min-width: 112px; }

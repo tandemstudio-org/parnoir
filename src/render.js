@@ -1186,7 +1186,21 @@ var GFX = (function () {
     var ch = cam.ch * cam.ch * (3 - 2 * cam.ch), airY = rolling && f.air > 0 && f.airT > 0 ? 2.6 * (1 - f.air / f.airT) * (f.air / f.airT) : 0, nearC = rolling ? clamp(1 - Math.hypot(f.x - w.cup.x, f.z - w.cup.z) / 4, 0, 1) : 0;
     back = (back + (5.4 - back) * ch) * (1 - 0.22 * nearC * ch); hgt = hgt + (3.3 - hgt) * ch + airY * 1.4; lead = lead + (3.4 - lead) * ch;
     var fov = baseFov + 9 * ch; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    if (cam.mode === 'map') {
+    if (town) town.grp.visible = cam.mode === 'town';
+    rain.visible = !indoor && !hole.mood;
+    if (cam.mode === 'town' && town) {   // the town map: night, whatever place was last played
+      shared.uFogNear.value = 34; shared.uFogFar.value = 130; shared.uFogCol.value.setRGB(0.02, 0.022, 0.04); shared.uAmb.value.set(0.3, 0.3, 0.4); shared.uKey.value.set(0.55, 0.55, 0.68); rain.visible = false;
+      skyMat.uniforms.uTop.value.set(0.012, 0.014, 0.035); skyMat.uniforms.uBot.value.set(0.05 + 0.5 * town.done, 0.05 + 0.3 * town.done, 0.09 + 0.16 * town.done);
+      for (i = 0; i < town.items.length; i++) { var ti = town.items[i]; ti.t += dt; var tg = !ti.on ? 0.05 : !ti.fresh || reduced ? 1 : ti.t < ti.delay ? 0.05 : ti.t < ti.delay + 1.1 ? (Math.sin(ti.t * 47) > -0.2 ? 1 : 0.1) : 1; ti.mat.uniforms.uGlow.value = tg * (town.focus === i ? 1.25 : 1); if (ti.sun) ti.sun.uniforms.uGlow.value = ti.on ? 0.5 + 0.5 * town.done : 0; }
+      var TF = town.focus >= 0 ? town.items[town.focus] : null, wide = portrait ? 1 : 0.62;
+      if (TF) { dl = [TX + TF.x, TF.h * 0.4, TF.z]; dp = [TX + TF.x * 0.7, TF.h * 0.9 + 6.5, TF.z + 9 + TF.h * 0.6]; }
+      else { dl = [TX, 0, -3.6 + town.pan]; dp = [TX, 25 * wide, 16.5 * wide + town.pan]; }
+    } else if (cam.mode === 'open' && cam.open) {
+      var OP = cam.open, oc = w.cup, ot = (OP.t += dt), ou = clamp((ot - 0.7) / 1.7, 0, 1), oe = 1 - (1 - ou) * (1 - ou), od = 2.4 * (1 - oe), sink = clamp((ot - 2.4) / 0.25, 0, 1);
+      OP.ball.position.set(oc.x + OP.d[0] * od, 0.11 - sink * 0.3, oc.z + OP.d[1] * od); OP.ball.visible = sink < 1;
+      var lift = clamp((ot - 2.7) / 5, 0, 1), le = lift * lift * (3 - 2 * lift); dl = [oc.x, 0.1 + le * 1.2, oc.z - le * 2]; dp = [oc.x + 0.5 + OP.d[1] * 1.2 + le * 1.5, 0.42 + le * 3.4, oc.z + 2.9 + le * 4.5 + Math.min(ot, 2.7) * 0.08];
+      if (lift >= 1) { cam.mode = 'title'; cam.k = 0.25; cam.t = 0; }
+    } else if (cam.mode === 'map') {
       var vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * aspect), hh = Math.max((w.h / 2 + 1.6) / Math.tan(vf), (w.w / 2 + 1.2) / Math.tan(hf));
       dl = [w.w / 2, 0, w.h / 2]; dp = [w.w / 2, hh, w.h / 2 + hh * 0.2];
     } else if (cam.mode === 'title') {
@@ -1211,6 +1225,99 @@ var GFX = (function () {
     if (w.roll && !reduced && !steady) camera.rotateZ(-0.035 * rollAt(w, (s && s.t) || time));   // the deck rolls: the horizon leans the way the ball will drift
     skyGroup.position.set(cam.p[0], 0, cam.p[2]);
     renderer.render(scene, camera);
+  }
+  /* ---------- the town: every place as a small model on one night map. It sits far off to one side of the world, out of sight of any hole.
+     A place that is not open yet is a dark shape. An open one is lit, and its lamps flick on the first time it is seen open. Round the foot of
+     each is a row of nine pips, one a hole, brighter for each star; a pale beacon stands on a place whose hidden cup has been found. ---------- */
+  var town = null, TX = -3000;
+  var TOWN_AT = { road: [-2.8, 9.6], bowl: [3.2, 6.2], arcade: [-3.3, 2.7], roof: [3.0, -1.3], deck: [-4.2, -5.6], glass: [3.3, -9.4], summit: [-0.4, -15.5] };
+  function buildTown(list) {
+    if (town) { scene.remove(town.grp); town.grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== worldMat) o.material.dispose(); }); }
+    var grp = new THREE.Group(); grp.position.set(TX, 0, 0); scene.add(grp);
+    var st = new GB(), pips = new GB(), always = new GB(), items = [], R = mulberry32(7741), rr = function (a, b) { return a + (b - a) * R(); };
+    var DARK = [0.2, 0.2, 0.27];
+    // the ground, the harbour, and the road that runs from the roadside up to the mountain
+    st.flat(-60, -70, 60, 40, -0.02, [0.1, 0.1, 0.135], 0); st.flat(-60, -8.6, -1.6, -2.9, 0, [0.07, 0.13, 0.22], 0.3);
+    for (var wv = 0; wv < 26; wv++) { var wx = rr(-24, -3), wz = rr(-8.3, -3.2); always.flat(wx, wz, wx + rr(0.4, 1.1), wz + 0.035, 0.012, [0.5, 0.7, 0.95], 1); }
+    var order = ['road', 'bowl', 'arcade', 'roof', 'deck', 'glass', 'summit'], path = [[-2.8, 14]].concat(order.map(function (k) { return [TOWN_AT[k][0] * 0.25, TOWN_AT[k][1] + 1.2]; }));
+    for (var sgi = 0; sgi < path.length - 1; sgi++) { var pa = path[sgi], pb = path[sgi + 1], N = 10; for (var q = 0; q < N; q++) {
+      var t0 = q / N, t1 = (q + 1) / N, e0 = t0 * t0 * (3 - 2 * t0), e1 = t1 * t1 * (3 - 2 * t1), x0 = pa[0] + (pb[0] - pa[0]) * e0, x1 = pa[0] + (pb[0] - pa[0]) * e1, z0 = pa[1] + (pb[1] - pa[1]) * t0, z1 = pa[1] + (pb[1] - pa[1]) * t1;
+      if (z0 < -3 && z0 > -8.5 && x0 < -1.6) continue;
+      st.quad([x0 - 0.42, 0.005, z0], [x0 + 0.42, 0.005, z0], [x1 + 0.42, 0.005, z1], [x1 - 0.42, 0.005, z1], [0.2, 0.2, 0.24], 0);
+      if (q % 2 === 0) always.quad([x0 - 0.035, 0.012, z0], [x0 + 0.035, 0.012, z0], [(x0 + x1) / 2 + 0.035, 0.012, (z0 + z1) / 2], [(x0 + x1) / 2 - 0.035, 0.012, (z0 + z1) / 2], [0.9, 0.62, 0.22], 1); } }
+    // the rest of the town: dark houses with the odd lit window, and trees
+    for (var hq = 0; hq < 150; hq++) {
+      var hx = rr(-15, 15), hz = rr(-21, 15), okh = !(hx < -1.2 && hz < -2.5 && hz > -9) && Math.abs(hx - (hz > 10 ? -2.8 : 0)) > 1; order.forEach(function (k) { if (Math.hypot(hx - TOWN_AT[k][0], hz - TOWN_AT[k][1]) < (k === 'summit' ? 6.2 : 3.3)) okh = false; }); if (!okh) continue;
+      if (R() < 0.3) { st.prism(hx, hz, 0.28, 0.2, rr(0.8, 1.5), 5, [0.1, 0.2, 0.17], 0, null, 0.02); continue; }
+      var hw = rr(0.35, 0.8), hd = rr(0.35, 0.8), hh2 = rr(0.35, 1.3); st.box(hx - hw, 0, hz - hd, hx + hw, hh2, hz + hd, [0.17, 0.17, 0.23], 0, [0.23, 0.23, 0.3]);
+      if (R() < 0.6) always.quad([hx - 0.1, hh2 * 0.45, hz + hd + 0.01], [hx + 0.1, hh2 * 0.45, hz + hd + 0.01], [hx + 0.1, hh2 * 0.45 + 0.16, hz + hd + 0.01], [hx - 0.1, hh2 * 0.45 + 0.16, hz + hd + 0.01], [0.75, 0.52, 0.26], 1);
+    }
+    list.forEach(function (it, idx) {
+      var at = TOWN_AT[it.id]; if (!at) return; var x = at[0], z = at[1], on = !!it.open, g = new GB(), e = on ? 0.5 : 0, top = 2;
+      var C = function (c) { return on ? c : DARK; }, win = function (wx2, wy, wz2, w2, h2, c) { g.quad([wx2 - w2, wy, wz2], [wx2 + w2, wy, wz2], [wx2 + w2, wy + h2, wz2], [wx2 - w2, wy + h2, wz2], c, 1); };
+      var lamp = function (lx, lz, lh, c) { st.box(lx - 0.03, 0, lz - 0.03, lx + 0.03, lh, lz + 0.03, [0.1, 0.1, 0.12], 0); g.box(lx - 0.12, lh, lz - 0.08, lx + 0.12, lh + 0.07, lz + 0.08, c || [1.6, 1.3, 0.9], 1); };
+      if (it.id === 'road') {
+        st.box(x - 2.4, 0, z - 1.7, x + 2.4, 0.06, z + 1.7, C([0.2, 0.2, 0.23]), e * 0.4);
+        [-1.4, 0, 1.4].forEach(function (o, q) { st.box(x + o - 0.5, 0.06, z - 1.3 + q * 0.2, x + o + 0.5, 0.12, z + 1.1 - q * 0.15, C([0.92, 0.9, 0.84]), e); st.flat(x + o - 0.42, z - 1.22 + q * 0.2, x + o + 0.42, z + 1.02 - q * 0.15, 0.125, C(q === 1 ? [0.22, 0.6, 0.36] : [0.2, 0.52, 0.32]), e); });
+        st.box(x + 2.0, 0, z + 1.2, x + 2.08, 1.7, z + 1.28, [0.1, 0.1, 0.12], 0); st.box(x + 1.45, 1.15, z + 1.2, x + 2.6, 1.75, z + 1.3, C([0.14, 0.14, 0.17]), 0); win(x + 2.03, 1.24, z + 1.31, 0.48, 0.42, [1.7, 1.1, 0.35]);
+        lamp(x - 2.1, z - 1.3, 1.5); lamp(x + 0.7, z - 1.5, 1.5, [1.1, 1.4, 1.7]); lamp(x - 0.7, z + 1.5, 1.5);
+        st.box(x - 0.01, 0.12, z - 0.9, x + 0.01, 0.6, z - 0.88, [0.9, 0.9, 0.86], e); if (on) st.tri([x + 0.01, 0.42, z - 0.89], [x + 0.26, 0.5, z - 0.89], [x + 0.01, 0.6, z - 0.89], COL.red, 0.8); top = 1.8;
+      } else if (it.id === 'bowl') {
+        st.box(x - 2.1, 0, z - 1.3, x + 2.1, 1.0, z + 1.3, C([0.74, 0.54, 0.34]), e, C([0.5, 0.36, 0.26])); st.box(x - 2.2, 1.0, z - 1.4, x + 2.2, 1.12, z + 1.4, C([0.3, 0.5, 0.52]), e);
+        st.prism(x - 0.9, z, 0.3, 1.12, 1.75, 8, C([0.96, 0.94, 0.9]), e, null, 0.38); st.prism(x - 0.9, z, 0.38, 1.75, 2.15, 8, C([0.96, 0.94, 0.9]), e, null, 0.14); st.prism(x - 0.9, z, 0.14, 2.15, 2.3, 8, C(COL.red), e, null, 0.16); st.prism(x - 0.9, z, 0.16, 2.3, 2.62, 8, C([0.96, 0.94, 0.9]), e, null, 0.2); st.prism(x - 0.9, z, 0.2, 2.62, 2.78, 8, C([0.96, 0.94, 0.9]), e, null, 0.06);
+        for (var bq = 0; bq < 5; bq++) win(x - 1.5 + bq * 0.75, 0.3, z + 1.31, 0.22, 0.42, bq % 2 ? [0.5, 1.3, 1.5] : [1.5, 0.5, 1.15]); win(x + 0.9, 1.2, z + 1.41, 0.9, 0.3, [1.5, 0.5, 1.15]); top = 2.8;
+      } else if (it.id === 'arcade') {
+        st.box(x - 1.7, 0, z - 1.2, x + 1.7, 1.5, z + 1.2, C([0.36, 0.2, 0.56]), e, C([0.22, 0.14, 0.38])); st.box(x - 1.9, 1.5, z + 0.9, x + 1.9, 2.1, z + 1.3, C([0.16, 0.12, 0.34]), e);
+        for (var aq = 0; aq < 9; aq++) win(x - 1.6 + aq * 0.4, 1.62, z + 1.31, 0.12, 0.36, [[0.4, 1.4, 1.6], [1.7, 1.3, 0.3], [1.6, 0.5, 1.3]][aq % 3]); win(x, 0.1, z + 1.21, 0.4, 0.9, [1.3, 1.1, 0.7]); win(x - 1.1, 0.5, z + 1.21, 0.3, 0.5, [0.4, 1.2, 1.4]); win(x + 1.1, 0.5, z + 1.21, 0.3, 0.5, [1.4, 0.5, 1.2]); top = 2.2;
+      } else if (it.id === 'roof') {
+        [[-1.3, 0.5, 0.8, 2.6], [0.1, -0.2, 1.0, 4.6], [1.4, 0.6, 0.75, 3.2], [-0.6, -1.2, 0.7, 2.1], [1.2, -1.0, 0.65, 3.8]].forEach(function (tw, q) {
+          st.box(x + tw[0] - tw[2], 0, z + tw[1] - tw[2], x + tw[0] + tw[2], tw[3], z + tw[1] + tw[2], C([0.44, 0.5, 0.72]), e, C([0.34, 0.4, 0.6])); st.box(x + tw[0] - tw[2] * 0.7, tw[3], z + tw[1] - tw[2] * 0.7, x + tw[0] + tw[2] * 0.7, tw[3] + 0.3, z + tw[1] + tw[2] * 0.7, C([0.5, 0.56, 0.78]), e);
+          for (var wq = 0; wq < 7; wq++) win(x + tw[0] + rr(-0.7, 0.7) * tw[2], rr(0.3, tw[3] - 0.4), z + tw[1] + tw[2] + 0.01, 0.07, 0.12, [1.5, 0.9, 0.5]);
+          if (q === 1) { st.flat(x + tw[0] - 0.6, z + tw[1] - 0.6, x + tw[0] + 0.6, z + tw[1] + 0.6, tw[3] + 0.31, C([0.6, 0.66, 0.78]), e); g.box(x + tw[0] - 0.04, tw[3] + 0.3, z + tw[1] - 0.04, x + tw[0] + 0.04, tw[3] + 1.0, z + tw[1] + 0.04, [1.8, 0.3, 0.3], 1); } }); top = 5.6;
+      } else if (it.id === 'deck') {
+        var cream = C([0.95, 0.91, 0.84]), coral = C([0.9, 0.58, 0.5]);
+        st.box(x - 2.6, 0.02, z - 0.6, x + 2.0, 0.7, z + 0.6, cream, e); st.quad([x + 2.0, 0.02, z + 0.6], [x + 3.1, 0.02, z], [x + 3.1, 0.7, z], [x + 2.0, 0.7, z + 0.6], cream, e); st.quad([x + 3.1, 0.02, z], [x + 2.0, 0.02, z - 0.6], [x + 2.0, 0.7, z - 0.6], [x + 3.1, 0.7, z], cream, e); st.tri([x + 2.0, 0.7, z + 0.6], [x + 3.1, 0.7, z], [x + 2.0, 0.7, z - 0.6], C([0.62, 0.46, 0.36]), e);
+        st.box(x - 2.6, 0.02, z - 0.61, x + 2.0, 0.16, z + 0.61, coral, e); st.box(x - 1.9, 0.7, z - 0.42, x + 1.1, 1.1, z + 0.42, cream, e, C([0.62, 0.46, 0.36]));
+        [-1.1, 0.2].forEach(function (o) { st.prism(x + o, z, 0.3, 1.1, 1.9, 10, cream, e, null, 0.26); st.prism(x + o, z, 0.26, 1.9, 2.15, 10, coral, e, null, 0.25); });
+        for (var dq = 0; dq < 10; dq++) win(x - 2.3 + dq * 0.45, 0.36, z + 0.62, 0.07, 0.12, [1.6, 1.2, 0.7]); for (dq = 0; dq < 6; dq++) win(x - 1.6 + dq * 0.5, 0.82, z + 0.43, 0.1, 0.14, [1.6, 1.2, 0.7]); top = 2.4;
+      } else if (it.id === 'glass') {
+        st.prism(x, z, 3.0, 0, 0.7, 9, C([0.2, 0.34, 0.2]), e * 0.5, C([0.26, 0.42, 0.24]), 2.3); st.box(x - 1.9, 0.7, z - 0.95, x + 1.9, 0.95, z + 0.95, C([0.84, 0.8, 0.74]), e);
+        var GN = 7, pane = C([0.56, 0.8, 0.78]), rib = C([0.4, 0.56, 0.5]);
+        for (var gq3 = 0; gq3 < GN; gq3++) { var a0 = Math.PI * gq3 / GN, a1 = Math.PI * (gq3 + 1) / GN, z0g = z + Math.cos(a0) * 0.9, z1g = z + Math.cos(a1) * 0.9, y0g = 0.95 + Math.sin(a0) * 1.15, y1g = 0.95 + Math.sin(a1) * 1.15;
+          st.quad([x - 1.8, y0g, z0g], [x + 1.8, y0g, z0g], [x + 1.8, y1g, z1g], [x - 1.8, y1g, z1g], gq3 % 2 ? pane : [pane[0] * 0.88, pane[1] * 0.88, pane[2] * 0.88], on ? 0.7 : 0);
+          for (var rq = 0; rq <= 6; rq++) { var rx2 = x - 1.8 + rq * 0.6; st.quad([rx2 - 0.03, y0g + 0.012, z0g + 0.012], [rx2 + 0.03, y0g + 0.012, z0g + 0.012], [rx2 + 0.03, y1g + 0.012, z1g + 0.012], [rx2 - 0.03, y1g + 0.012, z1g + 0.012], rib, e); } }
+        [-1.8, 1.8].forEach(function (o) { for (var q = 0; q < GN; q++) { var b0 = Math.PI * q / GN, b1 = Math.PI * (q + 1) / GN, pA = [x + o, 0.95, z], pB = [x + o, 0.95 + Math.sin(b0) * 1.15, z + Math.cos(b0) * 0.9], pC = [x + o, 0.95 + Math.sin(b1) * 1.15, z + Math.cos(b1) * 0.9]; if (o > 0) st.tri(pA, pB, pC, pane, on ? 0.7 : 0); else st.tri(pA, pC, pB, pane, on ? 0.7 : 0); } });
+        st.box(x - 1.2, 2.08, z - 0.16, x + 1.2, 2.3, z + 0.16, rib, e); win(x, 0.74, z + 0.96, 1.7, 0.14, [1.5, 1.25, 0.8]); g.box(x - 1.1, 2.12, z - 0.1, x + 1.1, 2.26, z + 0.1, [1.5, 1.3, 0.9], 1); top = 2.5;
+      } else if (it.id === 'summit') {
+        st.prism(x, z, 5.4, 0, 3.4, 7, C([0.34, 0.32, 0.5]), e * 0.5, null, 2.6); st.prism(x, z, 2.6, 3.4, 5.6, 7, C([0.48, 0.42, 0.6]), e * 0.7, null, 1.0); st.prism(x, z, 1.0, 5.6, 7.2, 7, C([0.98, 0.95, 0.96]), e, null, 0.05);
+        st.prism(x + 3.6, z + 1.2, 2.6, 0, 2.6, 6, C([0.3, 0.28, 0.46]), e * 0.4, null, 0.2); st.prism(x - 3.8, z + 0.6, 2.4, 0, 2.1, 6, C([0.3, 0.28, 0.46]), e * 0.4, null, 0.2);
+        [[-2.6, 5.2, 1.8, 0.7], [2.4, 6.0, 1.2, 0.85], [0.6, 4.4, 3.0, 0.6], [-1.2, 7.4, -0.4, 0.5]].forEach(function (s2) { st.prism(x + s2[0], z + s2[2], 0.08, s2[1] - s2[3] * 1.6, s2[1] - 0.12, 6, C([0.5, 0.44, 0.58]), e, null, s2[3] * 0.92); st.prism(x + s2[0], z + s2[2], s2[3] * 0.92, s2[1] - 0.12, s2[1], 6, C([0.5, 0.66, 0.4]), e, null, s2[3]); st.prism(x + s2[0], z + s2[2], 0.16, s2[1], s2[1] + 0.5, 5, C([0.22, 0.44, 0.38]), e, null, 0.01); g.box(x + s2[0] + s2[3] * 0.5 - 0.03, s2[1], z + s2[2] - 0.03, x + s2[0] + s2[3] * 0.5 + 0.03, s2[1] + 0.12, z + s2[2] + 0.03, [1.6, 1.3, 0.8], 1); });
+        var sun = new GB(); for (var sq2 = 0; sq2 < 20; sq2++) { var s0 = sq2 / 20 * 6.2832, s1 = (sq2 + 1) / 20 * 6.2832; sun.tri([x - 1.5, 4.2, z - 6], [x - 1.5 + Math.cos(s0) * 4.4, 4.2 + Math.sin(s0) * 4.4, z - 6], [x - 1.5 + Math.cos(s1) * 4.4, 4.2 + Math.sin(s1) * 4.4, z - 6], [1.5, 1.0, 0.55], 1); }
+        var sunM = new THREE.Mesh(sun.geo(), glowMat(0)); sunM.frustumCulled = false; grp.add(sunM); sunM.visible = on; it.sun = sunM.material; top = 8.2;
+      }
+      // nine pips at the foot, one a hole, and the beacon for a found hidden cup
+      var SC = [[0.1, 0.1, 0.12], [0.5, 0.33, 0.12], [1.1, 0.75, 0.26], [2.4, 1.7, 0.6]], pz = z + (it.id === 'summit' ? 5.8 : it.id === 'glass' ? 3.3 : 2.3);
+      if (on) for (var pq = 0; pq < 9; pq++) { var sb = (it.stars && it.stars[pq]) || 0, sn = (sb & 1) + (sb >> 1 & 1) + (sb >> 2 & 1); pips.prism(x - 1.2 + pq * 0.3, pz, 0.085, 0.01, 0.05, 6, SC[sn], 1); }
+      if (on && it.hid) { pips.box(x + 1.75 - 0.02, 0, pz - 0.02, x + 1.75 + 0.02, 0.5, pz + 0.02, [0.5, 0.5, 0.55], 1); pips.prism(x + 1.75, pz, 0.09, 0.5, 0.66, 6, [1.6, 1.9, 2.4], 1, null, 0.02); }
+      var gm = new THREE.Mesh(g.geo(), glowMat(0)); gm.frustumCulled = false; grp.add(gm);
+      items.push({ id: it.id, x: x, z: z, h: top, on: on, fresh: !!it.fresh, mat: gm.material, sun: it.sun || null, t: 0, delay: 0.9 });
+    });
+    var m1 = new THREE.Mesh(st.geo(), worldMat), m2 = new THREE.Mesh(pips.geo(), glowMat(1)), m3 = new THREE.Mesh(always.geo(), glowMat(0.7)); m1.frustumCulled = m2.frustumCulled = m3.frustumCulled = false; grp.add(m1); grp.add(m2); grp.add(m3);
+    grp.visible = false; town = { grp: grp, items: items, focus: -1, pan: 0, done: list.filter(function (q) { return q.done; }).length / Math.max(1, list.length) };
+  }
+  function townFocus(i) { if (town) { town.focus = i; cam.k = 1.6; } }
+  function townPan(d) { if (town && town.focus < 0) town.pan = clamp(town.pan + d, -14, 6); }
+  var _tv = null;
+  function townPoints() {
+    if (!town) return []; _tv = _tv || new THREE.Vector3(); camera.updateMatrixWorld();
+    return town.items.map(function (it) { _tv.set(TX + it.x, it.h * 0.45, it.z).project(camera); return { id: it.id, x: (_tv.x + 1) / 2, y: (1 - _tv.y) / 2, ok: _tv.z < 1 }; });
+  }
+  /* the opening: close on the cup of the course behind the title, under its lamp. A ball rolls in and drops, then the camera lifts away */
+  function openShot() {
+    if (!hole || reduced) return 0; var w = hole.world, c = w.cup, dirs = [[0, 1], [1, 0], [-1, 0], [0, -1]], d = dirs[0];
+    for (var q = 0; q < 4; q++) { var okd = true; for (var s2 = 1; s2 <= 2; s2++) { var ci = Math.floor(c.x + dirs[q][0] * s2), cj = Math.floor(c.z + dirs[q][1] * s2); if (ci < 0 || cj < 0 || ci >= w.w || cj >= w.h || w.cells[cj * w.w + ci] !== T.GRASS) okd = false; } if (okd) { d = dirs[q]; break; } }
+    var bm = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf4f0e6 })); hole.group.add(bm);
+    cam.open = { t: 0, d: d, ball: bm }; cam.mode = 'open'; cam.p = [c.x + 0.5 + d[1] * 1.2, 0.42, c.z + 2.9]; cam.l = [c.x, 0.1, c.z]; cam.k = 60; return 2.7;
   }
   /* open each hole at street level, then crane up into the play view */
   function introShot(world) {
@@ -1239,9 +1346,9 @@ var GFX = (function () {
     if (reduced) { cam.k = 60; return; }
     cam.fall = { t: 0, dur: 2.8, yaw: 0.8, p0: [t.x, 80, t.z + 1.5], l0: [t.x, 0, t.z - 0.5] }; cam.p = cam.fall.p0.slice(); cam.l = cam.fall.l0.slice();
   }
-  function setMode(m, alt, fall) { cam.mode = m; cam.alt = alt === 2 ? 2 : !!alt; cam.fallDive = !!fall; cam.diveT = 0; if (m !== 'play') { cam.fall = null; cam.tour = null; } if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = fall ? 3.6 : 2.2; }
+  function setMode(m, alt, fall) { if (m === 'town' && cam.mode !== 'town') { cam.p = [TX, 78, 34]; cam.l = [TX, 0, -4.5]; cam.k = 1.1; if (town) { town.focus = -1; town.pan = 0; town.items.forEach(function (q) { q.t = 0; }); } } else if (m !== 'town' && cam.mode === 'town') { cam.p = [3, 26, 22]; cam.l = [3, 0, 4]; cam.k = 1.4; } if (m !== 'open' && cam.open) { if (cam.open.ball) cam.open.ball.visible = false; cam.open = null; } cam.mode = m; cam.alt = alt === 2 ? 2 : !!alt; cam.fallDive = !!fall; cam.diveT = 0; if (m !== 'play') { cam.fall = null; cam.tour = null; } if (m === 'win') cam.k = 0.7; if (m === 'dive') cam.k = fall ? 3.6 : 2.2; }
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();

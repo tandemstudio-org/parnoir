@@ -96,6 +96,11 @@ These came from direct feedback. Do not undo them without asking.
 - `island()` in `render.js` builds each hole's rock island from a cell grid: a ragged meadow margin from noise, a stepped keel hanging underneath, holes punched where the hole has gaps. Rims are thin so a gap shows the bright cloud sea. The `summit` dressing branch adds pines, boulders, flowers, a string of flags, a red tent, floating islets with waterfalls, the cloud sea, snow peaks and the sun. `camera.far` is 520 here, 160 elsewhere.
 - `sky` in `buildHole` means the Rooftop or the Summit (next holes sit lower, for the free fall).
 
+## Town map and opening (2026-12-01)
+
+- The place picker is a town at night seen from above, not cards (Tanner asked for this). `GFX.buildTown(list)` builds seven small models far off at x = -3000 (`TOWN_AT`), dark until a place is open; a newly opened place's lamps flick on once (`S.seenOpen`). Nine pips at each foot show stars per hole; a pale beacon marks a found hidden cup. Camera mode `town`; `townFocus`, `townPan`, `townPoints` (screen spots for the invisible tap targets in `#town-hits`). Tapping a place flies to it and shows `#town-cap` with the name and PLAY.
+- The opening (`GFX.openShot`, first title of a visit): close on the demo hole's cup, a ball rolls in and drops, the title fades in, the camera lifts. Skipped under automation unless the address has `?open`.
+
 ## Stars and hidden cups (2026-12-01)
 
 - Three stars per hole, saved as bits in `S.stars[course][hole]`: 1 holed out, 2 par or better, 4 every ticket on the green. Shown on the result flash (`#st-stars`) and as a count on each place card.

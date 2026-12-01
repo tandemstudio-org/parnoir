@@ -4,7 +4,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var STEP = 1 / 240, SPARE0 = 5, SPARE_MAX = 7, SAVE_KEY = 'parnoir.save';
   var G = { run: null, h: null, screen: 'title', acc: 0, time: 0, last: 0, drag: null, sun: 0, res: null, speed: 1, timers: [] };
-  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, stars: {}, hidden: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
+  var S = { v: 1, unlocked: {}, stats: { pins: 0, under: 0, wet: 0, bump: 0 }, flags: {}, cleared: {}, reached: {}, best: {}, stars: {}, hidden: {}, seenOpen: {}, seen: {}, seenHaz: {}, openAll: false, paused: {} };
   var cv, slugT = 0, toastT = 0;
   /* drawn pictograms, one per prize. 24-unit box; .f filled, .a amber stroke, .af amber fill */
   var ICON = {
@@ -37,7 +37,7 @@
 
   /* ---------- save: unlocks and records live on this device ---------- */
   function loadSave() {
-    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused', 'stars', 'hidden'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
+    try { var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.v === 1) ['unlocked', 'stats', 'flags', 'cleared', 'reached', 'best', 'seen', 'seenHaz', 'paused', 'stars', 'hidden', 'seenOpen'].forEach(function (k) { if (d[k]) for (var q in d[k]) S[k][q] = d[k][q]; }), S.openAll = !!d.openAll; } catch (e) { /* storage is optional */ }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage is optional */ } }
   function checkUnlocks() {
@@ -296,18 +296,34 @@
     G.run = null; G.h = { world: w, t: 0, balls: [], phase: 'demo' };
     GFX.buildHole(w, 0.25, baseMods()); GFX.setMode('title'); GFX.setSunrise(0); SND.setTrack('title', 7); SND.setPower(0.25); SND.setRain(1);
   }
-  function title() { G.screen = 'title'; if (!G.h || G.h.phase !== 'demo') backdrop(); show('ov-title'); }
+  function title(first) {
+    G.screen = 'title'; if (!G.h || G.h.phase !== 'demo') backdrop(); else GFX.setMode('title'); show('ov-title');
+    if (first && (!navigator.webdriver || /[?&]open/.test(location.search))) {   // the opening: a lamp, a cup, a ball that drops, and then the title
+      var od = GFX.openShot(); if (od) { $('ov-title').classList.add('pre'); $('fade').className = 'go'; later(function () { $('ov-title').classList.remove('pre'); }, od * 1000); }
+    }
+  }
+  /* the place picker is the town map: tap a place to fly to it, then PLAY. Nothing is written on the map itself */
+  var townSel = null;
   function courses() {
     G.screen = 'courses'; if (!G.h || G.h.phase !== 'demo') backdrop();
-    $('courses').innerHTML = COURSES.map(function (c, i) {
-      var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, cl = S.cleared[c.id] || 0, re = S.reached[c.id] || 0, sn = 0; (S.stars[c.id] || []).forEach(function (b2) { sn += (b2 & 1) + (b2 >> 1 & 1) + (b2 >> 2 & 1); });
-      return '<button class="card place' + (open ? '' : ' lock') + '" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '><span class="c-name">' + esc(c.name) + '</span><span class="c-rar">' + (i + 1) + ' OF ' + COURSES.length + '</span>' +
-        '<span class="c-desc">' + esc(open ? c.blurb : 'Locked. Finish hole 5 at ' + need.name + '.') + '</span><span class="c-foot"><span>' + esc(c.slug) + '</span><span>' + (S.paused[c.id] ? 'RESUME HOLE ' + (S.paused[c.id].hole + 1) : cl ? 'CLOSED ' + cl + 'x · BEST ' + S.best[c.id] : re ? 'REACHED HOLE ' + re : open ? 'NEW' : '') + '</span></span>' + (open && (sn || S.hidden[c.id]) ? '<span class="c-stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg><b>' + sn + '</b>/' + HOLES * 3 + (S.hidden[c.id] ? icon('hidden') : '') + '</span>' : '') + '</button>';
-    }).join('');
+    var list = COURSES.map(function (c) { var open = courseOpen(c), fresh = open && !!c.need && !S.seenOpen[c.id]; if (open) S.seenOpen[c.id] = 1; return { id: c.id, open: open, fresh: fresh, stars: S.stars[c.id] || [], hid: S.hidden[c.id] || 0, done: !!S.cleared[c.id] }; });
+    save(); GFX.buildTown(list); GFX.setMode('town'); townSel = null;
+    $('courses').innerHTML = '<div id="town-hits">' + COURSES.map(function (c) { return '<button class="hit" data-pick="' + c.id + '" aria-label="' + esc(c.name) + '"></button>'; }).join('') + '</div><div id="town-cap" hidden></div>';
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
     if (TEST) $('testpick').innerHTML = COURSES.map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('');
     show('ov-courses');
+  }
+  function townPick(id) {
+    var c = id ? COURSE_BY_ID[id] : null, cap = $('town-cap'); if (!cap) return; townSel = c ? c.id : null;
+    GFX.townFocus(c ? COURSES.indexOf(c) : -1); cap.hidden = !c; if (!c) return;
+    var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, sn = 0; (S.stars[c.id] || []).forEach(function (b2) { sn += (b2 & 1) + (b2 >> 1 & 1) + (b2 >> 2 & 1); });
+    cap.innerHTML = '<b class="tc-name">' + esc(c.name) + '</b><span class="tc-info">' + (open ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg><i>' + sn + '/' + HOLES * 3 + '</i>' + (S.hidden[c.id] ? icon('hidden') : '') + (S.paused[c.id] ? '<i>HOLE ' + (S.paused[c.id].hole + 1) + '</i>' : S.best[c.id] ? '<i>BEST ' + S.best[c.id] + '</i>' : '') : '<i>HOLE 5 AT ' + esc(need.name.toUpperCase()) + '</i>') + '</span>' +
+      '<button class="btn go" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '>' + (open ? (S.paused[c.id] ? 'RESUME' : 'PLAY') : 'LOCKED') + '</button>';
+  }
+  function townLayout() {
+    var pts = GFX.townPoints(), hits = $('town-hits'); if (!hits) return;
+    for (var q = 0; q < pts.length; q++) { var el = hits.children[q]; if (!el) continue; el.style.left = (pts[q].x * 100).toFixed(2) + '%'; el.style.top = (pts[q].y * 100).toFixed(2) + '%'; el.style.display = pts[q].ok && !townSel ? '' : 'none'; }
   }
   function bag(book) {
     var r = G.run, list = UPGRADES.filter(function (u) { return book || (r && r.owned[u.id] && !u.consumable); });
@@ -412,6 +428,7 @@
       if (G.acc > STEP) G.acc = 0;
       if (G.h.ctx && G.screen === 'play') { events(); var sf = surfaceNow(); SND.surface(sf[0], sf[1], sf[2]); if (G.h.world.roll) SND.sway(rollAt(G.h.world, G.h.t)); checkEnd(dt); if (G.drag) aimPreview(); }
       if (G.screen === 'win') { G.sun = Math.min(1, G.sun + dt / 6); GFX.setSunrise(G.sun); }
+      if (G.screen === 'courses') townLayout();
       GFX.update(dt, G.time, { balls: G.screen === 'play' ? G.h.balls : [], focus: focus(), t: G.h.t });
     }
     if (slugT > 0) { slugT -= dt; if (slugT <= 0) $('slug').className = ''; }
@@ -441,11 +458,16 @@
     window.addEventListener('resize', GFX.resize);
     document.addEventListener('visibilitychange', function () { SND.pause(document.hidden); });
     function tap(id, fn) { $(id).addEventListener('click', function () { SND.init(); fn(); }); }
-    tap('b-play', function () { SND.play('click'); courses(); }); tap('b-back', function () { SND.play('click'); title(); });
+    tap('b-play', function () { SND.play('click'); courses(); }); tap('b-back', function () { SND.play('click'); if (townSel) townPick(null); else title(); });
     tap('b-book', function () { SND.play('click'); bag(true); }); tap('b-bag', function () { bag(false); }); tap('b-bagx', function () { $('ov-bag').hidden = true; });
     $('testpick').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-test]') : null; if (!b) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-test')], n = +b.getAttribute('data-hole'); cut(c.slug, function () { newRun(c.id, null, n); }); });
     tap('b-openall', function () { S.openAll = true; save(); courses(); });
     tap('b-again', function () { SND.play('click'); courses(); }); tap('b-home', function () { SND.play('click'); title(); });
+    var panY = null;
+    $('ov-courses').addEventListener('pointerdown', function (e) { panY = e.clientY; });
+    $('ov-courses').addEventListener('pointermove', function (e) { if (panY === null || !e.buttons && e.pointerType === 'mouse') return; GFX.townPan(-(e.clientY - panY) * 0.05); panY = e.clientY; });
+    window.addEventListener('pointerup', function () { panY = null; });
+    $('ov-courses').addEventListener('click', function (e) { var pk = e.target.closest ? e.target.closest('[data-pick]') : null; if (pk) { SND.init(); SND.play('click'); townPick(pk.getAttribute('data-pick')); } else if (townSel && !(e.target.closest && e.target.closest('button'))) townPick(null); });
     $('courses').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; var held = S.paused[c.id]; delete S.paused[c.id]; save(); cut(c.slug, function () { newRun(c.id, held && typeof held.hole === 'number' ? held : null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
@@ -458,10 +480,10 @@
     GFX.setSteady(!!S.flags.steady);
     tap('b-snd', function () { SND.setMuted(!SND.isMuted()); $('b-snd').classList.toggle('off', SND.isMuted()); $('b-snd').setAttribute('aria-label', SND.isMuted() ? 'Sound is off' : 'Sound is on'); });
     window.addEventListener('keydown', function (e) { if (e.key === ' ') { if (G.screen === 'stamp') afterStamp(); else ability('boost'); e.preventDefault(); } else if (e.key === 'h') ability('hop'); else if (e.key === 'b') ability('brake'); else if (e.key === 'm' && G.screen === 'play') $('b-map').click(); });
-    if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title();
+    if (data && data.run && typeof data.run.hole === 'number' && COURSE_BY_ID[data.run.course]) newRun(data.run.course, data.run); else title(true);
     requestAnimationFrame(function (t) { G.last = t; frame(t); });
   }
-  window.AH = { G: G, S: S, courses: courses, startHole: startHole, newRun: newRun, endRun: endRun, shoot: shoot, afterStamp: afterStamp, save: save };
+  window.AH = { G: G, S: S, courses: courses, townPick: townPick, startHole: startHole, newRun: newRun, endRun: endRun, shoot: shoot, afterStamp: afterStamp, save: save };
   var hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(function () {
     var r = G.run; if (!r || G.screen !== 'play') return {};

@@ -22,7 +22,7 @@ def start(pg, course):
     pg.wait_for_timeout(800)
     pg.evaluate("AH.S.openAll = true")
     pg.click('#b-play'); pg.wait_for_timeout(300)
-    pg.click('[data-course="%s"]' % course); pg.wait_for_timeout(1200)
+    pg.evaluate("AH.townPick('%s')" % course); pg.wait_for_timeout(300); pg.click('[data-course="%s"]' % course); pg.wait_for_timeout(1200)
 
 def look(pg, out):
     pg.wait_for_timeout(2500); pg.screenshot(path=out + '/01-title.png')
