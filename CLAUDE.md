@@ -108,7 +108,8 @@ These came from direct feedback. Do not undo them without asking.
 - The dive camera must never look dead straight down (it twitched).
 - A hole in one is always three stars. The fly-over and neighbour holes are drawn in full by `ghostHole` (heights, ramps, hazard edges, bumpers, arms, tickets, cups), because the stripped-down ones read as made-up holes.
 - Playtest door (`?test`, `TESTDOOR` in `courses.js`): a hidden cup on every hole 3 to 8 under a beam of light, and a MINI GAMES row in the hole picker. Tanner wants this closed before release.
-- Still to do from the same feedback, with his photo references described in project memory: the Sun Deck dressed like a real vintage liner, the Bowling Alley redesigned as an old dusty alley, the Arcade with an 80s/90s feel.
+- The Bowling Alley is an old shut alley (from his photos): the course is laid over real lanes (boards, gutters, arrows) that run to pin decks under a faded teal masking unit; pink and mustard curtains and neon pins on the back wall; ball return, moulded seats, a bank under a dust sheet. No visible playtest button on the map (he said no); the door is the `?test` address only.
+- Still to do: the Arcade with an 80s/90s feel (photos described in project memory), a deep city under the Rooftop, and ALL the mini games, each feeling like a trip to another dimension with real depth behind the lane and a warp in and back.
 
 ## Stars and hidden cups (2026-12-01)
 

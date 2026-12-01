@@ -716,7 +716,42 @@ var GFX = (function () {
       }
       for (i = 0; i < 4; i++) { var cp = spot(Math.floor(r() * H), r() < 0.5 ? -1 : 1, 1.4 + r() * 2.5, 0.35); if (cp) { st.box(cp[0] - 0.16, G0, cp[1] - 0.16, cp[0] + 0.16, -0.1, cp[1] + 0.16, COL.dark, 0); st.prism(cp[0], cp[1], 0.11, -0.1, 0.34, 5, COL.bone, 0, null, 0.03); } }
     } else if (theme === 'bowl') {
-      var wz = backWall();
+      // an old alley, shut for years: the course is laid over the real lanes, which run from the approach behind the tee to the pin decks under a faded masking unit
+      var dusty = function (c) { var gq2 = (c[0] + c[1] + c[2]) / 3; return mixc([gq2 * 0.8, gq2 * 0.8, gq2 * 0.82], c, 0.3 + 0.7 * cl); };
+      var wood = dusty([0.6, 0.46, 0.28]), wood2 = dusty([0.52, 0.39, 0.23]), pine = dusty([0.7, 0.58, 0.38]), gut = [0.05, 0.05, 0.06], teal = dusty([0.3, 0.56, 0.54]), creamB = dusty([0.86, 0.82, 0.7]), pinkB = dusty([0.72, 0.38, 0.42]), must = dusty([0.74, 0.6, 0.26]);
+      var wz = -3.4, LW = 2.6, FOUL = H + 2.2, PIN0 = -2.7, emb = new GB(), nb2 = new GB();
+      for (var ln2 = -13; ln2 <= 13; ln2++) {
+        var lx0 = W / 2 - 1.0 + ln2 * LW, lx1 = lx0 + 2.0, Y = G0 + 0.003;
+        st.flat(lx0, PIN0, lx1, FOUL - 4.5, Y, ln2 & 1 ? wood : wood2, 0); st.flat(lx0, FOUL - 4.5, lx1, FOUL, Y, pine, 0);   // maple, then the paler pine heads by the foul line
+        for (var bd = 1; bd < 8; bd++) st.flat(lx0 + bd * 0.25 - 0.008, PIN0, lx0 + bd * 0.25 + 0.008, FOUL, Y + 0.001, mixc(wood2, gut, 0.45), 0);
+        st.flat(lx0 - 0.24, PIN0, lx0, FOUL, Y - 0.002, gut, 0); st.flat(lx1, PIN0, lx1 + 0.24, FOUL, Y - 0.002, gut, 0); st.flat(lx0 - 0.3, FOUL, lx1 + 0.3, FOUL + 0.05, Y + 0.001, gut, 0);
+        for (var ar = 0; ar < 7; ar++) { var ax2 = lx0 + 0.25 + ar * 0.25, az2 = FOUL - 3.2 + Math.abs(ar - 3) * 0.35; st.tri([ax2 - 0.05, Y + 0.002, az2 + 0.22], [ax2 + 0.05, Y + 0.002, az2 + 0.22], [ax2, Y + 0.002, az2], gut, 0); }
+        for (ar = 0; ar < 5; ar++) st.prism(lx0 + 0.5 + ar * 0.25, FOUL - 1.2, 0.025, Y + 0.002, Y + 0.003, 6, gut, 0);
+        if (Math.abs(ln2) > 6) continue;
+        // the pin deck: ten pins, less whatever has fallen or gone missing over the years
+        st.flat(lx0, PIN0 - 0.7, lx1, PIN0 + 1.15, Y + 0.002, dusty([0.2, 0.2, 0.22]), 0);
+        for (var pr2 = 0; pr2 < 4; pr2++) for (var pc2 = 0; pc2 <= pr2; pc2++) { var pv = r(); if (pv < 0.22) continue; var ppx = lx0 + 1.0 + (pc2 - pr2 / 2) * 0.3, ppz = PIN0 + 0.95 - pr2 * 0.27;
+          if (pv < 0.34) { st.box(ppx - 0.2, Y, ppz - 0.045, ppx + 0.14, Y + 0.09, ppz + 0.045, creamB, 0.05); continue; }
+          st.prism(ppx, ppz, 0.04, G0, G0 + 0.16, 6, creamB, 0.08, null, 0.06); st.prism(ppx, ppz, 0.06, G0 + 0.16, G0 + 0.3, 6, creamB, 0.08, null, 0.028); st.prism(ppx, ppz, 0.028, G0 + 0.3, G0 + 0.36, 6, pinkB, 0.08, null, 0.03); st.prism(ppx, ppz, 0.03, G0 + 0.36, G0 + 0.46, 6, creamB, 0.08, null, 0.036); st.prism(ppx, ppz, 0.036, G0 + 0.46, G0 + 0.52, 6, creamB, 0.08, null, 0.012); }
+        // the masking unit over the decks: a faded teal fascia, a cream triangle and a lane number in bulbs, kickback plates between lanes
+        st.box(lx0 - 0.3, G0, PIN0 - 0.72, lx0, 1.15, PIN0 + 1.2, dusty([0.24, 0.24, 0.27]), 0); st.box(lx1, G0, PIN0 - 0.72, lx1 + 0.3, 1.15, PIN0 + 1.2, dusty([0.24, 0.24, 0.27]), 0);
+        st.box(lx0 - 0.3, 1.15, PIN0 - 0.72, lx1 + 0.3, 2.35, PIN0 + 0.2, ln2 & 1 ? teal : mixc(teal, creamB, 0.25), 0, dusty([0.2, 0.34, 0.34]));
+        st.tri([lx0 + 0.55, 2.1, PIN0 + 0.21], [lx0 + 1.0, 1.4, PIN0 + 0.21], [lx0 + 1.45, 2.1, PIN0 + 0.21], creamB, 0.1); emb.tri([lx0 + 0.82, 1.98, PIN0 + 0.215], [lx0 + 1.0, 1.7, PIN0 + 0.215], [lx0 + 1.18, 1.98, PIN0 + 0.215], [1.3, 0.85, 0.3], 1);
+        var nn2 = (ln2 + 7) % 5 + 1; for (var dq2 = 0; dq2 < nn2; dq2++) nb2.box(lx0 + 1.0 - (nn2 - 1) * 0.07 + dq2 * 0.14 - 0.03, 1.24, PIN0 + 0.2, lx0 + 1.0 - (nn2 - 1) * 0.07 + dq2 * 0.14 + 0.03, 1.3, PIN0 + 0.22, [1.3, 1.2, 0.9], 1);
+        st.box(lx0, G0 + 0.02, PIN0 - 0.72, lx1, 1.15, PIN0 - 0.66, [0.03, 0.03, 0.035], 0);
+        if (r() < 0.3) st.box(lx0 + 0.05, 0.3, PIN0 + 0.25, lx1 - 0.05, 0.42, PIN0 + 0.33, creamB, 0);   // a sweep bar stuck half way down
+      }
+      glow(emb, 0.5, 0.06, 1.0, 1); glow(nb2, 0.25, 0.1, 1.0, 2);
+      // the back wall above the machines: long curtains in dusty pink and mustard, a wood dado under them, and neon pins that still half work
+      st.box(-34, G0, wz - 0.4, W + 34, 2.35, wz, dusty([0.16, 0.15, 0.16]), 0);
+      for (var cu = -28; cu < 28; cu++) { var cx4 = W / 2 + cu * 1.25, cc4 = cu & 1 ? pinkB : must; for (var pl = 0; pl < 3; pl++) st.quad([cx4 + pl * 0.4167, 2.35, wz + (pl & 1 ? 0.06 : 0)], [cx4 + (pl + 1) * 0.4167, 2.35, wz + (pl & 1 ? 0 : 0.06)], [cx4 + (pl + 1) * 0.4167, 7.5, wz + (pl & 1 ? 0 : 0.06)], [cx4 + pl * 0.4167, 7.5, wz + (pl & 1 ? 0.06 : 0)], mixc(cc4, [0.1, 0.1, 0.11], pl === 1 ? 0.12 : 0.28), 0); }
+      st.box(-34, 2.35, wz, W + 34, 2.6, wz + 0.1, dusty([0.4, 0.28, 0.18]), 0);
+      var neonPin = function (nx, col2, at2) { var ng = new GB(), pts = [[-0.22, 0], [-0.3, 0.5], [-0.24, 0.95], [-0.1, 1.3], [-0.12, 1.55], [0, 1.72], [0.12, 1.55], [0.1, 1.3], [0.24, 0.95], [0.3, 0.5], [0.22, 0], [-0.22, 0]];
+        for (var q = 0; q + 1 < pts.length; q++) { var p0 = pts[q], p1 = pts[q + 1], dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy), ox2 = -dy / l * 0.03, oy2 = dx / l * 0.03; ng.quad([nx + p0[0] * 1.5 - ox2, 3.4 + p0[1] * 1.5 - oy2, wz + 0.12], [nx + p1[0] * 1.5 - ox2, 3.4 + p1[1] * 1.5 - oy2, wz + 0.12], [nx + p1[0] * 1.5 + ox2, 3.4 + p1[1] * 1.5 + oy2, wz + 0.12], [nx + p0[0] * 1.5 + ox2, 3.4 + p0[1] * 1.5 + oy2, wz + 0.12], col2, 1); ng.quad([nx + p1[0] * 1.5 - ox2, 3.4 + p1[1] * 1.5 - oy2, wz + 0.12], [nx + p0[0] * 1.5 - ox2, 3.4 + p0[1] * 1.5 - oy2, wz + 0.12], [nx + p0[0] * 1.5 + ox2, 3.4 + p0[1] * 1.5 + oy2, wz + 0.12], [nx + p1[0] * 1.5 + ox2, 3.4 + p1[1] * 1.5 + oy2, wz + 0.12], col2, 1); }
+        glow(ng, at2, 0.05, 1.3, 1); };
+      neonPin(W / 2 - 2.6, [0.5, 1.2, 1.5], 0.25); neonPin(W / 2 - 1.3, [1.5, 0.5, 1.2], 0.5); neonPin(W / 2, [0.6, 1.4, 0.8], 0.75);
+      var star = new GB(); for (var sq3 = 0; sq3 < 12; sq3++) { var sa2 = sq3 / 12 * 6.2832, sl2 = sq3 & 1 ? 0.55 : 1.0, scx = W / 2 + 2.4, scy = 4.6, wd2 = 0.03; star.quad([scx + Math.cos(sa2) * 0.2 - Math.sin(sa2) * wd2, scy + Math.sin(sa2) * 0.2 + Math.cos(sa2) * wd2, wz + 0.12], [scx + Math.cos(sa2) * 0.2 + Math.sin(sa2) * wd2, scy + Math.sin(sa2) * 0.2 - Math.cos(sa2) * wd2, wz + 0.12], [scx + Math.cos(sa2) * sl2 + Math.sin(sa2) * wd2, scy + Math.sin(sa2) * sl2 - Math.cos(sa2) * wd2, wz + 0.12], [scx + Math.cos(sa2) * sl2 - Math.sin(sa2) * wd2, scy + Math.sin(sa2) * sl2 + Math.cos(sa2) * wd2, wz + 0.12], [1.5, 1.2, 0.4], 1); }
+      glow(star, 0.75, 0.05, 1.3, 1);
       sign(spot(tRow - 2, tSide, 2.3, 1.2), 'BOWL', COL.amber, 0.5);
       // the pinsetter: a dark machine with a sweep bar that starts to move
       s = spot(cRow + 1, -tSide, 2.6, 1.4) || spot(cRow + 1, tSide, 2.6, 1.4);
@@ -728,14 +763,21 @@ var GFX = (function () {
         g2 = new GB(); g2.box(s[0] + 0.7, 1.6, s[1] + 0.6, s[0] + 0.86, 1.72, s[1] + 0.62, COL.amber, 1); glow(g2, 0.75, 0.08, 1.3, 2);
         hole.setter = { bar: bar, ph: r() * 6 };
       }
-      // ball return, and a row of seats bolted to the floor
-      s = spot(tRow, -tSide, 2.2, 1.0);
-      if (s) {
-        st.box(s[0] - 0.8, G0, s[1] - 0.3, s[0] + 0.8, 0.35, s[1] + 0.3, [0.24, 0.24, 0.26], 0, COL.pole); sh(s[0] - 0.8, s[1] - 0.3, s[0] + 0.8, s[1] + 0.3, 0, 0.35);
-        for (k = 0; k < 3; k++) st.prism(s[0] - 0.45 + k * 0.45, s[1], 0.17, 0.35, 0.62, 6, [[0.16, 0.16, 0.18], COL.bone, [0.4, 0.4, 0.42]][k], 0.05, null, 0.11);
-      }
-      for (i = 0; i < 3; i++) { s = spot(mid + (i - 1) * 3, i & 1 ? tSide : -tSide, 2.0, 0.8); if (s) for (k = 0; k < 3; k++) { st.box(s[0] - 0.2, G0, s[1] - 0.6 + k * 0.42, s[0] + 0.2, 0.3, s[1] - 0.24 + k * 0.42, [0.3, 0.3, 0.32], 0, COL.bone); sh(s[0] - 0.2, s[1] - 0.6 + k * 0.42, s[0] + 0.2, s[1] - 0.24 + k * 0.42, 0, 0.3); } }
-      for (i = 0; i < 9; i++) st.box(-6 + i * 2.6, 0.3, wz, -4.6 + i * 2.6, 0.9, wz + 0.02, [0.03, 0.03, 0.04], 0);
+      // on the approach: a ball return with its hood and a rack of dull balls, a bank of moulded seats in teal and cream, a scoring table, and one bank left under a dust sheet
+      var balls = [dusty([0.14, 0.14, 0.16]), dusty([0.2, 0.44, 0.46]), dusty([0.46, 0.16, 0.2]), dusty([0.16, 0.2, 0.42]), dusty([0.5, 0.36, 0.14])];
+      var ballAt = function (bx5, by5, bz5, c5) { st.prism(bx5, bz5, 0.09, by5, by5 + 0.08, 8, c5, 0.05, null, 0.16); st.prism(bx5, bz5, 0.16, by5 + 0.08, by5 + 0.22, 8, c5, 0.05); st.prism(bx5, bz5, 0.16, by5 + 0.22, by5 + 0.3, 8, c5, 0.05, null, 0.08); };
+      s = spot(tRow, -tSide, 2.0, 1.1);
+      if (s) { st.box(s[0] - 0.22, G0, s[1] - 1.0, s[0] + 0.22, 0.42, s[1] - 0.45, pinkB, 0, dusty([0.5, 0.26, 0.3])); st.prism(s[0], s[1] - 0.45, 0.13, 0.12, 0.34, 8, [0.02, 0.02, 0.02], 0); st.box(s[0] - 0.2, 0.18, s[1] - 0.45, s[0] + 0.2, 0.26, s[1] + 1.0, pinkB, 0); st.prism(s[0], s[1] + 0.3, 0.07, G0, 0.18, 8, [0.5, 0.5, 0.52], 0, null, 0.04); st.prism(s[0], s[1] + 0.3, 0.2, G0, G0 + 0.03, 8, [0.5, 0.5, 0.52], 0);
+        for (k = 0; k < 4; k++) ballAt(s[0], 0.26, s[1] - 0.2 + k * 0.34, balls[(k + (world.hole || 0)) % 5]); sh(s[0] - 0.22, s[1] - 1.0, s[0] + 0.22, s[1] + 1.0, 0, 0.4); }
+      var seats = function (sx5, sz5, n5, sheet) { st.box(sx5 - n5 * 0.3, 0.2, sz5 - 0.05, sx5 + n5 * 0.3, 0.27, sz5 + 0.05, [0.07, 0.07, 0.08], 0); st.box(sx5 - n5 * 0.3 + 0.1, G0, sz5 - 0.04, sx5 - n5 * 0.3 + 0.18, 0.2, sz5 + 0.04, [0.07, 0.07, 0.08], 0); st.box(sx5 + n5 * 0.3 - 0.18, G0, sz5 - 0.04, sx5 + n5 * 0.3 - 0.1, 0.2, sz5 + 0.04, [0.07, 0.07, 0.08], 0);
+        if (sheet) { st.box(sx5 - n5 * 0.3 - 0.08, G0, sz5 - 0.3, sx5 + n5 * 0.3 + 0.08, 0.55, sz5 + 0.34, dusty([0.7, 0.68, 0.62]), 0, dusty([0.78, 0.76, 0.7])); st.box(sx5 - n5 * 0.3 - 0.04, 0.55, sz5 + 0.16, sx5 + n5 * 0.3 + 0.04, 0.84, sz5 + 0.34, dusty([0.74, 0.72, 0.66]), 0); }
+        else for (var q5 = 0; q5 < n5; q5++) { var c6 = q5 & 1 ? creamB : teal, x6 = sx5 - n5 * 0.3 + 0.3 + q5 * 0.6; st.box(x6 - 0.24, 0.27, sz5 - 0.24, x6 + 0.24, 0.33, sz5 + 0.22, c6, 0); st.quad([x6 - 0.24, 0.33, sz5 + 0.2], [x6 + 0.24, 0.33, sz5 + 0.2], [x6 + 0.22, 0.82, sz5 + 0.32], [x6 - 0.22, 0.82, sz5 + 0.32], c6, 0); st.quad([x6 + 0.24, 0.33, sz5 + 0.2], [x6 - 0.24, 0.33, sz5 + 0.2], [x6 - 0.22, 0.82, sz5 + 0.32], [x6 + 0.22, 0.82, sz5 + 0.32], mixc(c6, [0, 0, 0], 0.3), 0); }
+        sh(sx5 - n5 * 0.3, sz5 - 0.25, sx5 + n5 * 0.3, sz5 + 0.3, 0.2, 0.8); };
+      s = spot(tRow + 1, tSide, 2.3, 1.2); if (s) seats(s[0], s[1], 3, false);
+      s = spot(mid, -tSide, 2.3, 1.2) || spot(mid + 3, tSide, 2.3, 1.2); if (s) seats(s[0], s[1], 3, true);
+      s = spot(tRow - 4, tSide, 1.9, 0.6); if (s) { st.prism(s[0], s[1], 0.05, G0, 0.6, 6, [0.5, 0.5, 0.52], 0); st.box(s[0] - 0.4, 0.6, s[1] - 0.3, s[0] + 0.4, 0.66, s[1] + 0.3, creamB, 0); st.box(s[0] - 0.25, 0.662, s[1] - 0.2, s[0] + 0.2, 0.665, s[1] + 0.15, dusty([0.9, 0.9, 0.86]), 0.1); sh(s[0] - 0.4, s[1] - 0.3, s[0] + 0.4, s[1] + 0.3, 0.6, 0.66); }
+      // strays: a ball that rolled off years ago, a pin on its side
+      for (k = 0; k < 3; k++) { s = spot(Math.floor(r() * H), r() < 0.5 ? -1 : 1, 1.3 + r() * 1.6, 0.3); if (s) { if (k) { ballAt(s[0], G0, s[1], balls[k + 1]); sh(s[0] - 0.14, s[1] - 0.14, s[0] + 0.14, s[1] + 0.14, 0, 0.25); } else st.box(s[0] - 0.2, G0, s[1] - 0.05, s[0] + 0.16, G0 + 0.1, s[1] + 0.05, creamB, 0.05); } }
     } else if (theme === 'glass') {
       // the Glasshouse: a botanical garden at dawn. Beyond the cup stands a Victorian palm house (a stone base with tall arched bays,
       // a two-tier curved glass roof in sage-green iron, glass domes with lanterns at both ends). Around the course: willows, spruces,
