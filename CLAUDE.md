@@ -153,6 +153,13 @@ These came from direct feedback. Do not undo them without asking.
 - `render.js`, when `world.back`: the play camera sits at half height and looks up the hole, so the city fills the top of the screen. About two seconds after the hole is shown the lights go out (`uDark`, only inside the green's box `uBox`): the green is lit by the ball (`uBall`, radius 4.4), the cup light, glowing things (caution dashes, tickets, flags), and `GFX.flash(k)`, which `game.js` calls on every shot, bank, bumper, bar and splash.
 - Not judged by a person yet: whether aiming from the low camera feels right (the drag angle is still the world angle), whether it is too dark on a phone, and whether flipped holes are fun. Weak gravity toward the sky was not tried.
 
+## The continent map (2026-12-02)
+
+- Tanner played the backwards, dark Roadside: "a bit dark and too difficult", and asked for "a completely different direction". `back: true` is off on `u_road` (the code for it stays: `flipWorld`, `uDark`, `GFX.flash`). Do not build more Underside until he says.
+- New direction (his words): the places live on one "continent"; it should feel like moving on to a new place, with movement between them like Super Mario World; clean, easy to understand, still Par Noir. He asked what to call the places; proposed "haunts" and the map "The Long Way Round", not yet confirmed.
+- First pass in `buildTown`: one long island in a steel-blue sea (`coastW`, `coastE`, `taper`, `inSea`), a thin bone coast line over a low cliff, the bay kept on the west side for the liner. The street grid is gone and the houses are thinned to a few, mostly trees. One road: lit bone line as far as the places that are open, dim dots beyond, a disc on the road at each open place and a dim ring at each locked one. The white ball sits on the road (`town.ballS`, `town.ballTo`, `town.pathAt`) and rolls along it to whichever open place is picked (`townFocus`).
+- Not done: side roads to found mini games, a name on the map, any change to the place models, and a look at it on a phone.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.
