@@ -57,6 +57,16 @@ var COURSES = [
     lines: ['The clouds lay under me like a floor nobody trusted.', 'Up here the night was already yesterday.', 'A gap is only a question about speed.', 'The wind brought the smell of snow and nothing else.',
       'Every island hung there as if it had always meant to.', 'The sun came up without asking anyone.', 'I stopped looking down around the fourth hole.', 'The flags snapped once and went quiet.'],
     stages: ['The lamps came on, pale against the morning.', 'Light ran along the string of flags.', 'By the far edge the red tent caught the sun.', 'The rails glowed end to end. The mountain was open for nobody.']
+  },
+  {
+    /* island two, the Back Lot: an old film studio shut for the night. Every place is a different picture, and the sets move.
+       Dry Gulch is the western street. Its idea is scenery flats on tracks that slide across the green ('S' in a piece) */
+    id: 'west', isle: 2, end: "THAT'S A WRAP", name: 'Dry Gulch', slug: 'EXT. BACK LOT, WESTERN STREET - NIGHT', indoor: false, dry: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'summit',
+    blurb: 'A western street built for the camera. The walls are on wheels and nobody told them to stop.',
+    open: 'The town was one board thick and it still had more front than most.',
+    lines: ['Every door on the street opened onto the same dark.', 'The saloon was painted on. The thirst was real.', 'Somebody had left the wall running.', 'The sunset was forty feet wide and held up with pipe.',
+      'A town this quiet was either dead or waiting for its cue.', 'The dust was real. They trucked it in.', 'The flats rolled back and forth like they were learning their lines.', 'Nobody had called cut. Nobody was left to.'],
+    stages: ['A work light came on somewhere up the street.', 'The big lamps warmed up on their stands.', 'The painted sunset took the light and gave it back.', 'The red lamp over the stage door came on. Rolling.']
   }
 ];
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });

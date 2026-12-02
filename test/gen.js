@@ -31,7 +31,7 @@ if (mode === 'pieces') {
   for (const [name, ch] of Object.entries(HL.CHUNKS)) {
     if (ch.bonus) continue;   // mini game rooms are not dealt into holes
     const errs = [];
-    ch.rows.forEach((r, i) => { if (r.length !== 7) errs.push('row ' + i + ' is ' + r.length + ' wide, not 7'); if (/[^ .#~:=^v<>bo+LRJ1234iItTOnsew]/.test(r)) errs.push('row ' + i + ' has a character that is not in the legend'); });
+    ch.rows.forEach((r, i) => { if (r.length !== 7) errs.push('row ' + i + ' is ' + r.length + ' wide, not 7'); if (/[^ .#~:=^v<>bo+LRSJ1234iItTOnsew]/.test(r)) errs.push('row ' + i + ' has a character that is not in the legend'); });
     const open = c => c && !' #~'.includes(c);
     if (!open(ch.rows[ch.rows.length - 1][3])) errs.push('bottom row, middle column is not open floor');
     if (ch.kind !== 'cup' && !open(ch.rows[0][3])) errs.push('top row, middle column is not open floor');

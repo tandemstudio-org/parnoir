@@ -31,6 +31,9 @@ var SND = (function () {
     /* the Summit: sunrise above the clouds. The slowest track, Lydian and wide open, low roots and long keys */
     summit: { kind: 'lofi', flavor: 'rhodes', bpm: 70, swing: 0.3, drunk: 0.9, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [45, 50, 47], progs: [[0, 4, 3, 0], [0, 1, 4, 3], [3, 0, 4, 4], [0, 5, 3, 1]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 800, chords: 2400, bass: 420, drums: 4600, arp: 2200, lead: 2300 } },
+    /* Dry Gulch, the western street on the Back Lot: a slow minor vamp with a low plucked guitar on top of the keys and a hollow knock like hooves */
+    west: { kind: 'lofi', flavor: 'twang', bpm: 74, swing: 0.34, drunk: 1, scale: [0, 2, 3, 5, 7, 8, 10], pent: [0, 3, 5, 7, 10], roots: [45, 47, 50], progs: [[0, 5, 6, 0], [0, 3, 6, 4], [5, 6, 0, 0], [0, 6, 5, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 800, chords: 2300, bass: 420, drums: 4800, arp: 2200, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
@@ -171,6 +174,13 @@ var SND = (function () {
     // riding a current: a run of plucked notes that climbs or falls the way the water flows
     if (flowN > 0 && s % 2 === 0) { var fi = 12 - flowN; osc('sine', pent(flowDir > 0 ? fi % 6 : 5 - fi % 6, 1), t, sd * 1.6, L.chords.g, 0.05, 0.004, 0.25); flowN--; }
     if (L.chords.on && fl === 'kalimba' && (s === 0 || s === 10)) osc('sine', deg(d + 4, 0), t + 0.03, sd * 2, L.chords.g, 0.05, 0.002, 0.4);
+    if (L.chords.on && fl === 'twang' && (s === 0 || s === 6 || s === 10)) {
+      osc('sawtooth', deg(d + (s === 6 ? 4 : s === 10 ? 2 : 0), -1), t + 0.02, sd * 3, L.chords.g, 0.03, 0.003, 0.5);
+      osc('triangle', deg(d + (s === 6 ? 4 : s === 10 ? 2 : 0), -1), t + 0.02, sd * 3, L.chords.g, 0.04, 0.003, 0.5, 6);
+    }
+    if (L.drums.on && fl === 'twang' && (s === 4 || s === 7 || s === 12 || s === 15)) {
+      osc('sine', { f: s === 7 || s === 15 ? 330 : 420 }, t, 0.06, L.drums.g, 0.05, 0.001, 0.05, 0, 180);
+    }
     // 3: arpeggio (a counter-line on the lo-fi track)
     if (L.arp.on) {
       if (k === 'lofi') { var cm = motif(v.mo + 2 + (Math.floor(b / 2) % 2)); for (i = 0; i < cm.length; i++) if (cm[i].s === (b % 2) * 16 + s && i % 2 === 0) osc('triangle', pent(cm[i].i, 1), t, sd * 3, L.arp.g, 0.05, 0.006, 0.3); }

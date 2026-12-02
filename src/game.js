@@ -91,6 +91,7 @@
     ['pipe', function (w) { return w.pipes.length; }, { road: 'PIPE' }, 'In at the dark mouth, out at the amber one.'],
     ['spin', function (w) { return w.bars.some(function (b) { return b.kind === 'spin'; }); }, { road: 'SWEEPER' }, 'Turns on its own and knocks the ball away, even while you aim.'],
     ['flip', function (w) { return w.bars.some(function (b) { return b.kind === 'flip'; }); }, { road: 'FLIPPERS' }, 'They snap on a timer. Wait for the gap.'],
+    ['slide', function (w) { return w.bars.some(function (b) { return b.kind === 'slide'; }); }, { road: 'ROLLING FLAT' }, 'A piece of scenery on a track. It slides across and back. Go when the way is clear.'],
     ['bumper', function (w) { return w.bumpers.length; }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
     ['ramp', function (w) { if (!w.lo) return false; for (var i = 0; i < w.lo.length; i++) if (w.lo[i] !== w.hi[i]) return true; return false; }, { road: 'RAMP' }, 'Climb it with speed or roll back down. A raised edge drops away.'],
     ['pins', function (w) { return w.pins.length; }, { road: 'PINS' }, 'A fast ball knocks them down for tickets. A slow one bounces off.']

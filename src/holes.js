@@ -6,6 +6,7 @@
    Legend
      ' ' nothing      '.' floor        '#' block         '~' water / gutter / drain     ':' sand / carpet     '=' oil (slick)
      '^' 'v' '<' '>'  sloped floor that pushes the ball that way ('^' is toward the cup)
+     'S' a scenery flat two cells wide that slides a cell and a half each way along its row (keep its row five cells of open floor)
      'b' bumper       'o' small peg    '+' sweeper hub   'L' 'R' flipper hinged on the left / right edge of its cell
      'J' jump pad     '1'->'2' and '3'->'4' pipe mouth and its exit (the ball leaves heading toward the cup unless `out` says otherwise)
      'i' one pin      'I' a rack of six pins, head pin facing the tee
@@ -33,6 +34,12 @@ var CHUNKS = {
   open: { d: 0, rows: ['  ...  ', '  ...  ', '  ...  '] },
   funnel: { d: 0.1, rows: ['   .   ', ' >>.<< ', ' >>.<< ', ' ..t.. '] },
   ricochet: { d: 0.2, rows: ['  ...  ', ' .t### ', ' ..... ', ' ###.. ', '  ...  '] },
+  /* ---- the Back Lot: scenery that moves ---- */
+  flat: { d: 0.2, rows: [' ..... ', ' ..S.. ', ' ..... ', ' .t#.. ', ' ..... '] },
+  corral: { d: 0.3, rows: [' ..... ', ' :o:o: ', ' ::#:: ', ' :o:t: ', ' ..... '] },
+  saloon: { d: 0.4, rows: ['  ...  ', ' ##.## ', ' ..S.. ', ' ..... ', ' .t#.. ', ' ..... '] },
+  twoflats: { d: 0.5, rows: [' ..... ', ' ..S.. ', ' ..... ', ' ..S.. ', ' ..... ', ' ..#t. ', ' ..... '] },
+  trough: { d: 0.6, rows: [' ..... ', ' .~.~. ', ' ..S.. ', ' ..... ', ' ~t#.~ ', ' ..... '] },
   needle: { d: 0.3, rows: ['  ...  ', ' ..t.. ', ' ###.# ', ' ~...~ ', '  ...  '] },
   sweeper: { d: 0.3, rows: ['  ...  ', ' .t... ', ' .+.## ', ' ..... ', '  ...  '] },
   hill: { d: 0.3, rows: ['  ...  ', ' ^^#^^ ', ' vv#vv ', ' vvvvv ', ' ..t.. ', '  ...  '] },
@@ -109,6 +116,7 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
+  west: { mids: ['flat', 'funnel', 'corral', 'ricochet', 'saloon', 'sandtrap', 'sbend', 'twoflats', 'mesa', 'split', 'trough', 'needle', 'kicker', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   roof: { mids: ['funnel', 'planter', 'terrace', 'ricochet', 'needle', 'mesa', 'sbend', 'cascade', 'bridge', 'pond', 'kicker', 'split', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupStep', 'cupBehind', 'cupIsland'] },

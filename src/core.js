@@ -34,9 +34,11 @@ function cellAt(w, x, z) {
 }
 
 /* a bar is either a windmill sweeper that spins, or a pinball flipper that snaps from a0 to a1 and eases back */
-var BS = { a: 0, w: 0 };
+var BS = { a: 0, w: 0, dx: 0, vx: 0 };
 function barState(b, t) {
-  if (b.kind === 'flip') {
+  BS.dx = 0; BS.vx = 0;
+  if (b.kind === 'slide') { BS.a = 0; BS.w = 0; BS.dx = b.amp * Math.sin(b.phase + b.speed * t); BS.vx = b.amp * b.speed * Math.cos(b.phase + b.speed * t); }   // a scenery flat on a track: it does not turn, it slides from side to side
+  else if (b.kind === 'flip') {
     var P = b.period, u = ((t + b.off) % P + P) % P, d = b.a1 - b.a0;
     if (u < 0.1) { BS.a = b.a0 + d * (u / 0.1); BS.w = d / 0.1; }
     else if (u < 0.35) { BS.a = b.a1; BS.w = 0; }
@@ -115,7 +117,7 @@ function flipWorld(w) {
   });
   for (i = 0; i < W * H; i++) { w.push[i] = PS[w.push[i]]; w.flow[i] = PS[w.flow[i]]; if (w.lo) { t = w.lo[i]; w.lo[i] = w.hi[i]; w.hi[i] = t; } }
   [w.bumpers, w.bars, w.pins, w.tickets, [w.tee, w.cup]].forEach(function (l) { l.forEach(function (o) { o.z = H - o.z; }); });
-  w.bars.forEach(function (b) { if (b.kind === 'flip') { b.a0 = -b.a0; b.a1 = -b.a1; } else { b.speed = -b.speed; b.phase = -b.phase; } });
+  w.bars.forEach(function (b) { if (b.kind === 'slide') return; if (b.kind === 'flip') { b.a0 = -b.a0; b.a1 = -b.a1; } else { b.speed = -b.speed; b.phase = -b.phase; } });
   w.pipes = w.pipes.map(function (p) { return { x: p.ox, z: H - p.oz, ox: p.x, oz: H - p.z, dx: 0, dz: -1 }; });
   t = w.tee; w.tee = w.cup; w.cup = t;
 }
@@ -145,6 +147,7 @@ function tryGen(cfg, seed, attempt) {
       else if (k === 'b') world.bumpers.push({ x: cx, z: cz, r: 0.3 });
       else if (k === 'o') world.bumpers.push({ x: cx, z: cz, r: 0.14 });
       else if (k === '+') world.bars.push({ kind: 'spin', x: cx, z: cz, lo: -1.2, hi: 1.2, hw: 0.08, phase: rng() * 6.28, speed: (rng() < 0.5 ? -1 : 1) * (1.1 + 0.9 * d) });
+      else if (k === 'S') world.bars.push({ kind: 'slide', x: cx, z: cz, lo: -1, hi: 1, hw: 0.11, amp: 1.5, phase: rng() * 6.28, speed: 0.75 + 0.45 * d });
       else if (k === 'L') world.bars.push({ kind: 'flip', x: gi + 0.05, z: cz, lo: 0, hi: 1.15, hw: 0.09, a0: -0.5, a1: 0.45, period: 2.6, off: off });
       else if (k === 'R') world.bars.push({ kind: 'flip', x: gi + 0.95, z: cz, lo: 0, hi: 1.15, hw: 0.09, a0: Math.PI + 0.5, a1: Math.PI - 0.45, period: 2.6, off: off });
       else if (k === 'i') { if (rack < 0) rack = world.racks++; world.pins.push({ x: cx, z: cz, up: true, rack: rack }); }
@@ -302,9 +305,9 @@ function bounce(ctx, b, nx, nz, svx, svz, kind) {
 function hitBars(ctx, b) {
   var w = ctx.world, R = BALL_R, i, hit = false;
   for (i = 0; i < w.bars.length; i++) {
-    var ba = w.bars[i], rx = b.x - ba.x, rz = b.z - ba.z, reach = Math.max(-ba.lo, ba.hi) + R + 0.1;
+    var ba = w.bars[i], st = barState(ba, ctx.t), svx = st.vx, rx = b.x - ba.x - st.dx, rz = b.z - ba.z, reach = Math.max(-ba.lo, ba.hi) + R + 0.1;
     if (rx * rx + rz * rz > reach * reach) continue;
-    var st = barState(ba, ctx.t), ca = Math.cos(st.a), sa = Math.sin(st.a), om = st.w;
+    var ca = Math.cos(st.a), sa = Math.sin(st.a), om = st.w;
     var lx = rx * ca + rz * sa, lz = -rx * sa + rz * ca;
     var qx = clamp(lx, ba.lo, ba.hi), qz = clamp(lz, -ba.hw, ba.hw), fx = lx - qx, fz = lz - qz, fd = Math.hypot(fx, fz);
     if (fd >= R) continue;
@@ -312,7 +315,7 @@ function hitBars(ctx, b) {
     if (fd > 1e-6) { nlx = fx / fd; nlz = fz / fd; pn = R - fd; } else { nlx = 0; nlz = lz >= 0 ? 1 : -1; pn = R + ba.hw - Math.abs(lz); }
     var wnx = nlx * ca - nlz * sa, wnz = nlx * sa + nlz * ca;
     b.x += wnx * pn; b.z += wnz * pn;
-    bounce(ctx, b, wnx, wnz, -om * rz, om * rx, 'bar'); hit = true;
+    bounce(ctx, b, wnx, wnz, svx - om * rz, om * rx, 'bar'); hit = true;
   }
   return hit;
 }

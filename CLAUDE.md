@@ -165,6 +165,15 @@ These came from direct feedback. Do not undo them without asking.
 - Tanner: "abandon the underside. It feels limiting." `UNDER_ON = false` in `courses.js` hides the moon button on the map and the Underside rows in `?test`. The seven worlds stay in the code; do not build on them or bring them back unless he asks.
 - What he wants instead: "move on to the next island", to "really draw players in with a level of depth to the game and new visuals and sonic experiences". A second island with new places is the next piece of work; its theme is his to pick.
 
+## Island two: The Back Lot (started 2026-12-02)
+
+- Tanner picked it ("Run with it") from four directions: an old film studio shut for the night. Every place on the island is a different picture with its own look and score, and the idea that carries through is that the sets move.
+- First place: Dry Gulch (`west`, `isle: 2`, opened by the Summit, ends on THAT'S A WRAP). A western street built for the camera: false fronts one board thick with braces behind (`front()` in the `west` branch, lining the whole street including the fly-over), a painted sunset on scaffolding far behind the cup (a glow mesh with no fog, wakes at 0.5), sound stages, the studio water tower, lamps on stands, a camera on a dolly, barrels, prop cactus. The red lamp over a stage door is its one red thing. The green is planks, sand is dust.
+- Moving sets: `'S'` in a piece's rows is a scenery flat two cells wide on a track. It is a bar of kind `slide` (`amp` 1.5, `speed`, `phase`); `barState` returns its offset `dx` and speed `vx`, `hitBars` uses them, so it shoves a resting ball like a sweeper. Keep its row five cells of open floor so there is always a way past. Pieces: `flat`, `corral`, `saloon`, `twoflats`, `trough`.
+- Track: `STYLES.west`, flavor `twang`: 74 bpm natural minor, a low plucked guitar on the chords layer and a hollow knock like hooves on the drums layer. It passed `test/audio.py`'s limits; nobody has heard it yet.
+- Map: island two is a small island off the north-west shore (`TOWN_AT.west`), reached by a dashed lane across the water from the foot of the mountain; the ball crosses it.
+- Planned next places on the island (not built, Tanner has not confirmed them): a noir alley, a space set, a monster stage. He also said "we also need to change some game play basics" and has not yet said which.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.
