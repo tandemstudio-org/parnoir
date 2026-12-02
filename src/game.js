@@ -264,7 +264,7 @@
     r.tickets += gain; r.earned += gain; S.wallet += gain;
     var before = r.spare; r.spare = Math.min(SPARE_MAX, r.spare + spareD);
     var dead = r.spare < 0, last = r.hole === HOLES - 1;
-    if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
+    if (!dead) { S.reached[r.course] = Math.max(S.reached[r.course] || 0, r.hole + 1); if (last) { if ((COURSE_BY_ID[r.course] || {}).deep === 7) SND.rise(); S.cleared[r.course] = (S.cleared[r.course] || 0) + 1; if (!r.lost) S.flags.clean = true; if (!S.best[r.course] || r.strokes < S.best[r.course]) S.best[r.course] = r.strokes; } }
     var bits = picked ? 0 : 1 | (diff <= 0 ? 2 : 0) | (h.world.tickets.length && h.world.tickets.every(function (t) { return t.got; }) ? 4 : 0), foundHid = false;
     if (!picked && h.strokes === 1) bits = 7;   // a hole in one is always three stars   // three stars: holed out, par or better, every ticket on the green
     { var sc = S.stars[r.course] = S.stars[r.course] || []; sc[r.hole] = (sc[r.hole] || 0) | bits; }
@@ -324,7 +324,7 @@
     }
   }
   /* the place picker is the town map: tap a place to fly to it, then PLAY. Nothing is written on the map itself */
-  var townSel = null;
+  var townSel = null, townUnder = false;   // townUnder: the caption is showing the place's Underside
   function courses() {
     G.screen = 'courses'; if (!G.h || G.h.phase !== 'demo') backdrop();
     var list = COURSES.map(function (c) { var open = courseOpen(c), fresh = open && !!c.need && !S.seenOpen[c.id]; if (open) S.seenOpen[c.id] = 1; return { id: c.id, open: open, fresh: fresh, stars: S.stars[c.id] || [], hid: S.hidden[c.id] || 0, done: !!S.cleared[c.id] }; });
@@ -361,8 +361,12 @@
   function townPick(id) {
     var c = id ? COURSE_BY_ID[id] : null, cap = $('town-cap'); if (!cap) return; townSel = c ? c.id : null;
     GFX.townFocus(c ? COURSES.indexOf(c) : -1); cap.hidden = !c; if (!c) return;
+    /* the way into the Underside: once the Summit is cleared, every place's caption carries a small moon. Tap it and the caption turns over to the
+       place underneath; tap again to come back. Nothing else on the map changes */
+    var twin = COURSE_BY_ID['u_' + c.id], canFlip = !!twin && (!!S.cleared.summit || S.openAll || TEST), flipB = canFlip ? '<button class="btn rep flip" data-flip="' + c.id + '" aria-label="' + (townUnder ? 'Back to the surface' : 'The Underside') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="f"/></svg></button>' : '';
+    if (!canFlip) townUnder = false; if (townUnder) c = twin; cap.classList.toggle('under', townUnder);
     var open = courseOpen(c), need = c.need ? COURSE_BY_ID[c.need] : null, sn = 0; (S.stars[c.id] || []).forEach(function (b2) { sn += (b2 & 1) + (b2 >> 1 & 1) + (b2 >> 2 & 1); });
-    cap.innerHTML = '<b class="tc-name">' + esc(c.name) + '</b><span class="tc-info">' + (open ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg><i>' + sn + '/' + HOLES * 3 + '</i>' + (S.hidden[c.id] ? '<button class="btn rep" data-replay="' + c.id + '" aria-label="Play the mini game for ' + REPLAY + ' tickets">' + icon('hidden') + '<span class="tk"></span><b>' + REPLAY + '</b></button>' : '') + (S.paused[c.id] ? '<i>HOLE ' + (S.paused[c.id].hole + 1) + '</i>' : S.best[c.id] ? '<i>BEST ' + S.best[c.id] + '</i>' : '') : '<i>HOLE 5 AT ' + esc(need.name.toUpperCase()) + '</i>') + '</span>' +
+    cap.innerHTML = '<b class="tc-name">' + esc(c.name) + '</b><span class="tc-info">' + (open ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.4l-5.9 3.4 1.3-6.7-4.9-4.6 6.6-.8z"/></svg><i>' + sn + '/' + HOLES * 3 + '</i>' + (S.hidden[c.id] ? '<button class="btn rep" data-replay="' + c.id + '" aria-label="Play the mini game for ' + REPLAY + ' tickets">' + icon('hidden') + '<span class="tk"></span><b>' + REPLAY + '</b></button>' : '') + (S.paused[c.id] ? '<i>HOLE ' + (S.paused[c.id].hole + 1) + '</i>' : S.best[c.id] ? '<i>BEST ' + S.best[c.id] + '</i>' : '') : '<i>' + (c.under ? 'CLEAR ' : 'HOLE 5 AT ') + esc(need.name.toUpperCase()) + '</i>') + flipB + '</span>' +
       '<button class="btn go" data-course="' + c.id + '"' + (open ? '' : ' disabled') + '>' + (open ? (S.paused[c.id] ? 'RESUME' : 'PLAY') : 'LOCKED') + '</button>';
   }
   function townLayout() {
@@ -512,7 +516,7 @@
     $('ov-courses').addEventListener('pointermove', function (e) { if (panY === null || !e.buttons && e.pointerType === 'mouse') return; GFX.townPan(-(e.clientY - panY) * 0.05); panY = e.clientY; });
     window.addEventListener('pointerup', function () { panY = null; });
     $('ov-courses').addEventListener('click', function (e) { var pk = e.target.closest ? e.target.closest('[data-pick]') : null; if (pk) { SND.init(); SND.play('click'); townPick(pk.getAttribute('data-pick')); } else if (townSel && !(e.target.closest && e.target.closest('button'))) townPick(null); });
-    $('courses').addEventListener('click', function (e) { var x = e.target.closest ? e.target.closest('[data-booth],[data-egg],[data-replay]') : null; if (x) { e.stopPropagation(); if (x.hasAttribute('data-booth')) { SND.play('click'); booth(); } else if (x.hasAttribute('data-egg')) eggTap(x.getAttribute('data-egg'), x); else replay(x.getAttribute('data-replay'), x); return; } var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; var held = S.paused[c.id]; delete S.paused[c.id]; save(); cut(c.slug, function () { newRun(c.id, held && typeof held.hole === 'number' ? held : null); }); });
+    $('courses').addEventListener('click', function (e) { var x = e.target.closest ? e.target.closest('[data-booth],[data-egg],[data-replay],[data-flip]') : null; if (x) { e.stopPropagation(); if (x.hasAttribute('data-flip')) { SND.init(); SND.play('click'); townUnder = !townUnder; townPick(x.getAttribute('data-flip')); } else if (x.hasAttribute('data-booth')) { SND.play('click'); booth(); } else if (x.hasAttribute('data-egg')) eggTap(x.getAttribute('data-egg'), x); else replay(x.getAttribute('data-replay'), x); return; } var b = e.target.closest ? e.target.closest('[data-course]') : null; if (!b || b.disabled) return; SND.init(); var c = COURSE_BY_ID[b.getAttribute('data-course')]; var held = S.paused[c.id]; delete S.paused[c.id]; save(); cut(c.slug, function () { newRun(c.id, held && typeof held.hole === 'number' ? held : null); }); });
     $('stamp').addEventListener('click', afterStamp);
     tap('b-boost', function () { ability('boost'); }); tap('b-hop', function () { ability('hop'); }); tap('b-brake', function () { ability('brake'); });
     tap('b-map', function () { var m = GFX.mode() === 'map'; GFX.setMode(m ? 'play' : 'map'); $('b-map').classList.toggle('on', !m); legend(m ? [] : (G.h.note || []).concat(hazards(G.h.world)), m ? 0 : 999); });

@@ -191,3 +191,7 @@ html.fl .ov, html.fl #hud { opacity: 0; }
 #town-cap .eggs { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; } #town-cap .eggs .btn { flex: 1; min-width: 0; min-height: 52px; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; }
 #town-cap .eggs .btn i { font: 11px/1 var(--mono); font-style: normal; letter-spacing: .1em; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; } #town-cap .eggs .btn.on { border-color: var(--amber); } #town-cap .eggs .btn.on i { color: var(--amber); }
 .btn.no { animation: no .3s; } @keyframes no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+/* the Underside on the map: a small moon in the caption turns it over */
+#town-cap .tc-info .flip svg { width: 17px; height: 17px; fill: none; stroke: var(--ink); stroke-width: 1.6; } #town-cap .tc-info .flip svg .f { fill: var(--ink); stroke: none; }
+#town-cap.under .tc-name { color: var(--red); } #town-cap.under .tc-info .flip { border-color: var(--red); } #town-cap.under .tc-info .flip svg .f { fill: var(--red); }

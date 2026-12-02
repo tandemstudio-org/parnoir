@@ -115,7 +115,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -327,7 +327,7 @@ function stepBall(ctx, b, dt) {
       if (b.flow !== fw && !ctx.ghost) ctx.events.push({ type: 'flow', x: b.x, z: b.z, dir: fw });
     }
     b.flow = fw;
-    if (slope) b.vz += GRAV * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
+    if (slope) b.vz += GRAV * (w.grav || 1) * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
   } else if (fly) {
     // off a ledge or a ramp lip: fall under gravity until the floor comes up
   } else {
@@ -373,7 +373,7 @@ function stepBall(ctx, b, dt) {
     // height: stay on the floor, leave it at a ledge or a ramp lip, fall, land
     var fl = floorAt(w, b.x, b.z);
     if (b.fly) {
-      b.vy -= GRAV * dt; b.y += b.vy * dt;
+      b.vy -= GRAV * (w.grav || 1) * dt; b.y += b.vy * dt;   // grav: under the Black Sun a ball hangs in the air longer
       if (b.y <= fl) { b.y = fl; b.fly = false; b.vy = 0; b.vx *= 0.88; b.vz *= 0.88; air = b.air > 0; if (!ctx.ghost) ctx.events.push({ type: 'land', x: b.x, z: b.z }); }
     } else if (fl < b.y - STEP * 0.5) { b.fly = true; air = true; if (!ctx.ghost) ctx.events.push({ type: 'fly', x: b.x, z: b.z }); }
     else { var sl2 = w.hi[Math.floor(b.z) * w.w + Math.floor(b.x)] - w.lo[Math.floor(b.z) * w.w + Math.floor(b.x)]; b.y = fl; b.vy = -b.vz * (sl2 || 0); }

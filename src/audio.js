@@ -217,6 +217,8 @@ var SND = (function () {
     halo.o.frequency.setTargetAtTime(hz(track.root + 12), t, 0.05);
     setPower(power); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0, t, 0.1); mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, power), t + 0.4, 0.8);   // a different place: dip, then bring the new track up
   }
+  /* the last putt under the Black Sun: every player comes back in and the top opens up */
+  function rise() { if (!ac || !track || !track.deep) return; track.deep = 0; setPower(1); }
   function setTrack(id, seed, lift, bright, deep) {
     if (track && want.id === id && want.seed === seed) return;
     var same = ac && track && track.id === id && track.deep === (deep || 0); want = { id: id, seed: seed, lift: lift || 0, bright: !!bright, deep: deep || 0 };
@@ -322,6 +324,6 @@ var SND = (function () {
   function setPace(p) { pace = Math.max(-1, Math.min(1, p)); }
   function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.05); }
   function pause(p) { if (!ac) return; if (p) ac.suspend(); else ac.resume(); }
-  return { init: init, play: play, sway: sway, air: air, flow: flow, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
+  return { rise: rise, init: init, play: play, sway: sway, air: air, flow: flow, layer: layer, setPace: setPace, setPower: setPower, setTrack: setTrack, setMuted: setMuted, isMuted: function () { return muted; }, pause: pause, setRain: setRain, surface: surface, aim: aim, mood: mood, beat: beat,
     _dbg: function () { return { ac: ac, out: comp, level: level, track: track, tone: tone, snap: snap, next: function () { return nextT; }, ghost: function () { return ghost; }, base: function () { return baseTone; }, tension: function () { return !!tens; } }; } };
 })();
