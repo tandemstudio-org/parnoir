@@ -37,7 +37,7 @@ var GFX = (function () {
   var FLOW_FS = 'precision highp float; uniform vec3 uFogCol; uniform vec3 uBase; uniform vec3 uHi; uniform float uTime; varying vec2 vDir; varying vec2 vW; varying float vFog;\nvoid main(){ vec2 pp = vec2(-vDir.y, vDir.x); float ph = dot(vW, vDir) * 2.2 - uTime * 4.2 + sin(dot(vW, pp) * 5.0) * 0.35; float s = smoothstep(0.86, 0.96, fract(ph)); gl_FragColor = vec4(mix(mix(uBase, uHi, s * 0.8), uFogCol, vFog), 1.0); }';
   // the garden: the world shader, drawn once per plant shape for thousands of instances, each with its own place, size, turn and tint, and a slow sway in the breeze
   var GARDEN_VS = [
-    'attribute vec3 aCol; attribute float aEmis; uniform float uFogNear; uniform float uFogFar; uniform float uTime; uniform float uSway;',
+    'attribute vec3 aCol; attribute float aEmis; uniform float uFogNear; uniform float uFogFar; uniform float uTime; uniform float uSway; uniform float uNight;',
     'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
     'void main(){ vec4 ip = instanceMatrix * vec4(position, 1.0); float hh = max(position.y, 0.0); float ph = uTime * 1.1 + ip.x * 0.35 + ip.z * 0.27;',
     '  ip.x += sin(ph) * uSway * hh; ip.z += cos(ph * 0.8) * uSway * 0.6 * hh;',
@@ -46,7 +46,14 @@ var GFX = (function () {
     '#ifdef USE_INSTANCING_COLOR',
     '  ic = instanceColor;',
     '#endif',
-    '  vCol = aCol * ic; vEm = aEmis; vFog = clamp((-mv.z - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0); }'
+    '  vCol = aCol * ic; vEm = aEmis; vFog = clamp((-mv.z - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);',
+    // the Night Garden: every plant goes to a blue-black shape; flowers keep their colour and glow, and about half the tall plants glow at the tips, cyan to violet
+    '  if (uNight > 0.5) { float l = dot(vCol, vec3(0.3, 0.5, 0.2)); float sat = max(max(aCol.r, aCol.g), aCol.b) - min(min(aCol.r, aCol.g), aCol.b);',
+    '    float hs = fract(sin(dot(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), vec2(12.9898, 78.233))) * 43758.5453);',
+    '    float tip = clamp(ip.y * 0.6 + 0.08, 0.0, 1.0) * step(0.55, hs); float fl = smoothstep(0.2, 0.4, sat) * step(0.12, ip.y);',
+    '    vec3 gcol = mix(vec3(0.15, 0.95, 0.85), vec3(0.62, 0.38, 1.0), fract(hs * 7.0)); float pulse = 0.8 + 0.2 * sin(uTime * 1.3 + hs * 40.0);',
+    '    vec3 dark = vec3(0.1, 0.23, 0.3) * (0.45 + l); vCol = mix(mix(dark, gcol * pulse, tip), aCol * 1.15 * pulse, fl); vEm = max(max(vEm, tip * 0.92), fl * 0.92); }',
+    '}'
   ].join('\n');
   var SKY_VS = 'varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   var SKY_FS = 'precision highp float; uniform vec3 uTop; uniform vec3 uBot; uniform float uSkyGr; uniform float uGr; varying float vY;\nvoid main(){ float t = clamp((vY + 97.0) / 46.0, 0.0, 1.0); vec3 c = mix(uBot, uTop, pow(t, 0.7));\n  float g = fract(sin(dot(floor(gl_FragCoord.xy * uGr), vec2(12.9898, 78.233))) * 43758.5453); c += (g - 0.5) * uSkyGr * (0.3 + dot(c, vec3(0.6)));\n  gl_FragColor = vec4(c, 1.0); }';
@@ -65,6 +72,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    u_glass: { ground: [0.04, 0.08, 0.1], turf: [[0.3, 0.44, 0.48], [0.25, 0.38, 0.42]], sand: [0.3, 0.28, 0.3], water: [0.04, 0.1, 0.2], slick: [0.5, 0.66, 0.72], rail: [0.8, 0.9, 0.92], block: [0.3, 0.26, 0.42], flow: [0.3, 0.9, 0.85] },
     u_deck: { ground: [0.16, 0.19, 0.21], turf: [[0.44, 0.5, 0.53], [0.37, 0.43, 0.46]], sand: [0.4, 0.4, 0.36], water: [0.03, 0.07, 0.12], slick: [0.56, 0.66, 0.7], rail: [0.84, 0.9, 0.9], block: [0.3, 0.37, 0.4] },
     u_roof: { ground: [0.13, 0.13, 0.2], turf: [[0.38, 0.4, 0.54], [0.31, 0.33, 0.46]], sand: [0.44, 0.38, 0.38], water: [0.06, 0.1, 0.3], slick: [0.5, 0.54, 0.7], rail: [0.86, 0.85, 0.92], block: [0.3, 0.3, 0.44] },
     u_arcade: { indoor: true, ground: [0.03, 0.045, 0.04], turf: [[0.34, 0.42, 0.38], [0.2, 0.26, 0.23]], sand: [0.13, 0.16, 0.15], water: [0.04, 0.08, 0.2], slick: [0.6, 0.72, 0.66], rail: [0.76, 0.86, 0.8], block: [0.28, 0.4, 0.34] },
@@ -82,6 +90,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    u_glass: { ground: [0.04, 0.08, 0.1], turf: [[0.32, 0.47, 0.5], [0.26, 0.4, 0.44]], sand: [0.32, 0.28, 0.32], slick: [0.5, 0.68, 0.74], block: [0.32, 0.26, 0.46], lampA: [0.4, 1.2, 1.1], lampB: [0.8, 0.6, 1.3] },
     u_deck: { ground: [0.16, 0.19, 0.21], turf: [[0.46, 0.53, 0.56], [0.38, 0.45, 0.48]], sand: [0.42, 0.42, 0.36], slick: [0.56, 0.68, 0.72], block: [0.3, 0.39, 0.42], lampA: [0.45, 1.3, 0.75], lampB: [0.6, 1.2, 0.9] },
     u_roof: { ground: [0.13, 0.13, 0.2], turf: [[0.4, 0.42, 0.58], [0.32, 0.34, 0.5]], sand: [0.46, 0.38, 0.38], slick: [0.5, 0.56, 0.74], block: [0.32, 0.3, 0.48], lampA: [0.8, 0.85, 1.3], lampB: [1.2, 1.1, 0.9] },
     u_arcade: { ground: [0.03, 0.045, 0.04], turf: [[0.36, 0.46, 0.4], [0.2, 0.27, 0.23]], sand: [0.13, 0.17, 0.15], slick: [0.6, 0.74, 0.66], block: [0.28, 0.44, 0.35], lampA: [0.45, 1.25, 0.65], lampB: [0.85, 1.0, 0.9] },
@@ -94,10 +103,12 @@ var GFX = (function () {
      through one colour grade, plus their own palette, mood and a few additions under `night` in the place's branch */
   var lum = function (c) { return c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2; };
   var GRADE = {
+    u_glass: function (c) { var g = lum(c); return [g * 0.12 + c[0] * 0.03, g * 0.2 + c[1] * 0.05, g * 0.28 + c[2] * 0.06]; },
     u_deck: function (c) { var g = lum(c); return [g * 0.24 + c[0] * 0.04, g * 0.3 + c[1] * 0.04, g * 0.33 + c[2] * 0.05]; },
     u_roof: function (c) { var g = lum(c); return [g * 0.2 + c[0] * 0.06, g * 0.19 + c[1] * 0.05, g * 0.3 + c[2] * 0.1]; }
   };
   var MOOD = {
+    u_glass: { amb: [0.24, 0.3, 0.42], key: [0.36, 0.5, 0.66], fog: [0.015, 0.045, 0.085], top: [0.01, 0.02, 0.06], bot: [0.03, 0.1, 0.16], grain: 0.12, skyGr: 0.07, fogNear: 22, fogFar: 120, stars: 0.6, lamp: 0.7 },   // the Night Garden: blue-black, lit by what grows
     u_deck: { amb: [0.36, 0.42, 0.46], key: [0.5, 0.6, 0.64], fog: [0.2, 0.26, 0.28], top: [0.06, 0.09, 0.11], bot: [0.24, 0.3, 0.32], grain: 0.14, skyGr: 0.1, fogNear: 5, fogFar: 46, stars: 0 },   // the Ghost Ship: pale fog off black water
     u_roof: { amb: [0.34, 0.33, 0.5], key: [0.62, 0.62, 0.85], fog: [0.07, 0.06, 0.15], top: [0.015, 0.015, 0.06], bot: [0.2, 0.14, 0.34], grain: 0.13, skyGr: 0.1, fogNear: 26, fogFar: 170, stars: 0.35, storm: 1 },   // the Spires: a storm over black towers
     u_arcade: { amb: [0.2, 0.27, 0.24], key: [0.5, 0.64, 0.56], fog: [0.012, 0.034, 0.022], top: [0.01, 0.02, 0.015], bot: [0.02, 0.05, 0.03], grain: 0.12, skyGr: 0, fogNear: 12, fogFar: 54, stars: 0, lamp: 1 },   // the Dead Channel: green phosphor in the dark
@@ -1049,7 +1060,7 @@ var GFX = (function () {
       hole.gardenMats = [];
       Object.keys(inst).forEach(function (k) { inst[k].forEach(function (list, v) {
         if (!list.length) return; for (var sq = list.length - 1; sq > 0; sq--) { var sj = Math.floor(R2() * (sq + 1)), tmp = list[sq]; list[sq] = list[sj]; list[sj] = tmp; }   // shuffled, so thinning for a slow phone takes plants evenly from everywhere
-        var geo = protos[k][v].geo(), mat = new THREE.ShaderMaterial({ uniforms: Object.assign({}, shared, { uTime: { value: 0 }, uSway: { value: SWAY[k] } }), vertexShader: GARDEN_VS, fragmentShader: WORLD_FS, side: THREE.DoubleSide });
+        var geo = protos[k][v].geo(), mat = new THREE.ShaderMaterial({ uniforms: Object.assign({}, shared, { uTime: { value: 0 }, uSway: { value: SWAY[k] }, uNight: { value: night ? 1 : 0 } }), vertexShader: GARDEN_VS, fragmentShader: WORLD_FS, side: THREE.DoubleSide });
         var im = new THREE.InstancedMesh(geo, mat, list.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), Vp = new THREE.Vector3(), Vs = new THREE.Vector3(), C3 = new THREE.Color();
         list.forEach(function (it, q) { E.set(0, it[6], 0); Q.setFromEuler(E); Vp.set(it[0], it[1], it[2]); Vs.set(it[3], it[4], it[5]); M4.compose(Vp, Q, Vs); im.setMatrixAt(q, M4); C3.setRGB(it[7][0], it[7][1], it[7][2]); im.setColorAt(q, C3); });
         im.frustumCulled = false; im.userData.full = list.length; im.count = Math.max(1, Math.floor(list.length * GQ[gq])); grp.add(im); hole.gardenMats.push(mat); hole.garden = hole.garden || []; hole.garden.push(im);

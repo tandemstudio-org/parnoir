@@ -115,7 +115,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -322,7 +322,8 @@ function stepBall(ctx, b, dt) {
     if (pu) { b.vx += PXV[pu] * PUSH * dt; b.vz += PZV[pu] * PUSH * dt; }
     var fw = w.flow ? w.flow[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
     if (fw) {   // a current: the shallow channel carries the ball along at its own pace, even from rest
-      b.vx += (PXV[fw] * FLOW_V - b.vx) * FLOW_K * dt; b.vz += (PZV[fw] * FLOW_V - b.vz) * FLOW_K * dt; pu = pu || fw;
+      var fv = FLOW_V * (w.rush || 1);   // rush: the Night Garden's currents run faster
+      b.vx += (PXV[fw] * fv - b.vx) * FLOW_K * dt; b.vz += (PZV[fw] * fv - b.vz) * FLOW_K * dt; pu = pu || fw;
       if (b.flow !== fw && !ctx.ghost) ctx.events.push({ type: 'flow', x: b.x, z: b.z, dir: fw });
     }
     b.flow = fw;

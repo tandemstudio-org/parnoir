@@ -65,12 +65,14 @@ var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; })
    so the town map and the tests do not list it. They are played in order, each deeper than the last (`deep`, 1 to 7): darker to look at, lower and
    slower to hear, harder to play. Roadside: the streets are wet, so the ball runs on further (`slip`). The Crypt Lanes: stone pins that only a hard
    ball knocks down (`pinW`, the speed it takes). The Dead Channel: the bumpers are live and throw the ball much harder (`kick`). The Spires: gusts of wind
-   push a moving ball one way, then the other (`wind`). The Ghost Ship: the deck rolls harder (`roll`) */
+   push a moving ball one way, then the other (`wind`). The Ghost Ship: the deck rolls harder (`roll`).
+   The Night Garden: the currents run faster (`rush`) */
 var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 },
   { base: 'bowl', deep: 2, name: 'The Crypt Lanes', slug: 'INT. THE CRYPT LANES - NO HOUR', end: 'LAST RITES', pinW: 2.5, up: 0.3, prev: 'u_road' },
   { base: 'arcade', deep: 3, name: 'The Dead Channel', slug: 'INT. THE DEAD CHANNEL - NO HOUR', end: 'NO SIGNAL', kick: 1.7, up: 0.25, prev: 'u_bowl' },
   { base: 'roof', deep: 4, name: 'The Spires', slug: 'EXT. THE SPIRES - NO HOUR', end: 'LONG WAY DOWN', wind: 1.5, up: 0.25, prev: 'u_arcade' },
-  { base: 'deck', deep: 5, name: 'The Ghost Ship', slug: 'EXT. THE GHOST SHIP - NO HOUR', end: 'ALL HANDS LOST', roll: 1.5, up: 0.25, prev: 'u_roof' }].map(function (u) {
+  { base: 'deck', deep: 5, name: 'The Ghost Ship', slug: 'EXT. THE GHOST SHIP - NO HOUR', end: 'ALL HANDS LOST', roll: 1.5, up: 0.25, prev: 'u_roof' },
+  { base: 'glass', deep: 6, name: 'The Night Garden', slug: 'INT. THE NIGHT GARDEN - NO HOUR', end: 'STILL GROWING', rush: 1.5, up: 0.25, prev: 'u_deck' }].map(function (u) {
   var b = COURSE_BY_ID[u.base], c = {}, k; for (k in b) c[k] = b[k]; for (k in u) c[k] = u[k];
   c.id = 'u_' + u.base; c.under = true; c.need = u.prev || 'summit'; c.dry = true; c.plainFirst = false; c.d = [Math.min(1, b.d[0] + u.up), Math.min(1, b.d[1] + u.up)]; COURSE_BY_ID[c.id] = c; return c;
 });
@@ -79,7 +81,7 @@ var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EX
 // the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
 var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, pinW: c.pinW || 0, kick: c.kick || 1, wind: c.wind || 0, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, pinW: c.pinW || 0, kick: c.kick || 1, wind: c.wind || 0, rush: c.rush || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
