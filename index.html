@@ -1010,11 +1010,12 @@ var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; })
    so the town map and the tests do not list it. They are played in order, each deeper than the last (`deep`, 1 to 7): darker to look at, lower and
    slower to hear, harder to play. Roadside: the streets are wet, so the ball runs on further (`slip`). The Crypt Lanes: stone pins that only a hard
    ball knocks down (`pinW`, the speed it takes). The Dead Channel: the bumpers are live and throw the ball much harder (`kick`). The Spires: gusts of wind
-   push a moving ball one way, then the other (`wind`) */
+   push a moving ball one way, then the other (`wind`). The Ghost Ship: the deck rolls harder (`roll`) */
 var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 },
   { base: 'bowl', deep: 2, name: 'The Crypt Lanes', slug: 'INT. THE CRYPT LANES - NO HOUR', end: 'LAST RITES', pinW: 2.5, up: 0.3, prev: 'u_road' },
   { base: 'arcade', deep: 3, name: 'The Dead Channel', slug: 'INT. THE DEAD CHANNEL - NO HOUR', end: 'NO SIGNAL', kick: 1.7, up: 0.25, prev: 'u_bowl' },
-  { base: 'roof', deep: 4, name: 'The Spires', slug: 'EXT. THE SPIRES - NO HOUR', end: 'LONG WAY DOWN', wind: 1.5, up: 0.25, prev: 'u_arcade' }].map(function (u) {
+  { base: 'roof', deep: 4, name: 'The Spires', slug: 'EXT. THE SPIRES - NO HOUR', end: 'LONG WAY DOWN', wind: 1.5, up: 0.25, prev: 'u_arcade' },
+  { base: 'deck', deep: 5, name: 'The Ghost Ship', slug: 'EXT. THE GHOST SHIP - NO HOUR', end: 'ALL HANDS LOST', roll: 1.5, up: 0.25, prev: 'u_roof' }].map(function (u) {
   var b = COURSE_BY_ID[u.base], c = {}, k; for (k in b) c[k] = b[k]; for (k in u) c[k] = u[k];
   c.id = 'u_' + u.base; c.under = true; c.need = u.prev || 'summit'; c.dry = true; c.plainFirst = false; c.d = [Math.min(1, b.d[0] + u.up), Math.min(1, b.d[1] + u.up)]; COURSE_BY_ID[c.id] = c; return c;
 });
@@ -1145,6 +1146,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    u_deck: { ground: [0.16, 0.19, 0.21], turf: [[0.44, 0.5, 0.53], [0.37, 0.43, 0.46]], sand: [0.4, 0.4, 0.36], water: [0.03, 0.07, 0.12], slick: [0.56, 0.66, 0.7], rail: [0.84, 0.9, 0.9], block: [0.3, 0.37, 0.4] },
     u_roof: { ground: [0.13, 0.13, 0.2], turf: [[0.38, 0.4, 0.54], [0.31, 0.33, 0.46]], sand: [0.44, 0.38, 0.38], water: [0.06, 0.1, 0.3], slick: [0.5, 0.54, 0.7], rail: [0.86, 0.85, 0.92], block: [0.3, 0.3, 0.44] },
     u_arcade: { indoor: true, ground: [0.03, 0.045, 0.04], turf: [[0.34, 0.42, 0.38], [0.2, 0.26, 0.23]], sand: [0.13, 0.16, 0.15], water: [0.04, 0.08, 0.2], slick: [0.6, 0.72, 0.66], rail: [0.76, 0.86, 0.8], block: [0.28, 0.4, 0.34] },
     u_bowl: { indoor: true, ground: [0.055, 0.05, 0.075], turf: [[0.4, 0.38, 0.44], [0.34, 0.32, 0.39]], sand: [0.2, 0.17, 0.2], water: [0.05, 0.08, 0.22], slick: [0.62, 0.58, 0.66], rail: [0.82, 0.78, 0.74], block: [0.42, 0.13, 0.14] },
@@ -1161,6 +1163,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    u_deck: { ground: [0.16, 0.19, 0.21], turf: [[0.46, 0.53, 0.56], [0.38, 0.45, 0.48]], sand: [0.42, 0.42, 0.36], slick: [0.56, 0.68, 0.72], block: [0.3, 0.39, 0.42], lampA: [0.45, 1.3, 0.75], lampB: [0.6, 1.2, 0.9] },
     u_roof: { ground: [0.13, 0.13, 0.2], turf: [[0.4, 0.42, 0.58], [0.32, 0.34, 0.5]], sand: [0.46, 0.38, 0.38], slick: [0.5, 0.56, 0.74], block: [0.32, 0.3, 0.48], lampA: [0.8, 0.85, 1.3], lampB: [1.2, 1.1, 0.9] },
     u_arcade: { ground: [0.03, 0.045, 0.04], turf: [[0.36, 0.46, 0.4], [0.2, 0.27, 0.23]], sand: [0.13, 0.17, 0.15], slick: [0.6, 0.74, 0.66], block: [0.28, 0.44, 0.35], lampA: [0.45, 1.25, 0.65], lampB: [0.85, 1.0, 0.9] },
     u_bowl: { ground: [0.055, 0.05, 0.075], turf: [[0.42, 0.38, 0.46], [0.36, 0.32, 0.41]], sand: [0.22, 0.17, 0.2], slick: [0.64, 0.58, 0.68], block: [0.46, 0.13, 0.14], lampA: [1.3, 0.85, 0.4], lampB: [0.9, 0.72, 1.25] },
@@ -1172,9 +1175,11 @@ var GFX = (function () {
      through one colour grade, plus their own palette, mood and a few additions under `night` in the place's branch */
   var lum = function (c) { return c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2; };
   var GRADE = {
+    u_deck: function (c) { var g = lum(c); return [g * 0.24 + c[0] * 0.04, g * 0.3 + c[1] * 0.04, g * 0.33 + c[2] * 0.05]; },
     u_roof: function (c) { var g = lum(c); return [g * 0.2 + c[0] * 0.06, g * 0.19 + c[1] * 0.05, g * 0.3 + c[2] * 0.1]; }
   };
   var MOOD = {
+    u_deck: { amb: [0.36, 0.42, 0.46], key: [0.5, 0.6, 0.64], fog: [0.2, 0.26, 0.28], top: [0.06, 0.09, 0.11], bot: [0.24, 0.3, 0.32], grain: 0.14, skyGr: 0.1, fogNear: 5, fogFar: 46, stars: 0 },   // the Ghost Ship: pale fog off black water
     u_roof: { amb: [0.34, 0.33, 0.5], key: [0.62, 0.62, 0.85], fog: [0.07, 0.06, 0.15], top: [0.015, 0.015, 0.06], bot: [0.2, 0.14, 0.34], grain: 0.13, skyGr: 0.1, fogNear: 26, fogFar: 170, stars: 0.35, storm: 1 },   // the Spires: a storm over black towers
     u_arcade: { amb: [0.2, 0.27, 0.24], key: [0.5, 0.64, 0.56], fog: [0.012, 0.034, 0.022], top: [0.01, 0.02, 0.015], bot: [0.02, 0.05, 0.03], grain: 0.12, skyGr: 0, fogNear: 12, fogFar: 54, stars: 0, lamp: 1 },   // the Dead Channel: green phosphor in the dark
     u_bowl: { amb: [0.3, 0.27, 0.4], key: [0.72, 0.58, 0.64], fog: [0.05, 0.026, 0.065], top: [0.02, 0.01, 0.03], bot: [0.05, 0.02, 0.05], grain: 0.1, skyGr: 0, fogNear: 14, fogFar: 62, stars: 0, lamp: 1 },   // the Crypt Lanes: cold stone, candle light
@@ -1578,6 +1583,7 @@ var GFX = (function () {
       st.p.push.apply(st.p, sw.p); st.n.push.apply(st.n, sw.n); st.c.push.apply(st.c, sw.c); st.e.push.apply(st.e, sw.e);
       gridMesh.visible = false;
     } else { gridMesh.visible = true; }
+    var gB = st.c.length;
 
     // tee mat, bumpers, cup rim and flag pole
     var tee = world.tee, cup = world.cup, bcap = new GB();
@@ -1772,7 +1778,7 @@ var GFX = (function () {
       hole.lamps.push({ x: pos[0], z: pos[1] + 1.2, px: pos[0], y: 1.6, at: at, col: col, rad: 4.2, sign: true, on: 0 });
     }
     function backWall() { var z = -3.2; st.box(-34, G0, z - 0.4, W + 34, 5, z, mixc([0.2, 0.2, 0.22], pc.ground, cl), 0); st.box(-34, 1.1, z, W + 34, 1.16, z + 0.03, COL.bone, 0); return z; }
-    var s, g2, mid = Math.floor((tRow + cRow) / 2);
+    var s, g2, mid = Math.floor((tRow + cRow) / 2), gC = st.c.length;
 
     if (theme === 'road') {
       // it stands just past the cup, floodlit, so you putt toward it all the way up the hole
@@ -2351,6 +2357,10 @@ var GFX = (function () {
       }
       var sun3 = new GB(); sun3.prism(0, 0, 26, 0, 0.1, 28, [1.5, 1.2, 0.8], 1); sun3.prism(0, 0, 40, -0.2, -0.1, 28, [1.15, 0.8, 0.56], 1); var sm3 = new THREE.Mesh(sun3.geo(), glowMat(1)); sm3.rotation.x = Math.PI / 2; sm3.position.set(W / 2 - 22, SEA + 20, -340); grp.add(sm3);
     } else if (theme === 'deck') {
+      if (night) {   // the Ghost Ship: green lanterns down both rails, each with a faint pool on the planks. The life ring is still its one red thing
+        var gl5 = new GB(), gp5 = new GB(); for (var lz5 = H + 2; lz5 > -30; lz5 -= 3.2) for (var ls5 = -1; ls5 <= 1; ls5 += 2) { var lx5g = ls5 < 0 ? -3.25 : W + 3.25; st.box(lx5g - 0.03, G0, lz5 - 0.03, lx5g + 0.03, 1.0, lz5 + 0.03, [0.1, 0.1, 0.1], 0); gl5.box(lx5g - 0.09, 1.0, lz5 - 0.09, lx5g + 0.09, 1.22, lz5 + 0.09, [0.4, 1.3, 0.75], 1); for (var lq5 = 0; lq5 < 8; lq5++) { var l0 = lq5 / 8 * 6.2832, l1 = (lq5 + 1) / 8 * 6.2832; gp5.tri([lx5g, G0 + 0.006, lz5], [lx5g + Math.cos(l1) * 0.9, G0 + 0.006, lz5 + Math.sin(l1) * 0.9], [lx5g + Math.cos(l0) * 0.9, G0 + 0.006, lz5 + Math.sin(l0) * 0.9], [0.12, 0.3, 0.2], 1); } }
+        glow(gl5, 0, 0.8, 1.3, 2); glow(gp5, 0, 0.7, 1.1, 2);
+      }
       // the Sun Deck: deco rails down both sides, two big funnels and a mast ahead, deckchairs by the green, stepped coral clouds and a low sun on the horizon
       var cream = [0.95, 0.91, 0.84], coral = [0.9, 0.58, 0.5], teak = [0.62, 0.46, 0.36], navy = [0.24, 0.3, 0.42];
       for (var rz = ZB - 0.4; rz > -40; rz -= 0.9) [-3.25, W + 3.25].forEach(function (rx) { st.box(rx - 0.04, G0, rz - 0.04, rx + 0.04, 0.9, rz + 0.04, cream, 0); });
@@ -2399,7 +2409,7 @@ var GFX = (function () {
         var cx0 = W / 2 + (k - 4) * 26 + (r() - 0.5) * 12, cz0 = -150 - r() * 70, cy = 10 + r() * 18, cw = 14 + r() * 12, cc = k % 3 === 1 ? cream : mixc(coral, cream, r() * 0.4);
         for (var tq = 0; tq < 4; tq++) { var ww = cw * (1 - tq * 0.2); st.box(cx0 - ww / 2, cy + tq * 2.2, cz0 - 3, cx0 + ww / 2, cy + tq * 2.2 + 2.2, cz0 + 3, mixc(cc, cream, tq * 0.15), 0); }
       }
-      var sun = new GB(); sun.prism(W / 2 + 18, -260, 14, 2, 2.1, 24, [1.3, 1.05, 0.75], 1); var sm = new THREE.Mesh(sun.geo(), glowMat(1)); sm.rotation.x = Math.PI / 2; sm.position.set(0, -258 + 4, -2); grp.add(sm);
+      var sun = new GB(); sun.prism(W / 2 + 18, -260, night ? 9 : 14, 2, 2.1, 24, night ? [0.42, 0.5, 0.52] : [1.3, 1.05, 0.75], 1); var sm = new THREE.Mesh(sun.geo(), glowMat(1));   // by night: a small drowned moon sm.rotation.x = Math.PI / 2; sm.position.set(0, -258 + 4, -2); grp.add(sm);
     } else if (theme === 'roof') {
       // the rooftop: stepped towers all round, in blue-grey with fine vertical lines, a few warm windows, a red light on the tallest, and a searchlight that wakes last
       var body = [0.46, 0.53, 0.74], line = [0.33, 0.39, 0.6], warm = [1.3, 0.72, 0.4], haze = [0.5, 0.6, 0.84], wins = new GB(), bea = new GB(), tws = [];
@@ -2633,7 +2643,7 @@ var GFX = (function () {
       else { glow(marq, 0.25, 0.55, 1.05, 1); glow(scrA, 0.5, 0.42, 1, 1); glow(scrB, 0.5, 0.38, 0.95, 2); glow(scrR, 0.75, 0.3, 1.1, 1); glow(lit, 0.5, 0.5, 1, 0); }
       if (!dead) sign(spot(tRow - 2, tSide, 3.6, 1.2) || spot(mid, -tSide, 3.6, 1.2), 'GAME', COL.amber, 0.75);
     }
-    if (night) { var gf = GRADE[key], gi = gA, gn = 0, gc; noGr.sort(function (a, b) { return a[0] - b[0]; }); while (gi < st.c.length) { if (gn < noGr.length && gi >= noGr[gn][0]) { gi = Math.max(gi, noGr[gn][1]); gn++; continue; } gc = gf([st.c[gi], st.c[gi + 1], st.c[gi + 2]]); st.c[gi] = gc[0]; st.c[gi + 1] = gc[1]; st.c[gi + 2] = gc[2]; gi += 3; } }
+    if (night) { var gf = GRADE[key], gi = gA, gn = 0, gc; noGr.push([gB, gC]); noGr.sort(function (a, b) { return a[0] - b[0]; }); while (gi < st.c.length) { if (gn < noGr.length && gi >= noGr[gn][0]) { gi = Math.max(gi, noGr[gn][1]); gn++; continue; } gc = gf([st.c[gi], st.c[gi + 1], st.c[gi + 2]]); st.c[gi] = gc[0]; st.c[gi + 1] = gc[1]; st.c[gi + 2] = gc[2]; gi += 3; } }
 
     mesh(st.geo(), worldMat);
     hole.mats.shadow = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }); hole.mats.shadow.polygonOffset = true; hole.mats.shadow.polygonOffsetFactor = -2; hole.mats.shadow.polygonOffsetUnits = -2; mesh(shd.geo(), hole.mats.shadow);
