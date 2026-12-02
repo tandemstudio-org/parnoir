@@ -136,7 +136,8 @@ These came from direct feedback. Do not undo them without asking.
 - Look: red and black, then colder, then glowing, then one ring of light. Each still has exactly one red thing.
 - Theme keys: `world.theme` is `under` for Roadside and `u_<base>` for the rest (`world.base` is the place it mirrors). Each needs `PAL`, `PALC`, `MOOD` and a dressing branch in `render.js` under that key.
 - Sound: `SND.setTrack(id, seed, lift, bright, deep)`. In `audio.js`, `deep` lowers the key (`DROP`), turns every place minor and from 4 Phrygian, slows the tempo (1 + 1.5 per step), lengthens the echo and hall sends, takes the top off the mix, and from 3 removes players (`BAND`): lead, then arp, then chords or drums, until 7 is drone and bass plus whatever the ball rings. Still to do: the band coming back on the last putt of 7.
-- Built so far: 1 and 2. The Crypt Lanes (`u_bowl`, indoor): lanes of black stone down a nave to racks of candles set up like pins, piers and pointed arches down both sides (nothing crosses over the green), tombs, iron candle stands, candles on the flags, lancet windows and a red rose window in the end wall. Pins need a ball above speed 2.5.
+- Built so far: 1, 2 and 3. The Crypt Lanes (`u_bowl`, indoor): lanes of black stone down a nave to racks of candles set up like pins, piers and pointed arches down both sides (nothing crosses over the green), tombs, iron candle stands, candles on the flags, lancet windows and a red rose window in the end wall. Pins need a ball above speed 2.5.
+- The Dead Channel (`u_arcade`, indoor) reuses the Arcade branch with `dead` set: `nz()` turns every colour phosphor green, every screen shows static (glow mode 3 never settles), the mural is a wall of dead sets, the neon tubes are out, and the one red screen is the last channel on. Bumpers throw the ball 1.7 times harder (`kick`).
 - Not done: no map entry for the Underside (reach it by `?test`); holes are harder layouts, not true mirrors.
 
 ## Decided

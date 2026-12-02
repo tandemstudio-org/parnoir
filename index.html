@@ -554,7 +554,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -689,7 +689,7 @@ function bounce(ctx, b, nx, nz, svx, svz, kind) {
   b.vx = rvx + svx; b.vz = rvz + svz;
   var s = Math.hypot(b.vx, b.vz);
   if (kind === 'bumper') {
-    var k = Math.min(VMAX * 1.3, Math.max(s * 1.05, 4.5 + m.pinball * 1.5));
+    var k = Math.min(VMAX * 1.3, Math.max(s * 1.05, (4.5 + m.pinball * 1.5) * (ctx.world.kick || 1)));   // kick: the live bumpers of the Dead Channel
     if (s > 1e-6) { b.vx *= k / s; b.vz *= k / s; s = k; }
   }
   if (!hard) return;
@@ -1006,9 +1006,10 @@ var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; })
    An Underside course is a copy of its place (`base`) under its own id, so stars, bests and a paused run are kept apart. It is not in COURSES,
    so the town map and the tests do not list it. They are played in order, each deeper than the last (`deep`, 1 to 7): darker to look at, lower and
    slower to hear, harder to play. Roadside: the streets are wet, so the ball runs on further (`slip`). The Crypt Lanes: stone pins that only a hard
-   ball knocks down (`pinW`, the speed it takes) */
+   ball knocks down (`pinW`, the speed it takes). The Dead Channel: the bumpers are live and throw the ball much harder (`kick`) */
 var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 },
-  { base: 'bowl', deep: 2, name: 'The Crypt Lanes', slug: 'INT. THE CRYPT LANES - NO HOUR', end: 'LAST RITES', pinW: 2.5, up: 0.3, prev: 'u_road' }].map(function (u) {
+  { base: 'bowl', deep: 2, name: 'The Crypt Lanes', slug: 'INT. THE CRYPT LANES - NO HOUR', end: 'LAST RITES', pinW: 2.5, up: 0.3, prev: 'u_road' },
+  { base: 'arcade', deep: 3, name: 'The Dead Channel', slug: 'INT. THE DEAD CHANNEL - NO HOUR', end: 'NO SIGNAL', kick: 1.7, up: 0.25, prev: 'u_bowl' }].map(function (u) {
   var b = COURSE_BY_ID[u.base], c = {}, k; for (k in b) c[k] = b[k]; for (k in u) c[k] = u[k];
   c.id = 'u_' + u.base; c.under = true; c.need = u.prev || 'summit'; c.dry = true; c.plainFirst = false; c.d = [Math.min(1, b.d[0] + u.up), Math.min(1, b.d[1] + u.up)]; COURSE_BY_ID[c.id] = c; return c;
 });
@@ -1017,7 +1018,7 @@ var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EX
 // the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
 var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, pinW: c.pinW || 0, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, pinW: c.pinW || 0, kick: c.kick || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
@@ -1139,6 +1140,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    u_arcade: { indoor: true, ground: [0.03, 0.045, 0.04], turf: [[0.34, 0.42, 0.38], [0.2, 0.26, 0.23]], sand: [0.13, 0.16, 0.15], water: [0.04, 0.08, 0.2], slick: [0.6, 0.72, 0.66], rail: [0.76, 0.86, 0.8], block: [0.28, 0.4, 0.34] },
     u_bowl: { indoor: true, ground: [0.055, 0.05, 0.075], turf: [[0.4, 0.38, 0.44], [0.34, 0.32, 0.39]], sand: [0.2, 0.17, 0.2], water: [0.05, 0.08, 0.22], slick: [0.62, 0.58, 0.66], rail: [0.82, 0.78, 0.74], block: [0.42, 0.13, 0.14] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], water: [0.05, 0.1, 0.32], slick: [0.2, 0.22, 0.34], rail: [0.86, 0.82, 0.8], block: [0.4, 0.15, 0.13] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], water: [0.03, 0.02, 0.08], slick: [0.36, 0.5, 0.74], rail: [0.94, 0.9, 1.0], block: [0.4, 0.32, 0.6], flow: [0.3, 0.9, 0.8] }
@@ -1153,12 +1155,14 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    u_arcade: { ground: [0.03, 0.045, 0.04], turf: [[0.36, 0.46, 0.4], [0.2, 0.27, 0.23]], sand: [0.13, 0.17, 0.15], slick: [0.6, 0.74, 0.66], block: [0.28, 0.44, 0.35], lampA: [0.45, 1.25, 0.65], lampB: [0.85, 1.0, 0.9] },
     u_bowl: { ground: [0.055, 0.05, 0.075], turf: [[0.42, 0.38, 0.46], [0.36, 0.32, 0.41]], sand: [0.22, 0.17, 0.2], slick: [0.64, 0.58, 0.68], block: [0.46, 0.13, 0.14], lampA: [1.3, 0.85, 0.4], lampB: [0.9, 0.72, 1.25] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], slick: [0.2, 0.22, 0.34], block: [0.4, 0.15, 0.13], lampA: [1.3, 1.0, 0.5], lampB: [1.1, 1.05, 1.2] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], slick: [0.36, 0.5, 0.74], block: [0.4, 0.32, 0.6], lampA: [1.2, 0.6, 1.2], lampB: [0.6, 0.9, 1.3] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    u_arcade: { amb: [0.2, 0.27, 0.24], key: [0.5, 0.64, 0.56], fog: [0.012, 0.034, 0.022], top: [0.01, 0.02, 0.015], bot: [0.02, 0.05, 0.03], grain: 0.12, skyGr: 0, fogNear: 12, fogFar: 54, stars: 0, lamp: 1 },   // the Dead Channel: green phosphor in the dark
     u_bowl: { amb: [0.3, 0.27, 0.4], key: [0.72, 0.58, 0.64], fog: [0.05, 0.026, 0.065], top: [0.02, 0.01, 0.03], bot: [0.05, 0.02, 0.05], grain: 0.1, skyGr: 0, fogNear: 14, fogFar: 62, stars: 0, lamp: 1 },   // the Crypt Lanes: cold stone, candle light
     under: { amb: [0.36, 0.32, 0.47], key: [0.85, 0.44, 0.36], fog: [0.5, 0.06, 0.05], top: [0.62, 0.05, 0.04], bot: [0.95, 0.2, 0.08], grain: 0.13, skyGr: 0.1, fogNear: 34, fogFar: 300, stars: 0, lamp: 1 },   // the Underside: a red sky over a black city
     void: { amb: [0.5, 0.44, 0.7], key: [0.7, 0.62, 0.95], fog: [0.07, 0.03, 0.17], top: [0.015, 0.01, 0.06], bot: [0.34, 0.08, 0.42], grain: 0.07, skyGr: 0.05, fogNear: 40, fogFar: 430, stars: 1, lamp: 0.7 },   // the other side, where the mini games are
@@ -2505,7 +2509,10 @@ var GFX = (function () {
          in blue, pink and orange and a pinball-art mural behind them. It boots in waves; one screen in the room is red */
       var wzA = backWall() + 0.02, AR = mulberry32((world.seed ^ 0xa4c) >>> 0), aq = function (a, b) { return a + (b - a) * AR(); };
       var NEON = [[1.25, 0.3, 0.8], [0.3, 1.0, 1.25], [1.25, 1.0, 0.3], [1.3, 0.6, 0.25], [0.4, 1.2, 0.5], [0.75, 0.45, 1.3]];
-      var nz = function (c, k2) { var g3 = (c[0] + c[1] + c[2]) / 3, m3 = mixc([g3, g3, g3 * 1.04], c, 0.35 + 0.65 * cl); k2 = k2 === undefined ? 1 : k2; return [m3[0] * k2, m3[1] * k2, m3[2] * k2]; };
+      /* its Underside, the Dead Channel, is the same room after the signal went: every colour is phosphor green, every screen shows static, the mural is
+         a wall of dead sets, and the one red screen is the last channel still on */
+      var dead = theme === 'u_arcade';
+      var nz = function (c, k2) { var g3 = (c[0] + c[1] + c[2]) / 3, m3 = dead ? [g3 * 0.42, g3 * 1.12, g3 * 0.6] : mixc([g3, g3, g3 * 1.04], c, 0.35 + 0.65 * cl); k2 = k2 === undefined ? 1 : k2; return [m3[0] * k2, m3[1] * k2, m3[2] * k2]; };
       var okA = function (x0, z0, x1, z1) { if (x1 > -0.7 && x0 < W + 0.7 && z1 > -0.6 && z0 < H + 0.6) { for (var b3 = Math.floor(z0 - 0.3); b3 <= Math.floor(z1 + 0.3); b3++) for (var a3 = Math.floor(x0 - 0.3); a3 <= Math.floor(x1 + 0.3); a3++) if (ins(a3, b3)) return false; } for (var q3 = 0; q3 < busy.length; q3++) { var bq3 = busy[q3]; if (x1 > bq3[0] && x0 < bq3[2] && z1 > bq3[1] && z0 < bq3[3]) return false; } for (q3 = 0; q3 < placed.length; q3++) if (placed[q3][0] > x0 - placed[q3][2] && placed[q3][0] < x1 + placed[q3][2] && placed[q3][1] > z0 - placed[q3][2] && placed[q3][1] < z1 + placed[q3][2]) return false; for (q3 = 0; q3 < hole.lamps.length; q3++) if (hole.lamps[q3].px > x0 - 0.2 && hole.lamps[q3].px < x1 + 0.2 && hole.lamps[q3].z > z0 - 0.2 && hole.lamps[q3].z < z1 + 0.2) return false; return true; };
       var take = function (x0, z0, x1, z1) { if (!okA(x0, z0, x1, z1)) return false; busy.push([x0, z0, x1, z1, 3]); return true; };
       var vq4 = function (gb, x0, y0, x1, y1, z, col, em) { gb.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], col, em); };
@@ -2520,7 +2527,13 @@ var GFX = (function () {
       }
       // the back wall: a mural of bursts, bolts and stripes, and three neon tubes that step along it
       var mur = function (c) { return nz(c, 0.5); };
-      for (i = 0; i < 7; i++) {
+      var tvA = new GB(), tvB = new GB(), tvC = new GB();
+      if (dead) for (var tvx = -30; tvx < W + 30; ) { var tvw = aq(0.9, 1.7); for (var tvy = 0.25; tvy < 4.7; ) { var tvh = aq(0.7, 1.2), tvd = aq(0.2, 0.5), tg5 = [tvA, tvB, tvC][(AR() * 3) | 0], on5 = AR() < 0.72;
+          st.box(tvx, tvy, wzA, tvx + tvw - 0.06, tvy + tvh - 0.06, wzA + tvd, [0.07, 0.08, 0.08], 0, [0.12, 0.14, 0.13]); vq4(st, tvx + 0.08, tvy + 0.08, tvx + tvw - 0.14, tvy + tvh - 0.14, wzA + tvd + 0.004, [0.02, 0.03, 0.025], 0);
+          if (on5) { var sgk = aq(0.35, 0.8); vq4(tg5, tvx + 0.1, tvy + 0.1, tvx + tvw - 0.16, tvy + tvh - 0.16, wzA + tvd + 0.006, [0.3 * sgk, 0.5 * sgk, 0.38 * sgk], 1); for (var sn5 = 0; sn5 < 7; sn5++) { var sx5 = tvx + 0.1 + AR() * (tvw - 0.5), sy5 = tvy + 0.12 + AR() * (tvh - 0.34), sl5 = AR() < 0.5; vq4(tg5, sx5, sy5, sx5 + aq(0.08, 0.24), sy5 + 0.035, wzA + tvd + 0.008, sl5 ? [0.85, 1.1, 0.92] : [0.02, 0.04, 0.03], 1); } }
+          tvy += tvh; } tvx += tvw; }
+      if (dead) { glow(tvA, 0, 0.35, 0.85, 3); glow(tvB, 0, 0.5, 0.95, 3); glow(tvC, 0, 0.25, 0.7, 3); hole.lamps.push({ x: W / 2, z: wzA + 2.4, px: -99, y: 2.6, at: 0, col: [0.35, 1.1, 0.6], rad: 7, sign: true, on: 0 }); }
+      for (i = 0; i < (dead ? 0 : 7); i++) {
         var mx = W / 2 + (i - 3) * 8.5 + aq(-2, 2), my = aq(1.6, 3.0), mk = i % 3, mc = mur(NEON[i % 6]), mc2 = mur(NEON[(i + 2) % 6]);
         if (mk === 0) { var rays = 12, mr = aq(1.3, 2.0); for (k = 0; k < rays; k++) { var ra = k / rays * 6.283, rb = (k + 0.5) / rays * 6.283, rc = (k + 1) / rays * 6.283, rr2 = k & 1 ? mr : mr * 0.62; st.tri([mx, my, wzA], [mx + Math.cos(ra) * mr * 0.45, my + Math.sin(ra) * mr * 0.45, wzA], [mx + Math.cos(rb) * rr2, my + Math.sin(rb) * rr2, wzA], k & 1 ? mc : mc2, 0.45); st.tri([mx, my, wzA], [mx + Math.cos(rb) * rr2, my + Math.sin(rb) * rr2, wzA], [mx + Math.cos(rc) * mr * 0.45, my + Math.sin(rc) * mr * 0.45, wzA], k & 1 ? mc : mc2, 0.45); } }
         else if (mk === 1) { var bz = [[-0.5, 1.5], [0.5, 1.5], [0.05, 0.35], [0.75, 0.35], [-0.55, -1.6], [-0.1, -0.2], [-0.8, -0.2]]; for (k = 1; k < bz.length - 1; k++) st.tri([mx + bz[0][0], my + bz[0][1], wzA], [mx + bz[k + 1][0], my + bz[k + 1][1], wzA], [mx + bz[k][0], my + bz[k][1], wzA], mc, 0.45), st.tri([mx + bz[0][0], my + bz[0][1], wzA], [mx + bz[k][0], my + bz[k][1], wzA], [mx + bz[k + 1][0], my + bz[k + 1][1], wzA], mc, 0.45); }
@@ -2528,17 +2541,17 @@ var GFX = (function () {
       }
       var tubes = new GB(), tcol = [[0.4, 0.7, 1.3], [1.3, 0.35, 0.85], [1.3, 0.65, 0.25]];
       for (k = 0; k < 3; k++) { var ty = 3.75 + k * 0.24, tx = -32; while (tx < W + 32) { var tl = aq(4, 8), tup = AR() < 0.5 ? 0.24 : -0.24, ty2 = clamp(ty + (AR() < 0.6 ? tup : 0), 3.5, 4.6); vq4(tubes, tx, ty, tx + tl, ty + 0.05, wzA + 0.03, tcol[k], 1); if (ty2 !== ty) vq4(tubes, tx + tl - 0.05, Math.min(ty, ty2), tx + tl, Math.max(ty, ty2) + 0.05, wzA + 0.03, tcol[k], 1); tx += tl; ty = ty2; } }
-      glow(tubes, 0.25, 0.7, 1.2, 0);
+      if (dead) { tubes = new GB(); glow(tubes, 0, 0, 0, 0); } else glow(tubes, 0.25, 0.7, 1.2, 0);
       // machines. Everything faces the camera end of the room so the screens show
       var marq = new GB(), scrA = new GB(), scrB = new GB(), scrR = new GB(), lit = new GB(), nCab = 0, DARK = [[0.1, 0.1, 0.12], [0.08, 0.09, 0.16], [0.13, 0.08, 0.15], [0.07, 0.11, 0.12]];
       var cab = function (cx, cz, fine) {
-        var hue = NEON[(AR() * 6) | 0], hue2 = NEON[(AR() * 6) | 0], body = DARK[(AR() * 4) | 0], red = nCab === 4, gbS = red ? scrR : (nCab & 1 ? scrB : scrA), sc = red ? COL.red : nz([[0.5, 0.9, 1.3], [0.6, 1.25, 0.6], [1.2, 0.6, 1.2], [1.25, 1.0, 0.5]][nCab % 4]); nCab++;
+        var hue = NEON[(AR() * 6) | 0], hue2 = NEON[(AR() * 6) | 0], body = DARK[(AR() * 4) | 0], red = nCab === 4, gbS = red ? scrR : (nCab & 1 ? scrB : scrA), sc = red ? COL.red : dead ? [0.34, 0.5, 0.4] : nz([[0.5, 0.9, 1.3], [0.6, 1.25, 0.6], [1.2, 0.6, 1.2], [1.25, 1.0, 0.5]][nCab % 4]), stat = dead && !red; nCab++;
         st.box(cx - 0.36, G0, cz - 0.34, cx + 0.36, 1.2, cz + 0.34, body, 0); st.box(cx - 0.36, 1.2, cz - 0.34, cx + 0.36, 1.82, cz + 0.2, body, 0, COL.pole); sh(cx - 0.36, cz - 0.34, cx + 0.36, cz + 0.34, 0, 1.8);
         st.quad([cx + 0.365, 0.15, cz + 0.3], [cx + 0.365, 0.15, cz - 0.3], [cx + 0.365, 1.5, cz - 0.3], [cx + 0.365, 0.9, cz + 0.3], nz(hue, 0.6), 0.25); st.quad([cx - 0.365, 0.15, cz - 0.3], [cx - 0.365, 0.15, cz + 0.3], [cx - 0.365, 0.9, cz + 0.3], [cx - 0.365, 1.5, cz - 0.3], nz(hue, 0.6), 0.25);
         st.box(cx - 0.36, 0.78, cz + 0.34, cx + 0.36, 0.9, cz + 0.62, [0.2, 0.2, 0.23], 0);   // the control panel
         vq4(marq, cx - 0.33, 1.56, cx + 0.33, 1.78, cz + 0.205, nz(hue), 1); vq4(marq, cx - 0.2, 1.63, cx + 0.2, 1.71, cz + 0.21, nz(hue2, 1.3), 1);
         vq4(st, cx - 0.33, 0.95, cx + 0.33, 1.52, cz + 0.342, [0.04, 0.04, 0.05], 0); vq4(gbS, cx - 0.27, 1.0, cx + 0.27, 1.47, cz + 0.346, sc, 1);
-        for (var px4 = 0; px4 < 5; px4++) { var pxx = cx - 0.23 + AR() * 0.38, pxy = 1.04 + AR() * 0.34, pxc = px4 < 2 ? [0.03, 0.03, 0.05] : nz(NEON[(px4 + nCab) % 6], 1.2); vq4(gbS, pxx, pxy, pxx + 0.05 + AR() * 0.08, pxy + 0.04 + (px4 === 4 ? 0.05 : 0), cz + 0.348, pxc, 1); }
+        for (var px4 = 0; px4 < (stat ? 12 : 5); px4++) { var pxx = cx - 0.23 + AR() * 0.38, pxy = 1.04 + AR() * 0.34, pxc = stat ? (px4 & 1 ? [0.02, 0.04, 0.03] : [0.85, 1.1, 0.92]) : px4 < 2 ? [0.03, 0.03, 0.05] : nz(NEON[(px4 + nCab) % 6], 1.2); vq4(gbS, pxx, pxy, pxx + 0.05 + AR() * 0.08, pxy + 0.04 + (px4 === 4 ? 0.05 : 0), cz + 0.348, pxc, 1); }
         if (fine) {
           st.box(cx - 0.2, 0.9, cz + 0.44, cx - 0.17, 1.0, cz + 0.47, COL.pole, 0); st.prism(cx - 0.185, cz + 0.455, 0.04, 1.0, 1.06, 5, nz(hue2), 0.5);
           for (var bq4 = 0; bq4 < 3; bq4++) lit.box(cx + 0.02 + bq4 * 0.1, 0.9, cz + 0.44 + (bq4 & 1) * 0.05, cx + 0.07 + bq4 * 0.1, 0.915, cz + 0.49 + (bq4 & 1) * 0.05, nz(NEON[(bq4 + nCab) % 6]), 1);
@@ -2594,8 +2607,9 @@ var GFX = (function () {
       // the far aisles on both sides, past the next lanes: ranks of machines fading into the dark
       for (k = -1; k <= 1; k += 2) for (j = H + 2; j > 0; j -= 3.2) for (i = 0; i < 7; i++) { var fx3 = k < 0 ? -15 - i * 0.82 : W + 15 + i * 0.82; if (take(fx3 - 0.4, j - 0.4, fx3 + 0.4, j + 0.66)) { if ((Math.floor(j) + i) % 9 === 4) pinball(fx3, j + 0.2); else cab(fx3, j, false); } }
       var bx3 = W / 2 - 4.6, bz3 = wzA + 0.9; if (take(bx3 - 0.9, wzA, bx3 + 0.9, wzA + 1.9)) { var teal = nz([0.2, 0.75, 0.72], 0.7); st.box(bx3 - 0.8, G0, bz3 - 0.8, bx3 + 0.8, 0.45, bz3 - 0.4, teal, 0.05); st.box(bx3 - 0.8, 0.45, bz3 - 0.8, bx3 + 0.8, 1.15, bz3 - 0.66, teal, 0.05, COL.bone); st.box(bx3 - 0.8, G0, bz3 + 0.5, bx3 + 0.8, 0.45, bz3 + 0.9, teal, 0.05); st.box(bx3 - 0.8, 0.45, bz3 + 0.76, bx3 + 0.8, 1.15, bz3 + 0.9, teal, 0.05, COL.bone); st.box(bx3 - 0.6, 0.66, bz3 - 0.22, bx3 + 0.6, 0.72, bz3 + 0.32, [0.7, 0.68, 0.64], 0); st.box(bx3 - 0.05, G0, bz3 + 0.0, bx3 + 0.05, 0.66, bz3 + 0.1, COL.pole, 0); }
-      glow(marq, 0.25, 0.55, 1.05, 1); glow(scrA, 0.5, 0.42, 1, 1); glow(scrB, 0.5, 0.38, 0.95, 2); glow(scrR, 0.75, 0.3, 1.1, 1); glow(lit, 0.5, 0.5, 1, 0);
-      sign(spot(tRow - 2, tSide, 3.6, 1.2) || spot(mid, -tSide, 3.6, 1.2), 'GAME', COL.amber, 0.75);
+      if (dead) { glow(marq, 0.75, 0.1, 0.5, 1); glow(scrA, 0, 0.4, 0.95, 3); glow(scrB, 0, 0.3, 0.8, 3); glow(scrR, 0, 0.9, 1.2, 2); glow(lit, 0.5, 0.2, 0.7, 1); }
+      else { glow(marq, 0.25, 0.55, 1.05, 1); glow(scrA, 0.5, 0.42, 1, 1); glow(scrB, 0.5, 0.38, 0.95, 2); glow(scrR, 0.75, 0.3, 1.1, 1); glow(lit, 0.5, 0.5, 1, 0); }
+      if (!dead) sign(spot(tRow - 2, tSide, 3.6, 1.2) || spot(mid, -tSide, 3.6, 1.2), 'GAME', COL.amber, 0.75);
     }
 
     mesh(st.geo(), worldMat);
@@ -2755,7 +2769,7 @@ var GFX = (function () {
     // everything that wakes
     hole.wakes.forEach(function (k) {
       var on = p >= k.at, v = on ? k.hi : k.lo;
-      if (!reduced) { if (!on && k.mode === 1 && fl < -1.9) v = k.hi * 0.5; if (on && k.mode === 1 && p < k.at + 0.2 && fl > 1.7) v = k.hi * 0.3; if (on && k.mode === 2) v = k.hi * (0.86 + 0.14 * Math.sin(time * 3 + k.at * 9)); }
+      if (!reduced) { if (!on && k.mode === 1 && fl < -1.9) v = k.hi * 0.5; if (on && k.mode === 1 && p < k.at + 0.2 && fl > 1.7) v = k.hi * 0.3; if (on && k.mode === 2) v = k.hi * (0.86 + 0.14 * Math.sin(time * 3 + k.at * 9)); if (k.mode === 3) v = k.lo + (k.hi - k.lo) * (0.5 + 0.5 * Math.sin(time * 9.1 + k.lo * 40) * Math.sin(time * 5.3 + k.hi * 17)); }   // 3: a screen showing static, never settled
       k.mat.uniforms.uGlow.value = v * (k.lo === k.hi ? 1 - day : 1);
     });
     hole.mats.bcap.uniforms.uGlow.value = 0.45 + 0.55 * pulse * (0.3 + p);
