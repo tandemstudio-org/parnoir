@@ -54,6 +54,8 @@ var FLOW_V = 1.9, FLOW_K = 2.2, PUSH = 6, PXV = [0, 0, 0, -1, 1], PZV = [0, -1, 
 var LEV = 0.25, GRAV = 16, STEP = 0.07;
 /* the Sun Deck rolls: a slow swell that leans the whole deck one way, then the other. rollAt is -1..1, and a moving ball feels ROLL_A of it sideways */
 var ROLL_P = 7.5, ROLL_A = 1.0;
+/* the Spires: wind in gusts. -1..1, calm for a while between each push */
+function gustAt(w, t) { if (!w || !w.wind) return 0; var g = Math.sin(t * 0.9 + (w.seed % 7)); return g * g * g; }
 function rollAt(w, t) { return w && w.roll ? Math.sin(t * 6.283185 / ROLL_P) : 0; }
 /* floor height of cell (i, j) at depth z. A ramp cell runs from lo at its tee edge (j + 1) to hi at its cup edge (j) */
 function cellFloor(w, i, j, z) {
@@ -113,7 +115,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -314,6 +316,7 @@ function stepBall(ctx, b, dt) {
       var k = m.magnetK * (1 - dc / m.magnetR);
       if (sp > 0.05 || k > fr) { b.vx += dx / dc * k * dt; b.vz += dz / dc * k * dt; pulled = k > fr; }
     }
+    if (w.wind && sp > 0.05) b.vx += gustAt(w, ctx.t) * w.wind * dt;
     if (w.roll && sp > 0.05) b.vx += rollAt(w, ctx.t) * ROLL_A * w.roll * dt;
     pu = w.push ? w.push[Math.floor(b.z) * w.w + Math.floor(b.x)] | 0 : 0;
     if (pu) { b.vx += PXV[pu] * PUSH * dt; b.vz += PZV[pu] * PUSH * dt; }
@@ -498,4 +501,4 @@ function botPlay(world) {
   return 9;
 }
 
-if (typeof module !== 'undefined') module.exports = { bonusScore: bonusScore, T: T, rollAt: rollAt, bonusWorld: bonusWorld, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };
+if (typeof module !== 'undefined') module.exports = { gustAt: gustAt, bonusScore: bonusScore, T: T, rollAt: rollAt, bonusWorld: bonusWorld, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };

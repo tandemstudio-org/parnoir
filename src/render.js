@@ -65,6 +65,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    u_roof: { ground: [0.13, 0.13, 0.2], turf: [[0.38, 0.4, 0.54], [0.31, 0.33, 0.46]], sand: [0.44, 0.38, 0.38], water: [0.06, 0.1, 0.3], slick: [0.5, 0.54, 0.7], rail: [0.86, 0.85, 0.92], block: [0.3, 0.3, 0.44] },
     u_arcade: { indoor: true, ground: [0.03, 0.045, 0.04], turf: [[0.34, 0.42, 0.38], [0.2, 0.26, 0.23]], sand: [0.13, 0.16, 0.15], water: [0.04, 0.08, 0.2], slick: [0.6, 0.72, 0.66], rail: [0.76, 0.86, 0.8], block: [0.28, 0.4, 0.34] },
     u_bowl: { indoor: true, ground: [0.055, 0.05, 0.075], turf: [[0.4, 0.38, 0.44], [0.34, 0.32, 0.39]], sand: [0.2, 0.17, 0.2], water: [0.05, 0.08, 0.22], slick: [0.62, 0.58, 0.66], rail: [0.82, 0.78, 0.74], block: [0.42, 0.13, 0.14] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], water: [0.05, 0.1, 0.32], slick: [0.2, 0.22, 0.34], rail: [0.86, 0.82, 0.8], block: [0.4, 0.15, 0.13] },
@@ -80,13 +81,21 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    u_roof: { ground: [0.13, 0.13, 0.2], turf: [[0.4, 0.42, 0.58], [0.32, 0.34, 0.5]], sand: [0.46, 0.38, 0.38], slick: [0.5, 0.56, 0.74], block: [0.32, 0.3, 0.48], lampA: [0.8, 0.85, 1.3], lampB: [1.2, 1.1, 0.9] },
     u_arcade: { ground: [0.03, 0.045, 0.04], turf: [[0.36, 0.46, 0.4], [0.2, 0.27, 0.23]], sand: [0.13, 0.17, 0.15], slick: [0.6, 0.74, 0.66], block: [0.28, 0.44, 0.35], lampA: [0.45, 1.25, 0.65], lampB: [0.85, 1.0, 0.9] },
     u_bowl: { ground: [0.055, 0.05, 0.075], turf: [[0.42, 0.38, 0.46], [0.36, 0.32, 0.41]], sand: [0.22, 0.17, 0.2], slick: [0.64, 0.58, 0.68], block: [0.46, 0.13, 0.14], lampA: [1.3, 0.85, 0.4], lampB: [0.9, 0.72, 1.25] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], slick: [0.2, 0.22, 0.34], block: [0.4, 0.15, 0.13], lampA: [1.3, 1.0, 0.5], lampB: [1.1, 1.05, 1.2] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], slick: [0.36, 0.5, 0.74], block: [0.4, 0.32, 0.6], lampA: [1.2, 0.6, 1.2], lampB: [0.6, 0.9, 1.3] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
+  /* the last four Underside worlds are their place by night: the same build, with everything the dressing draws (not the green, not the lights) put
+     through one colour grade, plus their own palette, mood and a few additions under `night` in the place's branch */
+  var lum = function (c) { return c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2; };
+  var GRADE = {
+    u_roof: function (c) { var g = lum(c); return [g * 0.2 + c[0] * 0.06, g * 0.19 + c[1] * 0.05, g * 0.3 + c[2] * 0.1]; }
+  };
   var MOOD = {
+    u_roof: { amb: [0.34, 0.33, 0.5], key: [0.62, 0.62, 0.85], fog: [0.07, 0.06, 0.15], top: [0.015, 0.015, 0.06], bot: [0.2, 0.14, 0.34], grain: 0.13, skyGr: 0.1, fogNear: 26, fogFar: 170, stars: 0.35, storm: 1 },   // the Spires: a storm over black towers
     u_arcade: { amb: [0.2, 0.27, 0.24], key: [0.5, 0.64, 0.56], fog: [0.012, 0.034, 0.022], top: [0.01, 0.02, 0.015], bot: [0.02, 0.05, 0.03], grain: 0.12, skyGr: 0, fogNear: 12, fogFar: 54, stars: 0, lamp: 1 },   // the Dead Channel: green phosphor in the dark
     u_bowl: { amb: [0.3, 0.27, 0.4], key: [0.72, 0.58, 0.64], fog: [0.05, 0.026, 0.065], top: [0.02, 0.01, 0.03], bot: [0.05, 0.02, 0.05], grain: 0.1, skyGr: 0, fogNear: 14, fogFar: 62, stars: 0, lamp: 1 },   // the Crypt Lanes: cold stone, candle light
     under: { amb: [0.36, 0.32, 0.47], key: [0.85, 0.44, 0.36], fog: [0.5, 0.06, 0.05], top: [0.62, 0.05, 0.04], bot: [0.95, 0.2, 0.08], grain: 0.13, skyGr: 0.1, fogNear: 34, fogFar: 300, stars: 0, lamp: 1 },   // the Underside: a red sky over a black city
@@ -300,7 +309,7 @@ var GFX = (function () {
 
   function buildHole(world, p, mods, cl, nbs, tour) {
     disposeHole();
-    var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), theme = world.theme || 'road', pg = PAL[theme] || PAL.road, pc = PALC[theme] || PALC.road, indoor = !!pg.indoor; scene.add(grp); cl = cl || 0;
+    var W = world.w, H = world.h, cells = world.cells, grp = new THREE.Group(), key = world.theme || 'road', night = !!GRADE[key], theme = night ? world.base : key, pg = PAL[key] || PAL.road, pc = PALC[key] || PALC.road, indoor = !!pg.indoor; scene.add(grp); cl = cl || 0;
     var pal = { ground: mixc(pg.ground, pc.ground, cl), turf: [mixc(pg.turf[0], pc.turf[0], cl), mixc(pg.turf[1], pc.turf[1], cl)], sand: mixc(pg.sand, pc.sand, cl), slick: mixc(pg.slick, pc.slick, cl), block: mixc(pg.block, pc.block, cl), water: pg.water, rail: pg.rail };
     setWire(false); gridMesh.position.set(W / 2, -0.132, H / 2); gridMat.uniforms.uC.value.set(W / 2, H / 2); gridMat.uniforms.uR.value = Math.max(W, H) / 2 + 2; gridMat.uniforms.uCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]); shared.uWireCol.value.set(pc.lampB[0], pc.lampB[1], pc.lampB[2]);
     hole = { group: grp, world: world, indoor: indoor, cl: cl, acc: pc.lampA, lamps: [], bars: [], pins: [], tix: [], wakes: [], dino: null, setter: null, mats: {} };
@@ -469,6 +478,7 @@ var GFX = (function () {
       }
       return { land: land, e: e, M: M, IW: IW, IH: IH, at: function (x, z) { var a2 = Math.floor(x - ox) + M, b2 = Math.floor(z - oz) + M; return a2 < 0 || b2 < 0 || a2 >= IW || b2 >= IH ? 0 : (land[b2 * IW + a2] ? e[b2 * IW + a2] : 0); } };
     }
+    var gA = st.c.length, noGr = [];
     if (isSummit) { mainIsle = island(world, 0, 0, 0, true, world.seed % 977); gridMesh.visible = false; }
     if (isVoid) gridMesh.visible = false;
     else if (theme === 'roof') { roofBlock(-3.2, -3, W + 3.2, H + 3, G0, false); gridMesh.visible = false; }
@@ -522,7 +532,7 @@ var GFX = (function () {
       if (!nw || (theme === 'deck' && q === 1)) return;   // the ship is one long deck: only the next hole, further forward
       var n0 = st.p.length, gx = !indoor && q === 0 ? (world.seed & 1 ? 3 : -3) : (q === 1 && indoor ? -nw.w - 4 : W + 4), gz = !indoor && q === 0 ? -nw.h - 4 : H - nw.h - (q ? 2 : 0);
       if (sky) { gx = q === 0 ? gx : W + (isSummit ? 13 : 9); gz = q === 0 ? gz - (isSummit ? 5 : 1) : H - nw.h - 6; }
-      ghostHole(st, nw, gx, gz, pal);
+      ghostHole(st, nw, gx, gz, pal); noGr.push([n0, st.p.length]);
       busy.push([gx - 1.5, gz - 1.5, gx + nw.w + 1.5, gz + nw.h + 1.5, 2]); ghosts.push([nw, gx, gz]);
       if (sky) {   // each next hole is on its own building or island, a storey or two lower: the free fall drops you onto it
         var dy = q === 0 ? -4 : -9; for (var pq = n0 + 1; pq < st.p.length; pq += 3) st.p[pq] += dy;
@@ -530,7 +540,7 @@ var GFX = (function () {
       }
     });
     tourAt.forEach(function (t) {
-      var n0 = st.p.length; ghostHole(st, t.w, t.x, t.z, pal); busy.push([t.x - 1.5, t.z - 1.5, t.x + t.w.w + 1.5, t.z + t.w.h + 1.5, 2]); ghosts.push([t.w, t.x, t.z]);
+      var n0 = st.p.length; ghostHole(st, t.w, t.x, t.z, pal); noGr.push([n0, st.p.length]); busy.push([t.x - 1.5, t.z - 1.5, t.x + t.w.w + 1.5, t.z + t.w.h + 1.5, 2]); ghosts.push([t.w, t.x, t.z]);
       if (sky) { for (var pq = n0 + 1; pq < st.p.length; pq += 3) st.p[pq] += t.y; if (isSummit) island(t.w, t.x, t.z, t.y, false, (world.seed + t.z * 13) % 977); else roofBlock(t.x - 3, t.z - 2, t.x + t.w.w + 3, t.z + t.w.h + 2, G0 + t.y, true); }
     });
     if (tourAt.length && !sky && theme !== 'deck') st.flat(-34, H + 16, W + 34, tz + 16, G0, pal.ground, 0);
@@ -1327,6 +1337,7 @@ var GFX = (function () {
           y = top;
         }
         if (tall) { st.box(x - 0.05, h, z - 0.05, x + 0.05, h + 2.2, z + 0.05, bc, 0); bea.box(x - 0.16, h + 2.2, z - 0.16, x + 0.16, h + 2.5, z + 0.16, COL.red, 1); }
+        if (night) { var sr4 = Math.max(0.5, Math.min(w, d) / 2 - (tiers - 1) * Math.min(w, d) * 0.14); st.prism(x, z, sr4 * 1.05, h, h + sr4 * 3.2, 4, bc, 0, null, 0.03); for (var pn4 = 0; pn4 < 4; pn4++) st.prism(x + (pn4 & 1 ? 1 : -1) * sr4 * 0.8, z + (pn4 & 2 ? 1 : -1) * sr4 * 0.8, sr4 * 0.16, h, h + sr4 * 1.1, 4, bc, 0, null, 0.01); }   // the Spires: every tower ends in a steeple and four pinnacles
         var tr4 = [x, z, h, w, d]; tws.push(tr4); return tr4;
       };
       // near band: some roofs below yours, so you look down onto them, with a water tank or a fan on top
@@ -1427,6 +1438,12 @@ var GFX = (function () {
         st.prism(s[0], s[1], 0.35, G0, 0.45, 8, [0.3, 0.33, 0.42], 0, [0.84, 0.8, 0.74]); sh(s[0] - 0.3, s[1] - 0.3, s[0] + 0.3, s[1] + 0.3, 0, 0.45);
         var bg2 = new GB(); bg2.prism(0, 0, 0.18, 0, 30, 8, [0.95, 0.92, 0.82], 1, null, 1.6); var bm2 = glowMat(0.02), beam = new THREE.Mesh(bg2.geo(), bm2);
         var piv = new THREE.Group(); piv.rotation.order = 'YXZ'; piv.position.set(s[0], 0.45, s[1]); piv.add(beam); grp.add(piv); hole.wakes.push({ mat: bm2, at: 0.75, lo: 0.0, hi: 0.32, mode: 0 }); hole.search = { g: piv, ph: r() * 6 };
+      }
+      if (night) {   // the wind you can see: thin pale streaks that run across the green with each gust
+        st.flat(-3.2, -3, W + 3.2, H + 3, G0 + 0.003, [0.8, 0.8, 0.86], 0);   // the roof itself stays readable against the black city
+        var wg = new GB(), WP = 6, wr = mulberry32(world.seed ^ 0x717), wsx = [], wq4; for (wq4 = 0; wq4 < 9; wq4++) wsx.push([wr() * WP, wr() * (H + 4) - 2, 0.2 + wr() * 1.1, 0.5 + wr() * 0.9]);
+        for (var wp4 = -3; wp4 * WP < W + 14; wp4++) wsx.forEach(function (e) { var x4 = wp4 * WP + e[0]; wg.quad([x4, e[2], e[1]], [x4 + e[3], e[2], e[1]], [x4 + e[3], e[2] + 0.012, e[1]], [x4, e[2] + 0.012, e[1]], [0.8, 0.85, 1.1], 1); wg.quad([x4 + e[3], e[2], e[1]], [x4, e[2], e[1]], [x4, e[2] + 0.012, e[1]], [x4 + e[3], e[2] + 0.012, e[1]], [0.8, 0.85, 1.1], 1); wg.flat(x4, e[1] - 0.006, x4 + e[3], e[1] + 0.006, e[2], [0.8, 0.85, 1.1], 1); });
+        var wm4 = glowMat(0), wms = mesh(wg.geo(), wm4); wms.frustumCulled = false; hole.gust = { m: wms, mat: wm4, acc: 0, P: WP };
       }
     } else {
       /* the arcade, late 80s into the 90s (from Tanner's photos): a dark room on patterned carpet, ranks of upright cabinets with lit marquees and
@@ -1536,6 +1553,7 @@ var GFX = (function () {
       else { glow(marq, 0.25, 0.55, 1.05, 1); glow(scrA, 0.5, 0.42, 1, 1); glow(scrB, 0.5, 0.38, 0.95, 2); glow(scrR, 0.75, 0.3, 1.1, 1); glow(lit, 0.5, 0.5, 1, 0); }
       if (!dead) sign(spot(tRow - 2, tSide, 3.6, 1.2) || spot(mid, -tSide, 3.6, 1.2), 'GAME', COL.amber, 0.75);
     }
+    if (night) { var gf = GRADE[key], gi = gA, gn = 0, gc; noGr.sort(function (a, b) { return a[0] - b[0]; }); while (gi < st.c.length) { if (gn < noGr.length && gi >= noGr[gn][0]) { gi = Math.max(gi, noGr[gn][1]); gn++; continue; } gc = gf([st.c[gi], st.c[gi + 1], st.c[gi + 2]]); st.c[gi] = gc[0]; st.c[gi + 1] = gc[1]; st.c[gi + 2] = gc[2]; gi += 3; } }
 
     mesh(st.geo(), worldMat);
     hole.mats.shadow = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }); hole.mats.shadow.polygonOffset = true; hole.mats.shadow.polygonOffsetFactor = -2; hole.mats.shadow.polygonOffsetUnits = -2; mesh(shd.geo(), hole.mats.shadow);
@@ -1585,8 +1603,8 @@ var GFX = (function () {
     var tg = boxGeo(0.28, 0.16, 0.03, COL.amber, 1); hole.mats.tix = glowMat(1);
     if (world.prize) { var pzg = new GB(); pzg.prism(0, 0, 0.26, 0, 0.3, 4, COL.bone, 1, null, 0.002); pzg.prism(0, 0, 0.002, -0.3, 0, 4, COL.amber, 1, null, 0.26); hole.prize = new THREE.Mesh(pzg.geo(), hole.mats.tix); hole.prize.position.set(world.prize.x, 0.5, world.prize.z); hole.prize.userData.y0 = fy(world.prize.x, world.prize.z); grp.add(hole.prize); }   // a prize on the green: a turning diamond
     world.tickets.forEach(function (t) { var m = new THREE.Mesh(tg, hole.mats.tix); m.position.set(t.x, 0.24, t.z); m.userData.y0 = fy(t.x, t.z); grp.add(m); hole.tix.push(m); });
-    camera.far = open || theme === 'under' ? 520 : 160; camera.updateProjectionMatrix();   // the Summit looks out over a sea of cloud to far peaks
-    hole.mood = MOOD[theme] || null; skyGroup.visible = !indoor; rain.visible = !indoor && !hole.mood; skyline.forEach(function (m) { m.visible = !hole.mood; });
+    camera.far = open || key === 'under' || night ? 520 : 160; camera.updateProjectionMatrix();   // the Summit looks out over a sea of cloud to far peaks
+    hole.mood = MOOD[key] || null; skyGroup.visible = !indoor; rain.visible = !indoor && !hole.mood; skyline.forEach(function (m) { m.visible = !hole.mood; });
     shared.uGrain.value = hole.mood ? hole.mood.grain : 0.04; skyMat.uniforms.uSkyGr.value = hole.mood ? hole.mood.skyGr : 0;
     setPower(p, mods);
   }
@@ -1639,7 +1657,7 @@ var GFX = (function () {
       if (hole.gqT > 2.5) { if (hole.gqN / hole.gqT < 40 && gq < GQ.length - 1) { gq++; hole.garden.forEach(function (m) { m.count = Math.max(1, Math.floor(m.userData.full * GQ[gq])); }); hole.gqT = 0; hole.gqN = 0; } else hole.gqDone = true; }
     }
     // mood: lightning outside, then light levels
-    if (!reduced && !indoor && !hole.mood && day < 0.05) { ltT -= dt; if (ltT <= 0) { ltT = 22 + Math.random() * 24; flash = 1; if (thunderCb) thunderCb(); } }
+    if (!reduced && !indoor && (!hole.mood || hole.mood.storm) && day < 0.05) { ltT -= dt * (hole.mood ? 2 : 1); if (ltT <= 0) { ltT = 22 + Math.random() * 24; flash = 1; if (thunderCb) thunderCb(); } }
     flash *= Math.exp(-dt * 3.2);
     var fla = indoor ? 0 : flash * 0.5, am = (indoor ? 0.13 : 0.12) * (1 + 0.4 * p) + 0.5 * day + fla, ky = (indoor ? 0.44 : 0.54) + 0.1 * p + 0.5 * day + fla;
     shared.uAmb.value.set(am + 0.05 * day, am, am * 1.12 - 0.03 * day); shared.uKey.value.set(ky + 0.1 * day, ky, ky * 1.06 - 0.1 * day);
@@ -1655,7 +1673,7 @@ var GFX = (function () {
     shared.uFogNear.value = 12;
     var M = hole.mood;
     if (M) {   // a poster place keeps its own light: the whole night is already in colour, and only grows a little warmer and brighter as it wakes
-      var lift = 0.12 * p + 0.4 * day;
+      var lift = 0.12 * p + 0.4 * day + (M.storm ? flash * 0.6 : 0);
       shared.uAmb.value.set(M.amb[0] + lift, M.amb[1] + lift * 0.9, M.amb[2] + lift * 0.7); shared.uKey.value.set(M.key[0] + lift, M.key[1] + lift * 0.9, M.key[2] + lift * 0.7);
       fc.setRGB(M.fog[0] + 0.06 * p + 0.4 * day, M.fog[1] + 0.04 * p + 0.4 * day, M.fog[2] + 0.02 * p + 0.3 * day);
       tU.set(M.top[0] + 0.3 * day, M.top[1] + 0.3 * day, M.top[2] + 0.3 * day); bU.set(M.bot[0] + 0.08 * p + 0.4 * day, M.bot[1] + 0.04 * p + 0.3 * day, M.bot[2] + 0.2 * day);
@@ -1704,6 +1722,7 @@ var GFX = (function () {
     if (hole.spins) for (i = 0; i < hole.spins.length; i++) hole.spins[i].g.rotation.z = time * hole.spins[i].v;
     if (hole.dino) { hole.dino.neck.rotation.z = awake * Math.sin(time * 1.4 + hole.dino.ph) * 0.16; hole.dino.head.rotation.y = awake * Math.sin(time * 0.9 + hole.dino.ph) * 0.5; }
     if (hole.cars) hole.cars.forEach(function (c) { c.m.position[c.ax || 'z'] = ((time * c.v) % c.span + c.span) % c.span + (c.off || 0); });
+    if (hole.gust) { var gv = gustAt(w, (s && s.t) || time); hole.gust.acc += gv * dt * 9; hole.gust.m.position.x = ((hole.gust.acc % hole.gust.P) + hole.gust.P) % hole.gust.P - hole.gust.P; hole.gust.m.visible = Math.abs(gv) > 0.06; hole.gust.mat.uniforms.uGlow.value = Math.min(1, Math.abs(gv) * 1.4); }
     if (hole.search) { hole.search.g.rotation.set(0.5 + 0.1 * Math.sin(time * 0.3 + hole.search.ph), time * 0.25 * awake + hole.search.ph, 0.35); hole.search.g.children[0].visible = awake > 0.01; }
     if (hole.setter) hole.setter.bar.position.y = 0.75 - awake * 0.55 * (0.5 + 0.5 * Math.sin(time * 1.1 + hole.setter.ph));
     hole.bars.forEach(function (m, k) { m.rotation.y = -barState(w.bars[k], s.t).a; });
