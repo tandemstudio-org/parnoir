@@ -129,6 +129,16 @@ These came from direct feedback. Do not undo them without asking.
 - In a mini game room the pull is remapped (`0.7 + 0.3 * power` in `shoot`) so any putt reaches the far end. Tanner could not reach the pins before this.
 - The Underside (started; Tanner: dark, mysterious, goth noir, underworld, Batman inspired, some worlds very dark and ethereal): `UNDER` in `courses.js` holds `u_road`, "Roadside, the Underside", opened by clearing the Summit, listed in `?test`. Theme `under` (`world.theme`; `world.base` is the place it mirrors): red sky, black torn clouds, pale moon, bats, deco towers with pinprick windows, brick walk-ups with fire escapes and one vertical HOTEL sign, an elevated line with a train, a wet street with red puddles. Its rule is a wet street (`slip: 0.72` lowers friction). Not done yet: the holes are new harder layouts, not true mirrors played cup to tee; no map entry; the other six worlds.
 
+## The Underside arc (2026-12-02, Tanner: "continue with that for the remainder of worlds; an arc that builds and makes sense thematically, visually, sonically and difficulty")
+
+- Seven Underside worlds played in order, each one deeper (`deep` 1 to 7 on the `UNDER` entry; `prev` chains the unlocks: Summit opens `u_road`, clearing each opens the next). Each has one changed rule.
+- The plan: 1 Roadside, the Underside (wet streets, `slip`), 2 The Crypt Lanes (stone pins, `pinW`), 3 Arcade: The Dead Channel (static, green phosphor; bumpers kick twice as hard), 4 Rooftop: The Spires (gothic towers, lightning; wind gusts), 5 Sun Deck: The Ghost Ship (fog, black water, green lanterns; harder roll), 6 Glasshouse: The Night Garden (glowing plants; currents reversed), 7 Summit: The Black Sun (eclipse, stars below; low gravity; the last putt breaks the eclipse into the real sunrise).
+- Look: red and black, then colder, then glowing, then one ring of light. Each still has exactly one red thing.
+- Theme keys: `world.theme` is `under` for Roadside and `u_<base>` for the rest (`world.base` is the place it mirrors). Each needs `PAL`, `PALC`, `MOOD` and a dressing branch in `render.js` under that key.
+- Sound: `SND.setTrack(id, seed, lift, bright, deep)`. In `audio.js`, `deep` lowers the key (`DROP`), turns every place minor and from 4 Phrygian, slows the tempo (1 + 1.5 per step), lengthens the echo and hall sends, takes the top off the mix, and from 3 removes players (`BAND`): lead, then arp, then chords or drums, until 7 is drone and bass plus whatever the ball rings. Still to do: the band coming back on the last putt of 7.
+- Built so far: 1 and 2. The Crypt Lanes (`u_bowl`, indoor): lanes of black stone down a nave to racks of candles set up like pins, piers and pointed arches down both sides (nothing crosses over the green), tombs, iron candle stands, candles on the flags, lancet windows and a red rose window in the end wall. Pins need a ball above speed 2.5.
+- Not done: no map entry for the Underside (reach it by `?test`); holes are harder layouts, not true mirrors.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.

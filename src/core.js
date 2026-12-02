@@ -113,7 +113,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? 'under' : theme, base: theme, slip: cfg.slip || 1, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -398,7 +398,7 @@ function stepBall(ctx, b, dt) {
       var gd = Math.hypot(gx, gz); if (gd >= PIN_R + R || gd < 1e-6) continue;
       var gnx = gx / gd, gnz = gz / gd, gvn = b.vx * gnx + b.vz * gnz; if (gvn >= 0) continue;
       var gs = Math.hypot(b.vx, b.vz);
-      if (gs > 1.1) {
+      if (gs > (w.pinW || 1.1)) {   // pinW: the stone pins of the Crypt Lanes take a harder ball
         // fast enough: the pin goes down and the ball carries on a little slower
         if (ctx.ghost) { if (!b.gp) b.gp = {}; if (b.gp[i]) continue; b.gp[i] = 1; }
         else { pin.up = false; ctx.events.push({ type: 'pin', i: i, x: pin.x, z: pin.z, dx: b.vx / gs, dz: b.vz / gs, rack: pin.rack, s: gs }); topple(ctx, pins, pin, -gnx, -gnz, gs); }

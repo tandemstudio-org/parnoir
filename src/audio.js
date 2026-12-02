@@ -8,7 +8,7 @@
 var SND = (function () {
   var swayS = null, ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
-  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0, flowN = 0, flowDir = 1;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0, flowN = 0, flowDir = 1, fb0 = 0.34;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
@@ -34,6 +34,10 @@ var SND = (function () {
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
+  /* the Underside (`deep`, 0 for the places above, then 1 to 7): every step down the same band plays lower, slower and further away. The key drops and
+     turns minor, then Phrygian; the echo and the hall grow; the top comes off the mix; and from the third world players leave one at a time, until
+     the last is only the drone, the bass and whatever the ball rings. BAND[deep] is who is still playing */
+  var PHRYG = [0, 1, 3, 5, 7, 8, 10], DROP = [0, 2, 3, 4, 5, 5, 5, 5], BAND = [null, null, null, { lead: 0 }, { lead: 0, arp: 0 }, { lead: 0, arp: 0, chords: 0 }, { lead: 0, arp: 0, drums: 0 }, { lead: 0, arp: 0, drums: 0, chords: 0 }];
   var TRIM = { drone: 0.7, chords: 0.58, bass: 0.9, drums: 1.4, arp: 0.78, lead: 0.85 };   // where each layer sits in the mix: drums forward, pads back
   var SEND = { drone: 0.5, chords: 0.35, bass: 0, drums: 0.14, arp: 0.3, lead: 0.4 };
   var ARPS = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 5], [0, 1, 2, 4, 2, 1, 0, 3], [4, 2, 1, 0, 2, 1, 3, 2]];
@@ -70,7 +74,7 @@ var SND = (function () {
       if (n === 'chords') { ebbG = ac.createGain(); f.connect(ebbG); ebbG.connect(pump); } else f.connect(n === 'drums' || n === 'lead' ? tone : pump);   // the pads swell and recede on their own slow cycle
       f.connect(s); s.connect(rev);
       if (n === 'lead' || n === 'arp') { var e = ac.createGain(); e.gain.value = n === 'lead' ? 0.3 : 0.22; f.connect(e); e.connect(dly); }
-      L[n] = { g: g, f: f, on: false };
+      L[n] = { g: g, f: f, s: s, on: false };
     });
     // the played kit (hits the ball makes), a shimmer send for oil, and one pitch-bend source the drone listens to
     perc = ac.createGain(); perc.gain.value = 0.85; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
@@ -191,7 +195,7 @@ var SND = (function () {
     if (surf !== 'none' && ac.currentTime - surfT > 1.2) surface('none', 0, 0);   // nothing the game set is allowed to stick
     if (tens && ac.currentTime - aimT > 8) aim(null);
     while (nextT < ac.currentTime + 0.22) {
-      if (step === 0) { var tb = track.st.bpm + pace * 3; track.bpm += Math.max(-1, Math.min(1, tb - track.bpm)); sd = 60 / track.bpm / 4; dly.delayTime.setTargetAtTime(60 / track.bpm * 0.75, nextT, 0.2); }   // the tempo leans toward how fast you are playing, one bpm a bar, never more than 3 either way
+      if (step === 0) { var tb = track.bpm0 + pace * 3; track.bpm += Math.max(-1, Math.min(1, tb - track.bpm)); sd = 60 / track.bpm / 4; dly.delayTime.setTargetAtTime(60 / track.bpm * 0.75, nextT, 0.2); }   // the tempo leans toward how fast you are playing, one bpm a bar, never more than 3 either way
       if (pending && step === 0) { pending = false; extra = 0; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 12), nextT, 0.05); sd = 60 / track.bpm / 4; }
       note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
   }
@@ -199,23 +203,23 @@ var SND = (function () {
   /* ---------- track and level ---------- */
   function makeTrack() {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
-    var sc0 = st.scale || MINOR, bright = !!want.bright && sc0[2] === 3, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
-    return { scale: sc, pent: bright && sc === MIXO ? PENT_MAJ : null, bright: bright, id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
+    var dp = want.deep || 0, sc0 = dp >= 4 ? PHRYG : dp ? MINOR : st.scale || MINOR, bright = !!want.bright && sc0[2] === 3, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
+    return { scale: sc, pent: bright && sc === MIXO ? PENT_MAJ : dp ? PENT : null, bright: bright, deep: dp, bpm0: st.bpm - (dp ? 1 + dp * 1.5 : 0), id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm - (dp ? 1 + dp * 1.5 : 0), swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0) - DROP[dp], progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
   }
   function applyTrack() {
     track = makeTrack(); var st = track.st;
     if (!ac) return;
     var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none'; extra = 0; flowN = 0;
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
-    dly.delayTime.setTargetAtTime(60 / st.bpm * 0.75, t, 0.05); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
+    dly.delayTime.setTargetAtTime(60 / track.bpm * 0.75, t, 0.05); fb0 = Math.min(0.58, 0.34 + 0.035 * track.deep); fbG.gain.setTargetAtTime(fb0, t, 0.3); for (n in L) L[n].s.gain.setTargetAtTime(Math.min(0.8, SEND[n] * (1 + 0.14 * track.deep) + (n === 'drums' ? 0.02 * track.deep : 0)), t, 0.3); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
     // a high pedal note that swells as the ball closes on the cup
     if (!halo) { var ho = ac.createOscillator(), hg = ac.createGain(), hs = ac.createGain(); ho.type = 'sine'; hg.gain.value = 0; hs.gain.value = 0.5; ho.connect(hg); hg.connect(tone); hg.connect(hs); hs.connect(rev); ho.start(); halo = { o: ho, g: hg }; }
     halo.o.frequency.setTargetAtTime(hz(track.root + 12), t, 0.05);
     setPower(power); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0, t, 0.1); mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, power), t + 0.4, 0.8);   // a different place: dip, then bring the new track up
   }
-  function setTrack(id, seed, lift, bright) {
+  function setTrack(id, seed, lift, bright, deep) {
     if (track && want.id === id && want.seed === seed) return;
-    var same = ac && track && track.id === id; want = { id: id, seed: seed, lift: lift || 0, bright: !!bright };
+    var same = ac && track && track.id === id && track.deep === (deep || 0); want = { id: id, seed: seed, lift: lift || 0, bright: !!bright, deep: deep || 0 };
     if (same) pending = true; else applyTrack();   // same place: keep playing, and change key and patterns on the next downbeat
   }
   /* seconds until the first beat that is at least `min` seconds away, so the game can cut on the beat */
@@ -224,9 +228,10 @@ var SND = (function () {
   function mood(m) { var k = m < 0 ? 0.72 : 1; if (k === moodMul) return; moodMul = k; setPower(power); }
   function setPower(p) {
     power = p; level = Math.floor(p * 4 + 0.001); if (!ac || !track) return;
-    var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st;
+    var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st, out = BAND[track.deep] || {}, dk = 1 - 0.055 * track.deep;
+    for (var o in out) on[o] = 0;
     for (var n in L) { L[n].on = !!on[n]; L[n].g.gain.setTargetAtTime(on[n] ? TRIM[n] * (n === 'chords' && track.kind === 'lofi' ? 1.4 : 1) * (n === 'drone' && level >= 2 ? 0.5 : n === 'lead' && moodMul < 1 ? 0.35 : 1) : 0, t, on[n] ? 0.5 : 0.25); }
-    baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)) * moodMul; tone.frequency.setTargetAtTime(baseTone, t, 0.6);
+    baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)) * moodMul * dk; tone.frequency.setTargetAtTime(baseTone, t, 0.6);
     mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, p), t, 0.8);
   }
   var rainV = 1;
@@ -259,7 +264,7 @@ var SND = (function () {
     if (halo) halo.g.gain.setTargetAtTime(0.02 * (near || 0) * (near || 0), t, 0.25);   // closer to the cup, the pedal note swells
     if (kind === surf) return; surf = kind;
     tone.frequency.setTargetAtTime(baseTone * (kind === 'sand' ? 0.42 : kind === 'air' ? 1.5 : 1), t, 0.12);                    // sand muffles; a jump brightens
-    shim.gain.setTargetAtTime(kind === 'slick' ? 0.5 : 0, t, 0.15); fbG.gain.setTargetAtTime(kind === 'slick' ? 0.55 : 0.34, t, 0.15);   // oil smears the chords into the echo
+    shim.gain.setTargetAtTime(kind === 'slick' ? 0.5 : 0, t, 0.15); fbG.gain.setTargetAtTime(kind === 'slick' ? Math.max(0.55, fb0) : fb0, t, 0.15);   // oil smears the chords into the echo
     bend.offset.setTargetAtTime(kind === 'slope' ? 35 * (dir || 0) : kind === 'air' ? 60 : aimBend, t, 0.2);                       // a slope leans the drone sharp or flat
     if (kind === 'air') L.bass.g.gain.setTargetAtTime(0, t, 0.05); else if (L.bass.on) L.bass.g.gain.setTargetAtTime(TRIM.bass, t, 0.1);   // the bass drops out while the ball is in the air
   }

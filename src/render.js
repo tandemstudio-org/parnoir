@@ -65,6 +65,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    u_bowl: { indoor: true, ground: [0.055, 0.05, 0.075], turf: [[0.4, 0.38, 0.44], [0.34, 0.32, 0.39]], sand: [0.2, 0.17, 0.2], water: [0.05, 0.08, 0.22], slick: [0.62, 0.58, 0.66], rail: [0.82, 0.78, 0.74], block: [0.42, 0.13, 0.14] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], water: [0.05, 0.1, 0.32], slick: [0.2, 0.22, 0.34], rail: [0.86, 0.82, 0.8], block: [0.4, 0.15, 0.13] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], water: [0.03, 0.02, 0.08], slick: [0.36, 0.5, 0.74], rail: [0.94, 0.9, 1.0], block: [0.4, 0.32, 0.6], flow: [0.3, 0.9, 0.8] }
   };
@@ -78,11 +79,13 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    u_bowl: { ground: [0.055, 0.05, 0.075], turf: [[0.42, 0.38, 0.46], [0.36, 0.32, 0.41]], sand: [0.22, 0.17, 0.2], slick: [0.64, 0.58, 0.68], block: [0.46, 0.13, 0.14], lampA: [1.3, 0.85, 0.4], lampB: [0.9, 0.72, 1.25] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], slick: [0.2, 0.22, 0.34], block: [0.4, 0.15, 0.13], lampA: [1.3, 1.0, 0.5], lampB: [1.1, 1.05, 1.2] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], slick: [0.36, 0.5, 0.74], block: [0.4, 0.32, 0.6], lampA: [1.2, 0.6, 1.2], lampB: [0.6, 0.9, 1.3] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    u_bowl: { amb: [0.3, 0.27, 0.4], key: [0.72, 0.58, 0.64], fog: [0.05, 0.026, 0.065], top: [0.02, 0.01, 0.03], bot: [0.05, 0.02, 0.05], grain: 0.1, skyGr: 0, fogNear: 14, fogFar: 62, stars: 0, lamp: 1 },   // the Crypt Lanes: cold stone, candle light
     under: { amb: [0.36, 0.32, 0.47], key: [0.85, 0.44, 0.36], fog: [0.5, 0.06, 0.05], top: [0.62, 0.05, 0.04], bot: [0.95, 0.2, 0.08], grain: 0.13, skyGr: 0.1, fogNear: 34, fogFar: 300, stars: 0, lamp: 1 },   // the Underside: a red sky over a black city
     void: { amb: [0.5, 0.44, 0.7], key: [0.7, 0.62, 0.95], fog: [0.07, 0.03, 0.17], top: [0.015, 0.01, 0.06], bot: [0.34, 0.08, 0.42], grain: 0.07, skyGr: 0.05, fogNear: 40, fogFar: 430, stars: 1, lamp: 0.7 },   // the other side, where the mini games are
     summit: { amb: [0.6, 0.56, 0.6], key: [0.98, 0.8, 0.64], fog: [1.0, 0.82, 0.7], top: [0.36, 0.52, 0.82], bot: [1.0, 0.8, 0.6], grain: 0.1, skyGr: 0.06, fogNear: 50, fogFar: 430, stars: 0.06, lamp: 0.3 },
@@ -344,7 +347,7 @@ var GFX = (function () {
         else if (!open) { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
       } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
-      } else if (theme === 'bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
+      } else if (theme === 'bowl' || theme === 'u_bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
       } else st.flat(i, j, i + 1, j + 1, 0, pal.turf[(i + j) & 1], 0);
       var pu = t === T.GRASS && world.push ? world.push[j * W + i] : 0;
       if (pu) {   // sloped floor: dark chevrons point the way the ball will be pushed, and one of them glows
@@ -1035,6 +1038,72 @@ var GFX = (function () {
       }); });
       hole.gardenCount = nPlants;
       hole.gqT = 0; hole.gqN = 0;
+    } else if (theme === 'u_bowl') {
+      /* the Crypt Lanes, the alley's Underside: the same lanes run down a stone nave to racks of candles set up like pins. Piers and pointed arches down
+         both sides, tombs where the seats were, tall windows and one red rose window in the end wall. Colder than the red city above it */
+      var CR = mulberry32((world.seed ^ 0xc7a9) >>> 0), cq = function (a, b) { return a + (b - a) * CR(); };
+      var STN = [0.3, 0.28, 0.37], STD = [0.17, 0.16, 0.22], STL = [0.44, 0.41, 0.5], OBS = [0.12, 0.11, 0.17], OBS2 = [0.15, 0.135, 0.2], WAX = [0.86, 0.8, 0.66], IRON = [0.05, 0.05, 0.07], FLM = [1.5, 1.0, 0.4];
+      var CWZ = -6.2, CLW = 2.6, CFOUL = tourAt.length ? tz + 3 : H + 2.2, CPIN = -2.7, fl3 = new GB(), win = new GB(), rose = new GB(), CY = G0 + 0.003;
+      // flagstones under everything near the course, two tones, a dark joint between
+      for (var fz = -6; fz < CFOUL + 8; fz += 2) for (var fx3 = -16; fx3 < W + 16; fx3 += 2) { var fo = ((fz / 2) & 1) ? 1 : 0, fk = cq(0.8, 1.15); st.flat(fx3 + fo + 0.03, fz + 0.03, fx3 + fo + 1.97, fz + 1.97, G0 + 0.001, [STD[0] * fk, STD[1] * fk, STD[2] * fk], 0); }
+      var candle = function (x, y, z, hgt, rad2) { st.prism(x, z, rad2, y, y + hgt, 6, WAX, 0.1); fl3.tri([x - rad2 * 0.8, y + hgt + 0.01, z], [x + rad2 * 0.8, y + hgt + 0.01, z], [x, y + hgt + rad2 * 4.4, z], FLM, 1); fl3.tri([x, y + hgt + 0.01, z - rad2 * 0.8], [x, y + hgt + 0.01, z + rad2 * 0.8], [x, y + hgt + rad2 * 4.4, z], FLM, 1); fl3.tri([x + rad2 * 0.8, y + hgt + 0.01, z], [x - rad2 * 0.8, y + hgt + 0.01, z], [x, y + hgt + rad2 * 4.4, z], FLM, 1); fl3.tri([x, y + hgt + 0.01, z + rad2 * 0.8], [x, y + hgt + 0.01, z - rad2 * 0.8], [x, y + hgt + rad2 * 4.4, z], FLM, 1); };
+      for (var cl2 = -13; cl2 <= 13; cl2++) {
+        var qx0 = W / 2 - 1.0 + cl2 * CLW, qx1 = qx0 + 2.0;
+        st.flat(qx0, CPIN, qx1, CFOUL, CY, cl2 & 1 ? OBS : OBS2, 0.02);   // a lane of polished black stone
+        for (var cb = 1; cb < 4; cb++) st.flat(qx0 + cb * 0.5 - 0.008, CPIN, qx0 + cb * 0.5 + 0.008, CFOUL, CY + 0.001, [0.05, 0.045, 0.07], 0);
+        st.flat(qx0 - 0.24, CPIN, qx0, CFOUL, CY - 0.002, [0.02, 0.02, 0.03], 0); st.flat(qx1, CPIN, qx1 + 0.24, CFOUL, CY - 0.002, [0.02, 0.02, 0.03], 0);
+        for (var ca = 0; ca < 7; ca++) { var cax = qx0 + 0.25 + ca * 0.25, caz = CFOUL - 3.2 + Math.abs(ca - 3) * 0.35; st.tri([cax - 0.05, CY + 0.002, caz + 0.22], [cax + 0.05, CY + 0.002, caz + 0.22], [cax, CY + 0.002, caz], [0.3, 0.07, 0.08], 0); }
+        if (Math.abs(cl2) > 6) continue;
+        // where the pin deck was: a stone step, and ten candles racked like pins. Some have burned out
+        st.box(qx0 - 0.1, G0, CPIN - 0.75, qx1 + 0.1, G0 + 0.22, CPIN + 1.15, STN, 0, STL);
+        for (var cr2 = 0; cr2 < 4; cr2++) for (var cc2 = 0; cc2 <= cr2; cc2++) { var cv2 = CR(); if (cv2 < 0.14) continue; var cpx = qx0 + 1.0 + (cc2 - cr2 / 2) * 0.3, cpz = CPIN + 0.95 - cr2 * 0.27, chh = cq(0.22, 0.5);
+          if (cv2 < 0.3) st.prism(cpx, cpz, 0.045, G0 + 0.22, G0 + 0.22 + chh * 0.4, 6, WAX, 0.02); else candle(cpx, G0 + 0.22, cpz, chh, 0.045); }
+        // a low arched niche behind each rack, black inside
+        st.box(qx0 - 0.3, G0, CPIN - 1.1, qx0, 2.3, CPIN + 1.2, STN, 0, STL); st.box(qx1, G0, CPIN - 1.1, qx1 + 0.3, 2.3, CPIN + 1.2, STN, 0, STL);
+        st.box(qx0 - 0.3, 2.3, CPIN - 1.1, qx1 + 0.3, 3.0, CPIN + 0.2, STN, 0, STL); st.box(qx0, G0 + 0.02, CPIN - 1.1, qx1, 2.3, CPIN - 1.0, [0.02, 0.02, 0.03], 0);
+        st.tri([qx0, 2.3, CPIN + 0.21], [qx0 + 1.0, 2.3, CPIN + 0.21], [qx0, 1.75, CPIN + 0.21], STN, 0); st.tri([qx1, 2.3, CPIN + 0.21], [qx1, 1.75, CPIN + 0.21], [qx0 + 1.0, 2.3, CPIN + 0.21], STN, 0);
+      }
+      glow(fl3, 0, 0.85, 1.25, 2);
+      // the end wall: tall stone, lancet windows in cold violet with a few warm panes, and the rose window, the one red thing
+      st.box(-40, G0, CWZ - 0.5, W + 40, 22, CWZ, STD, 0);
+      st.box(-40, 3.0, CPIN - 1.1, W + 40, 3.25, CPIN + 0.3, STL, 0); st.box(-40, 3.0, CWZ, W + 40, 3.02, CPIN - 1.1, STD, 0);
+      var lancet = function (lx, wd3, y0, y1, at3) { var lg3 = new GB(), n3 = 7, zf = CWZ + 0.03;
+        for (var q = 0; q < n3; q++) for (var hf = 0; hf < 2; hf++) { var px0 = lx + (hf ? 0.02 : -wd3 / 2), px1 = lx + (hf ? wd3 / 2 : -0.02), yy0 = y0 + (y1 - y0) * q / n3, yy1 = y0 + (y1 - y0) * (q + 1) / n3 - 0.04, pcol = CR() < 0.18 ? [1.1, 0.7, 0.3] : CR() < 0.5 ? [0.36, 0.3, 0.95] : [0.6, 0.34, 0.9], pk = cq(0.5, 1); lg3.quad([px0, yy0, zf], [px1, yy0, zf], [px1, yy1, zf], [px0, yy1, zf], [pcol[0] * pk, pcol[1] * pk, pcol[2] * pk], 1); }
+        lg3.tri([lx - wd3 / 2, y1, zf], [lx - 0.02, y1, zf], [lx - 0.02, y1 + wd3 * 0.85, zf], [0.5, 0.3, 0.95], 1); lg3.tri([lx + 0.02, y1, zf], [lx + wd3 / 2, y1, zf], [lx + 0.02, y1 + wd3 * 0.85, zf], [0.45, 0.3, 0.9], 1);
+        glow(lg3, at3, 0.5, 1.0, 2); };
+      for (k = -5; k <= 5; k++) { if (k === 0) continue; lancet(W / 2 + k * 3.4, 1.3, 4.2, 9.5 - Math.abs(k) * 0.25, Math.abs(k) < 3 ? 0.25 : 0.5); }
+      var RX = W / 2, RY = 9.6, RR = 2.5, rzf = CWZ + 0.03;
+      for (k = 0; k < 12; k++) { var ra0 = k / 12 * 6.2832 + 0.03, ra1 = (k + 1) / 12 * 6.2832 - 0.03, rk = k & 1 ? 1 : 0.72;
+        rose.quad([RX + Math.cos(ra0) * 0.6, RY + Math.sin(ra0) * 0.6, rzf], [RX + Math.cos(ra1) * 0.6, RY + Math.sin(ra1) * 0.6, rzf], [RX + Math.cos(ra1) * RR, RY + Math.sin(ra1) * RR, rzf], [RX + Math.cos(ra0) * RR, RY + Math.sin(ra0) * RR, rzf], [COL.red[0] * rk, COL.red[1] * rk, COL.red[2] * rk], 1);
+        rose.tri([RX, RY, rzf], [RX + Math.cos(ra0) * 0.5, RY + Math.sin(ra0) * 0.5, rzf], [RX + Math.cos(ra1) * 0.5, RY + Math.sin(ra1) * 0.5, rzf], [0.5, 0.06, 0.07], 1); }
+      glow(rose, 0, 0.8, 1.3, 2); st.prism(RX, CWZ + 0.02, RR + 0.35, 0, 0.001, 6, STD, 0);
+      hole.lamps.push({ x: RX, z: CPIN + 2.2, px: -99, y: 3.4, at: 0, col: [1.2, 0.3, 0.26], rad: 7, sign: true, on: 0 });
+      // piers down both sides, joined by pointed arches. Nothing crosses over the green, so the camera is never behind stone
+      var pier = function (px5, pz5) { st.prism(px5, pz5, 0.5, G0, 0.35, 8, STL, 0, null, 0.42); st.prism(px5, pz5, 0.3, 0.35, 4.6, 8, STN, 0); st.prism(px5, pz5, 0.3, 4.6, 5.0, 8, STL, 0, null, 0.48); sh(px5 - 0.3, pz5 - 0.3, px5 + 0.3, pz5 + 0.3, 0, 5); placed.push([px5, pz5, 0.7]); };
+      var arch = function (ax5, z0, z1) { var sp5 = z1 - z0, n5 = 6, top5 = 5.0 + sp5 * 0.866 + 0.5, pts5 = [], q5;
+        for (q5 = 0; q5 <= n5; q5++) { var an = q5 / n5 * 1.0472; pts5.push([z1 - sp5 * Math.cos(an), 5.0 + sp5 * Math.sin(an)]); }
+        for (q5 = n5 - 1; q5 >= 0; q5--) { var an2 = q5 / n5 * 1.0472; pts5.push([z0 + sp5 * Math.cos(an2), 5.0 + sp5 * Math.sin(an2)]); }
+        for (q5 = 0; q5 + 1 < pts5.length; q5++) { var a5 = pts5[q5], b5 = pts5[q5 + 1];
+          st.quad([ax5 + 0.16, a5[1], a5[0]], [ax5 + 0.16, b5[1], b5[0]], [ax5 + 0.16, top5, b5[0]], [ax5 + 0.16, top5, a5[0]], STN, 0); st.quad([ax5 - 0.16, b5[1], b5[0]], [ax5 - 0.16, a5[1], a5[0]], [ax5 - 0.16, top5, a5[0]], [ax5 - 0.16, top5, b5[0]], STN, 0);
+          st.quad([ax5 - 0.16, a5[1], a5[0]], [ax5 - 0.16, b5[1], b5[0]], [ax5 + 0.16, b5[1], b5[0]], [ax5 + 0.16, a5[1], a5[0]], STD, 0); st.quad([ax5 - 0.16, b5[1], b5[0]], [ax5 - 0.16, a5[1], a5[0]], [ax5 + 0.16, a5[1], a5[0]], [ax5 + 0.16, b5[1], b5[0]], STD, 0); }
+        st.box(ax5 - 0.22, top5, z0, ax5 + 0.22, top5 + 0.25, z1, STL, 0); };
+      for (var ps = -1; ps <= 1; ps += 2) { var pxx = ps < 0 ? -2.1 : W + 2.1, pzs = []; for (var pz6 = CPIN + 2.6; pz6 < H + 1.5; pz6 += 4.6) pzs.push(pz6); pzs.forEach(function (z6, q6) { pier(pxx, z6); if (q6) arch(pxx, pzs[q6 - 1], z6); }); if (pzs.length) arch(pxx, CPIN - 1.1 - (4.6 - 3.7), pzs[0]); }
+      // tombs where the seats were, iron candle stands, a stack of stone balls nobody came back for
+      var tomb = function (tx5, tz5) { st.box(tx5 - 0.48, G0, tz5 - 1.05, tx5 + 0.48, 0.42, tz5 + 1.05, STN, 0, STL); st.box(tx5 - 0.55, 0.42, tz5 - 1.12, tx5 + 0.55, 0.54, tz5 + 1.12, STL, 0, [0.36, 0.34, 0.42]); st.box(tx5 - 0.3, 0.54, tz5 - 0.85, tx5 + 0.3, 0.66, tz5 + 0.7, STN, 0, STL); st.prism(tx5, tz5 - 0.62, 0.17, 0.66, 0.8, 6, STL, 0, null, 0.1); sh(tx5 - 0.55, tz5 - 1.12, tx5 + 0.55, tz5 + 1.12, 0, 0.6); };
+      var stand = function (sx6, sz6) { st.prism(sx6, sz6, 0.2, G0, G0 + 0.05, 6, IRON, 0); st.box(sx6 - 0.02, G0, sz6 - 0.02, sx6 + 0.02, 1.25, sz6 + 0.02, IRON, 0); st.box(sx6 - 0.3, 1.2, sz6 - 0.015, sx6 + 0.3, 1.24, sz6 + 0.015, IRON, 0); var sf = new GB(), keep = fl3; fl3 = sf; for (var q7 = -1; q7 <= 1; q7++) candle(sx6 + q7 * 0.28, 1.24 + (q7 ? 0 : 0.08), sz6, 0.2, 0.035); fl3 = keep; glow(sf, 0.25, 0.3, 1.25, 1); sh(sx6 - 0.2, sz6 - 0.2, sx6 + 0.2, sz6 + 0.2, 0, 0.3); };
+      s = spot(tRow + 1, tSide, 2.9, 1.2); if (s) tomb(s[0], s[1]);
+      s = spot(mid, -tSide, 2.9, 1.2) || spot(mid + 3, tSide, 2.9, 1.2); if (s) tomb(s[0], s[1]);
+      s = spot(cRow + 2, tSide, 2.9, 1.2); if (s) tomb(s[0], s[1]);
+      s = spot(tRow, -tSide, 1.2, 0.4); if (s) stand(s[0], s[1]);
+      s = spot(mid + 1, tSide, 1.2, 0.4); if (s) stand(s[0], s[1]);
+      s = spot(cRow + 1, -tSide, 1.2, 0.4); if (s) stand(s[0], s[1]);
+      // candles burning on the flags all the way down the nave, each little group in its own pool of light
+      var pool = new GB(), fcl = new GB(), keep2 = fl3; fl3 = fcl;
+      for (k = 0; k < 18; k++) { var gsd = k & 1 ? 1 : -1, grow = Math.floor(cq(-1, H + 1)), gex = edgeX(clamp(grow, 0, H - 1), gsd); if (gex === null) continue; var gcx = gex + gsd * cq(1.0, 3.4), gcz = grow + cq(0, 1); if (!free(gcx, gcz, 0.45)) continue; placed.push([gcx, gcz, 0.45]);
+        for (var gq5 = 0, gn5 = 3 + ((CR() * 4) | 0); gq5 < gn5; gq5++) candle(gcx + cq(-0.22, 0.22), G0, gcz + cq(-0.22, 0.22), cq(0.1, 0.42), 0.035);
+        for (var gp5 = 0; gp5 < 10; gp5++) { var g0a = gp5 / 10 * 6.2832, g1a = (gp5 + 1) / 10 * 6.2832; pool.tri([gcx, G0 + 0.006, gcz], [gcx + Math.cos(g1a) * 1.3, G0 + 0.006, gcz + Math.sin(g1a) * 1.3], [gcx + Math.cos(g0a) * 1.3, G0 + 0.006, gcz + Math.sin(g0a) * 1.3], [0.19, 0.125, 0.11], 1); pool.tri([gcx, G0 + 0.007, gcz], [gcx + Math.cos(g1a) * 0.55, G0 + 0.007, gcz + Math.sin(g1a) * 0.55], [gcx + Math.cos(g0a) * 0.55, G0 + 0.007, gcz + Math.sin(g0a) * 0.55], [0.33, 0.2, 0.11], 1); } }
+      fl3 = keep2; glow(fcl, 0, 0.85, 1.25, 2); glow(pool, 0, 0.7, 1.1, 2);
+      s = spot(tRow - 3, tSide, 1.4, 0.5); if (s) for (k = 0; k < 4; k++) { var sbx = s[0] + (k === 3 ? 0 : (k - 1) * 0.3), sby = k === 3 ? G0 + 0.26 : G0, sbz = s[1] + (k === 3 ? 0 : (k & 1 ? 0.12 : -0.1)); st.prism(sbx, sbz, 0.08, sby, sby + 0.07, 8, STL, 0, null, 0.15); st.prism(sbx, sbz, 0.15, sby + 0.07, sby + 0.2, 8, STL, 0); st.prism(sbx, sbz, 0.15, sby + 0.2, sby + 0.28, 8, STL, 0, null, 0.07); }
     } else if (theme === 'under') {
       /* the Underside (Tanner: dark, mysterious, goth noir, an underworld; his references are deco city posters: a flat red sky, black towers with
          pinprick windows, brick walk-ups, an elevated line, a pale moon behind torn black cloud). The same course, in the city underneath */

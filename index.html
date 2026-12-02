@@ -554,7 +554,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? 'under' : theme, base: theme, slip: cfg.slip || 1, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -839,7 +839,7 @@ function stepBall(ctx, b, dt) {
       var gd = Math.hypot(gx, gz); if (gd >= PIN_R + R || gd < 1e-6) continue;
       var gnx = gx / gd, gnz = gz / gd, gvn = b.vx * gnx + b.vz * gnz; if (gvn >= 0) continue;
       var gs = Math.hypot(b.vx, b.vz);
-      if (gs > 1.1) {
+      if (gs > (w.pinW || 1.1)) {   // pinW: the stone pins of the Crypt Lanes take a harder ball
         // fast enough: the pin goes down and the ball carries on a little slower
         if (ctx.ghost) { if (!b.gp) b.gp = {}; if (b.gp[i]) continue; b.gp[i] = 1; }
         else { pin.up = false; ctx.events.push({ type: 'pin', i: i, x: pin.x, z: pin.z, dx: b.vx / gs, dz: b.vz / gs, rack: pin.rack, s: gs }); topple(ctx, pins, pin, -gnx, -gnz, gs); }
@@ -1004,17 +1004,20 @@ var COURSES = [
 var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
 /* the Underside: finishing the Summit opens every place again from the other side. Darker, harder, with one changed rule each.
    An Underside course is a copy of its place (`base`) under its own id, so stars, bests and a paused run are kept apart. It is not in COURSES,
-   so the town map and the tests do not list it. Roadside is the first: the streets are wet, so the ball runs on further (`slip`) */
-var UNDER = [{ base: 'road', name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 }].map(function (u) {
+   so the town map and the tests do not list it. They are played in order, each deeper than the last (`deep`, 1 to 7): darker to look at, lower and
+   slower to hear, harder to play. Roadside: the streets are wet, so the ball runs on further (`slip`). The Crypt Lanes: stone pins that only a hard
+   ball knocks down (`pinW`, the speed it takes) */
+var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 },
+  { base: 'bowl', deep: 2, name: 'The Crypt Lanes', slug: 'INT. THE CRYPT LANES - NO HOUR', end: 'LAST RITES', pinW: 2.5, up: 0.3, prev: 'u_road' }].map(function (u) {
   var b = COURSE_BY_ID[u.base], c = {}, k; for (k in b) c[k] = b[k]; for (k in u) c[k] = u[k];
-  c.id = 'u_' + u.base; c.under = true; c.need = 'summit'; c.dry = true; c.plainFirst = false; c.d = [Math.min(1, b.d[0] + u.up), Math.min(1, b.d[1] + u.up)]; COURSE_BY_ID[c.id] = c; return c;
+  c.id = 'u_' + u.base; c.under = true; c.need = u.prev || 'summit'; c.dry = true; c.plainFirst = false; c.d = [Math.min(1, b.d[0] + u.up), Math.min(1, b.d[1] + u.up)]; COURSE_BY_ID[c.id] = c; return c;
 });
 
 /* what the generator is asked for on hole h (0-based) of a course */
 // the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
 var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, pinW: c.pinW || 0, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
@@ -1136,6 +1139,7 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.58, 0.4], turf: [[0.6, 0.68, 0.5], [0.54, 0.63, 0.46]], sand: [0.9, 0.9, 0.94], water: [0.98, 0.84, 0.74], slick: [0.74, 0.86, 0.94], rail: [0.96, 0.93, 0.88], block: [0.6, 0.56, 0.6] },
     glass: { ground: [0.2, 0.25, 0.16], turf: [[0.56, 0.66, 0.56], [0.51, 0.61, 0.52]], sand: [0.52, 0.4, 0.33], water: [0.24, 0.42, 0.52], slick: [0.82, 0.88, 0.86], rail: [0.95, 0.94, 0.89], block: [0.8, 0.54, 0.44], flow: [0.5, 0.72, 0.72] },
     arcade: { indoor: true, ground: [0.07, 0.07, 0.085], turf: [[0.6, 0.6, 0.58], [0.3, 0.3, 0.31]], sand: [0.2, 0.19, 0.22], water: [0.06, 0.06, 0.075], slick: [0.8, 0.8, 0.78], rail: [0.86, 0.84, 0.8], block: [0.5, 0.5, 0.5] },
+    u_bowl: { indoor: true, ground: [0.055, 0.05, 0.075], turf: [[0.4, 0.38, 0.44], [0.34, 0.32, 0.39]], sand: [0.2, 0.17, 0.2], water: [0.05, 0.08, 0.22], slick: [0.62, 0.58, 0.66], rail: [0.82, 0.78, 0.74], block: [0.42, 0.13, 0.14] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], water: [0.05, 0.1, 0.32], slick: [0.2, 0.22, 0.34], rail: [0.86, 0.82, 0.8], block: [0.4, 0.15, 0.13] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], water: [0.03, 0.02, 0.08], slick: [0.36, 0.5, 0.74], rail: [0.94, 0.9, 1.0], block: [0.4, 0.32, 0.6], flow: [0.3, 0.9, 0.8] }
   };
@@ -1149,11 +1153,13 @@ var GFX = (function () {
     summit: { ground: [0.5, 0.62, 0.38], turf: [[0.56, 0.74, 0.46], [0.5, 0.68, 0.42]], sand: [0.94, 0.95, 1.0], slick: [0.7, 0.88, 0.98], block: [0.72, 0.56, 0.62], lampA: [1.3, 0.96, 0.6], lampB: [1.2, 1.1, 0.9] },
     glass: { ground: [0.2, 0.27, 0.15], turf: [[0.5, 0.7, 0.52], [0.45, 0.64, 0.47]], sand: [0.56, 0.4, 0.3], slick: [0.84, 0.9, 0.88], block: [0.86, 0.52, 0.4], lampA: [1.3, 0.92, 0.62], lampB: [1.1, 1.18, 0.96] },
     arcade: { ground: [0.07, 0.05, 0.14], turf: [[0.78, 0.36, 0.8], [0.16, 0.12, 0.34]], sand: [0.12, 0.4, 0.42], slick: [0.6, 0.9, 0.95], block: [0.95, 0.75, 0.2], lampA: [0.4, 1.0, 1.25], lampB: [1.25, 0.5, 1.0] },
+    u_bowl: { ground: [0.055, 0.05, 0.075], turf: [[0.42, 0.38, 0.46], [0.36, 0.32, 0.41]], sand: [0.22, 0.17, 0.2], slick: [0.64, 0.58, 0.68], block: [0.46, 0.13, 0.14], lampA: [1.3, 0.85, 0.4], lampB: [0.9, 0.72, 1.25] },
     under: { ground: [0.07, 0.06, 0.09], turf: [[0.27, 0.26, 0.36], [0.22, 0.21, 0.31]], sand: [0.5, 0.36, 0.34], slick: [0.2, 0.22, 0.34], block: [0.4, 0.15, 0.13], lampA: [1.3, 1.0, 0.5], lampB: [1.1, 1.05, 1.2] },
     void: { ground: [0.05, 0.04, 0.1], turf: [[0.24, 0.2, 0.42], [0.19, 0.16, 0.35]], sand: [0.6, 0.52, 0.72], slick: [0.36, 0.5, 0.74], block: [0.4, 0.32, 0.6], lampA: [1.2, 0.6, 1.2], lampB: [0.6, 0.9, 1.3] }
   };
   /* the poster places: lighter, muted and grainy, like an airbrushed travel poster. A dry night under a cobalt sky, so no rain, no lightning and no moon */
   var MOOD = {
+    u_bowl: { amb: [0.3, 0.27, 0.4], key: [0.72, 0.58, 0.64], fog: [0.05, 0.026, 0.065], top: [0.02, 0.01, 0.03], bot: [0.05, 0.02, 0.05], grain: 0.1, skyGr: 0, fogNear: 14, fogFar: 62, stars: 0, lamp: 1 },   // the Crypt Lanes: cold stone, candle light
     under: { amb: [0.36, 0.32, 0.47], key: [0.85, 0.44, 0.36], fog: [0.5, 0.06, 0.05], top: [0.62, 0.05, 0.04], bot: [0.95, 0.2, 0.08], grain: 0.13, skyGr: 0.1, fogNear: 34, fogFar: 300, stars: 0, lamp: 1 },   // the Underside: a red sky over a black city
     void: { amb: [0.5, 0.44, 0.7], key: [0.7, 0.62, 0.95], fog: [0.07, 0.03, 0.17], top: [0.015, 0.01, 0.06], bot: [0.34, 0.08, 0.42], grain: 0.07, skyGr: 0.05, fogNear: 40, fogFar: 430, stars: 1, lamp: 0.7 },   // the other side, where the mini games are
     summit: { amb: [0.6, 0.56, 0.6], key: [0.98, 0.8, 0.64], fog: [1.0, 0.82, 0.7], top: [0.36, 0.52, 0.82], bot: [1.0, 0.8, 0.6], grain: 0.1, skyGr: 0.06, fogNear: 50, fogFar: 430, stars: 0.06, lamp: 0.3 },
@@ -1415,7 +1421,7 @@ var GFX = (function () {
         else if (!open) { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
       } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
-      } else if (theme === 'bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
+      } else if (theme === 'bowl' || theme === 'u_bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
       } else st.flat(i, j, i + 1, j + 1, 0, pal.turf[(i + j) & 1], 0);
       var pu = t === T.GRASS && world.push ? world.push[j * W + i] : 0;
       if (pu) {   // sloped floor: dark chevrons point the way the ball will be pushed, and one of them glows
@@ -2106,6 +2112,72 @@ var GFX = (function () {
       }); });
       hole.gardenCount = nPlants;
       hole.gqT = 0; hole.gqN = 0;
+    } else if (theme === 'u_bowl') {
+      /* the Crypt Lanes, the alley's Underside: the same lanes run down a stone nave to racks of candles set up like pins. Piers and pointed arches down
+         both sides, tombs where the seats were, tall windows and one red rose window in the end wall. Colder than the red city above it */
+      var CR = mulberry32((world.seed ^ 0xc7a9) >>> 0), cq = function (a, b) { return a + (b - a) * CR(); };
+      var STN = [0.3, 0.28, 0.37], STD = [0.17, 0.16, 0.22], STL = [0.44, 0.41, 0.5], OBS = [0.12, 0.11, 0.17], OBS2 = [0.15, 0.135, 0.2], WAX = [0.86, 0.8, 0.66], IRON = [0.05, 0.05, 0.07], FLM = [1.5, 1.0, 0.4];
+      var CWZ = -6.2, CLW = 2.6, CFOUL = tourAt.length ? tz + 3 : H + 2.2, CPIN = -2.7, fl3 = new GB(), win = new GB(), rose = new GB(), CY = G0 + 0.003;
+      // flagstones under everything near the course, two tones, a dark joint between
+      for (var fz = -6; fz < CFOUL + 8; fz += 2) for (var fx3 = -16; fx3 < W + 16; fx3 += 2) { var fo = ((fz / 2) & 1) ? 1 : 0, fk = cq(0.8, 1.15); st.flat(fx3 + fo + 0.03, fz + 0.03, fx3 + fo + 1.97, fz + 1.97, G0 + 0.001, [STD[0] * fk, STD[1] * fk, STD[2] * fk], 0); }
+      var candle = function (x, y, z, hgt, rad2) { st.prism(x, z, rad2, y, y + hgt, 6, WAX, 0.1); fl3.tri([x - rad2 * 0.8, y + hgt + 0.01, z], [x + rad2 * 0.8, y + hgt + 0.01, z], [x, y + hgt + rad2 * 4.4, z], FLM, 1); fl3.tri([x, y + hgt + 0.01, z - rad2 * 0.8], [x, y + hgt + 0.01, z + rad2 * 0.8], [x, y + hgt + rad2 * 4.4, z], FLM, 1); fl3.tri([x + rad2 * 0.8, y + hgt + 0.01, z], [x - rad2 * 0.8, y + hgt + 0.01, z], [x, y + hgt + rad2 * 4.4, z], FLM, 1); fl3.tri([x, y + hgt + 0.01, z + rad2 * 0.8], [x, y + hgt + 0.01, z - rad2 * 0.8], [x, y + hgt + rad2 * 4.4, z], FLM, 1); };
+      for (var cl2 = -13; cl2 <= 13; cl2++) {
+        var qx0 = W / 2 - 1.0 + cl2 * CLW, qx1 = qx0 + 2.0;
+        st.flat(qx0, CPIN, qx1, CFOUL, CY, cl2 & 1 ? OBS : OBS2, 0.02);   // a lane of polished black stone
+        for (var cb = 1; cb < 4; cb++) st.flat(qx0 + cb * 0.5 - 0.008, CPIN, qx0 + cb * 0.5 + 0.008, CFOUL, CY + 0.001, [0.05, 0.045, 0.07], 0);
+        st.flat(qx0 - 0.24, CPIN, qx0, CFOUL, CY - 0.002, [0.02, 0.02, 0.03], 0); st.flat(qx1, CPIN, qx1 + 0.24, CFOUL, CY - 0.002, [0.02, 0.02, 0.03], 0);
+        for (var ca = 0; ca < 7; ca++) { var cax = qx0 + 0.25 + ca * 0.25, caz = CFOUL - 3.2 + Math.abs(ca - 3) * 0.35; st.tri([cax - 0.05, CY + 0.002, caz + 0.22], [cax + 0.05, CY + 0.002, caz + 0.22], [cax, CY + 0.002, caz], [0.3, 0.07, 0.08], 0); }
+        if (Math.abs(cl2) > 6) continue;
+        // where the pin deck was: a stone step, and ten candles racked like pins. Some have burned out
+        st.box(qx0 - 0.1, G0, CPIN - 0.75, qx1 + 0.1, G0 + 0.22, CPIN + 1.15, STN, 0, STL);
+        for (var cr2 = 0; cr2 < 4; cr2++) for (var cc2 = 0; cc2 <= cr2; cc2++) { var cv2 = CR(); if (cv2 < 0.14) continue; var cpx = qx0 + 1.0 + (cc2 - cr2 / 2) * 0.3, cpz = CPIN + 0.95 - cr2 * 0.27, chh = cq(0.22, 0.5);
+          if (cv2 < 0.3) st.prism(cpx, cpz, 0.045, G0 + 0.22, G0 + 0.22 + chh * 0.4, 6, WAX, 0.02); else candle(cpx, G0 + 0.22, cpz, chh, 0.045); }
+        // a low arched niche behind each rack, black inside
+        st.box(qx0 - 0.3, G0, CPIN - 1.1, qx0, 2.3, CPIN + 1.2, STN, 0, STL); st.box(qx1, G0, CPIN - 1.1, qx1 + 0.3, 2.3, CPIN + 1.2, STN, 0, STL);
+        st.box(qx0 - 0.3, 2.3, CPIN - 1.1, qx1 + 0.3, 3.0, CPIN + 0.2, STN, 0, STL); st.box(qx0, G0 + 0.02, CPIN - 1.1, qx1, 2.3, CPIN - 1.0, [0.02, 0.02, 0.03], 0);
+        st.tri([qx0, 2.3, CPIN + 0.21], [qx0 + 1.0, 2.3, CPIN + 0.21], [qx0, 1.75, CPIN + 0.21], STN, 0); st.tri([qx1, 2.3, CPIN + 0.21], [qx1, 1.75, CPIN + 0.21], [qx0 + 1.0, 2.3, CPIN + 0.21], STN, 0);
+      }
+      glow(fl3, 0, 0.85, 1.25, 2);
+      // the end wall: tall stone, lancet windows in cold violet with a few warm panes, and the rose window, the one red thing
+      st.box(-40, G0, CWZ - 0.5, W + 40, 22, CWZ, STD, 0);
+      st.box(-40, 3.0, CPIN - 1.1, W + 40, 3.25, CPIN + 0.3, STL, 0); st.box(-40, 3.0, CWZ, W + 40, 3.02, CPIN - 1.1, STD, 0);
+      var lancet = function (lx, wd3, y0, y1, at3) { var lg3 = new GB(), n3 = 7, zf = CWZ + 0.03;
+        for (var q = 0; q < n3; q++) for (var hf = 0; hf < 2; hf++) { var px0 = lx + (hf ? 0.02 : -wd3 / 2), px1 = lx + (hf ? wd3 / 2 : -0.02), yy0 = y0 + (y1 - y0) * q / n3, yy1 = y0 + (y1 - y0) * (q + 1) / n3 - 0.04, pcol = CR() < 0.18 ? [1.1, 0.7, 0.3] : CR() < 0.5 ? [0.36, 0.3, 0.95] : [0.6, 0.34, 0.9], pk = cq(0.5, 1); lg3.quad([px0, yy0, zf], [px1, yy0, zf], [px1, yy1, zf], [px0, yy1, zf], [pcol[0] * pk, pcol[1] * pk, pcol[2] * pk], 1); }
+        lg3.tri([lx - wd3 / 2, y1, zf], [lx - 0.02, y1, zf], [lx - 0.02, y1 + wd3 * 0.85, zf], [0.5, 0.3, 0.95], 1); lg3.tri([lx + 0.02, y1, zf], [lx + wd3 / 2, y1, zf], [lx + 0.02, y1 + wd3 * 0.85, zf], [0.45, 0.3, 0.9], 1);
+        glow(lg3, at3, 0.5, 1.0, 2); };
+      for (k = -5; k <= 5; k++) { if (k === 0) continue; lancet(W / 2 + k * 3.4, 1.3, 4.2, 9.5 - Math.abs(k) * 0.25, Math.abs(k) < 3 ? 0.25 : 0.5); }
+      var RX = W / 2, RY = 9.6, RR = 2.5, rzf = CWZ + 0.03;
+      for (k = 0; k < 12; k++) { var ra0 = k / 12 * 6.2832 + 0.03, ra1 = (k + 1) / 12 * 6.2832 - 0.03, rk = k & 1 ? 1 : 0.72;
+        rose.quad([RX + Math.cos(ra0) * 0.6, RY + Math.sin(ra0) * 0.6, rzf], [RX + Math.cos(ra1) * 0.6, RY + Math.sin(ra1) * 0.6, rzf], [RX + Math.cos(ra1) * RR, RY + Math.sin(ra1) * RR, rzf], [RX + Math.cos(ra0) * RR, RY + Math.sin(ra0) * RR, rzf], [COL.red[0] * rk, COL.red[1] * rk, COL.red[2] * rk], 1);
+        rose.tri([RX, RY, rzf], [RX + Math.cos(ra0) * 0.5, RY + Math.sin(ra0) * 0.5, rzf], [RX + Math.cos(ra1) * 0.5, RY + Math.sin(ra1) * 0.5, rzf], [0.5, 0.06, 0.07], 1); }
+      glow(rose, 0, 0.8, 1.3, 2); st.prism(RX, CWZ + 0.02, RR + 0.35, 0, 0.001, 6, STD, 0);
+      hole.lamps.push({ x: RX, z: CPIN + 2.2, px: -99, y: 3.4, at: 0, col: [1.2, 0.3, 0.26], rad: 7, sign: true, on: 0 });
+      // piers down both sides, joined by pointed arches. Nothing crosses over the green, so the camera is never behind stone
+      var pier = function (px5, pz5) { st.prism(px5, pz5, 0.5, G0, 0.35, 8, STL, 0, null, 0.42); st.prism(px5, pz5, 0.3, 0.35, 4.6, 8, STN, 0); st.prism(px5, pz5, 0.3, 4.6, 5.0, 8, STL, 0, null, 0.48); sh(px5 - 0.3, pz5 - 0.3, px5 + 0.3, pz5 + 0.3, 0, 5); placed.push([px5, pz5, 0.7]); };
+      var arch = function (ax5, z0, z1) { var sp5 = z1 - z0, n5 = 6, top5 = 5.0 + sp5 * 0.866 + 0.5, pts5 = [], q5;
+        for (q5 = 0; q5 <= n5; q5++) { var an = q5 / n5 * 1.0472; pts5.push([z1 - sp5 * Math.cos(an), 5.0 + sp5 * Math.sin(an)]); }
+        for (q5 = n5 - 1; q5 >= 0; q5--) { var an2 = q5 / n5 * 1.0472; pts5.push([z0 + sp5 * Math.cos(an2), 5.0 + sp5 * Math.sin(an2)]); }
+        for (q5 = 0; q5 + 1 < pts5.length; q5++) { var a5 = pts5[q5], b5 = pts5[q5 + 1];
+          st.quad([ax5 + 0.16, a5[1], a5[0]], [ax5 + 0.16, b5[1], b5[0]], [ax5 + 0.16, top5, b5[0]], [ax5 + 0.16, top5, a5[0]], STN, 0); st.quad([ax5 - 0.16, b5[1], b5[0]], [ax5 - 0.16, a5[1], a5[0]], [ax5 - 0.16, top5, a5[0]], [ax5 - 0.16, top5, b5[0]], STN, 0);
+          st.quad([ax5 - 0.16, a5[1], a5[0]], [ax5 - 0.16, b5[1], b5[0]], [ax5 + 0.16, b5[1], b5[0]], [ax5 + 0.16, a5[1], a5[0]], STD, 0); st.quad([ax5 - 0.16, b5[1], b5[0]], [ax5 - 0.16, a5[1], a5[0]], [ax5 + 0.16, a5[1], a5[0]], [ax5 + 0.16, b5[1], b5[0]], STD, 0); }
+        st.box(ax5 - 0.22, top5, z0, ax5 + 0.22, top5 + 0.25, z1, STL, 0); };
+      for (var ps = -1; ps <= 1; ps += 2) { var pxx = ps < 0 ? -2.1 : W + 2.1, pzs = []; for (var pz6 = CPIN + 2.6; pz6 < H + 1.5; pz6 += 4.6) pzs.push(pz6); pzs.forEach(function (z6, q6) { pier(pxx, z6); if (q6) arch(pxx, pzs[q6 - 1], z6); }); if (pzs.length) arch(pxx, CPIN - 1.1 - (4.6 - 3.7), pzs[0]); }
+      // tombs where the seats were, iron candle stands, a stack of stone balls nobody came back for
+      var tomb = function (tx5, tz5) { st.box(tx5 - 0.48, G0, tz5 - 1.05, tx5 + 0.48, 0.42, tz5 + 1.05, STN, 0, STL); st.box(tx5 - 0.55, 0.42, tz5 - 1.12, tx5 + 0.55, 0.54, tz5 + 1.12, STL, 0, [0.36, 0.34, 0.42]); st.box(tx5 - 0.3, 0.54, tz5 - 0.85, tx5 + 0.3, 0.66, tz5 + 0.7, STN, 0, STL); st.prism(tx5, tz5 - 0.62, 0.17, 0.66, 0.8, 6, STL, 0, null, 0.1); sh(tx5 - 0.55, tz5 - 1.12, tx5 + 0.55, tz5 + 1.12, 0, 0.6); };
+      var stand = function (sx6, sz6) { st.prism(sx6, sz6, 0.2, G0, G0 + 0.05, 6, IRON, 0); st.box(sx6 - 0.02, G0, sz6 - 0.02, sx6 + 0.02, 1.25, sz6 + 0.02, IRON, 0); st.box(sx6 - 0.3, 1.2, sz6 - 0.015, sx6 + 0.3, 1.24, sz6 + 0.015, IRON, 0); var sf = new GB(), keep = fl3; fl3 = sf; for (var q7 = -1; q7 <= 1; q7++) candle(sx6 + q7 * 0.28, 1.24 + (q7 ? 0 : 0.08), sz6, 0.2, 0.035); fl3 = keep; glow(sf, 0.25, 0.3, 1.25, 1); sh(sx6 - 0.2, sz6 - 0.2, sx6 + 0.2, sz6 + 0.2, 0, 0.3); };
+      s = spot(tRow + 1, tSide, 2.9, 1.2); if (s) tomb(s[0], s[1]);
+      s = spot(mid, -tSide, 2.9, 1.2) || spot(mid + 3, tSide, 2.9, 1.2); if (s) tomb(s[0], s[1]);
+      s = spot(cRow + 2, tSide, 2.9, 1.2); if (s) tomb(s[0], s[1]);
+      s = spot(tRow, -tSide, 1.2, 0.4); if (s) stand(s[0], s[1]);
+      s = spot(mid + 1, tSide, 1.2, 0.4); if (s) stand(s[0], s[1]);
+      s = spot(cRow + 1, -tSide, 1.2, 0.4); if (s) stand(s[0], s[1]);
+      // candles burning on the flags all the way down the nave, each little group in its own pool of light
+      var pool = new GB(), fcl = new GB(), keep2 = fl3; fl3 = fcl;
+      for (k = 0; k < 18; k++) { var gsd = k & 1 ? 1 : -1, grow = Math.floor(cq(-1, H + 1)), gex = edgeX(clamp(grow, 0, H - 1), gsd); if (gex === null) continue; var gcx = gex + gsd * cq(1.0, 3.4), gcz = grow + cq(0, 1); if (!free(gcx, gcz, 0.45)) continue; placed.push([gcx, gcz, 0.45]);
+        for (var gq5 = 0, gn5 = 3 + ((CR() * 4) | 0); gq5 < gn5; gq5++) candle(gcx + cq(-0.22, 0.22), G0, gcz + cq(-0.22, 0.22), cq(0.1, 0.42), 0.035);
+        for (var gp5 = 0; gp5 < 10; gp5++) { var g0a = gp5 / 10 * 6.2832, g1a = (gp5 + 1) / 10 * 6.2832; pool.tri([gcx, G0 + 0.006, gcz], [gcx + Math.cos(g1a) * 1.3, G0 + 0.006, gcz + Math.sin(g1a) * 1.3], [gcx + Math.cos(g0a) * 1.3, G0 + 0.006, gcz + Math.sin(g0a) * 1.3], [0.19, 0.125, 0.11], 1); pool.tri([gcx, G0 + 0.007, gcz], [gcx + Math.cos(g1a) * 0.55, G0 + 0.007, gcz + Math.sin(g1a) * 0.55], [gcx + Math.cos(g0a) * 0.55, G0 + 0.007, gcz + Math.sin(g0a) * 0.55], [0.33, 0.2, 0.11], 1); } }
+      fl3 = keep2; glow(fcl, 0, 0.85, 1.25, 2); glow(pool, 0, 0.7, 1.1, 2);
+      s = spot(tRow - 3, tSide, 1.4, 0.5); if (s) for (k = 0; k < 4; k++) { var sbx = s[0] + (k === 3 ? 0 : (k - 1) * 0.3), sby = k === 3 ? G0 + 0.26 : G0, sbz = s[1] + (k === 3 ? 0 : (k & 1 ? 0.12 : -0.1)); st.prism(sbx, sbz, 0.08, sby, sby + 0.07, 8, STL, 0, null, 0.15); st.prism(sbx, sbz, 0.15, sby + 0.07, sby + 0.2, 8, STL, 0); st.prism(sbx, sbz, 0.15, sby + 0.2, sby + 0.28, 8, STL, 0, null, 0.07); }
     } else if (theme === 'under') {
       /* the Underside (Tanner: dark, mysterious, goth noir, an underworld; his references are deco city posters: a flat red sky, black towers with
          pinprick windows, brick walk-ups, an elevated line, a pale moon behind torn black cloud). The same course, in the city underneath */
@@ -2997,7 +3069,7 @@ var GFX = (function () {
 var SND = (function () {
   var swayS = null, ac = null, comp, master, mus, tone, pump, sfx, amb, rev, dly, wow, nbuf, rainG, roomG, perc, shim, bend, fbG, gritDry, gritWet, ebbG, L = {};
   var muted = false, power = 0, level = 0, timer = null, step = 0, bar = 0, nextT = 0, track = null, want = { id: 'road', seed: 7 }, lastBank = 0, combo = 0, comboT = 0;
-  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0, flowN = 0, flowDir = 1;
+  var ghost = [], slot = {}, slotN = 0, bankN = 0, pinN = 0, curD = 0, surf = 'none', surfT = 0, tens = null, aimT = 0, aimBend = 0, baseTone = 700, halo = null, moodMul = 1, pending = false, extra = 0, pace = 0, flowN = 0, flowDir = 1, fb0 = 0.34;
   var MINOR = [0, 2, 3, 5, 7, 8, 10], PENT = [0, 3, 5, 7, 10];
   /* one style per place, all slow lo-fi hip hop: Roadside on electric piano, the Bowling Alley with vibes on top, the Arcade over a tape-worn pad.
      filt: low-pass on each layer. The synthwave and chip voices further down are kept for later places but nothing uses them now */
@@ -3023,6 +3095,10 @@ var SND = (function () {
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
       filt: { drone: 900, chords: 2400, bass: 480, drums: 6000, arp: 2200, lead: 2000 } }
   };
+  /* the Underside (`deep`, 0 for the places above, then 1 to 7): every step down the same band plays lower, slower and further away. The key drops and
+     turns minor, then Phrygian; the echo and the hall grow; the top comes off the mix; and from the third world players leave one at a time, until
+     the last is only the drone, the bass and whatever the ball rings. BAND[deep] is who is still playing */
+  var PHRYG = [0, 1, 3, 5, 7, 8, 10], DROP = [0, 2, 3, 4, 5, 5, 5, 5], BAND = [null, null, null, { lead: 0 }, { lead: 0, arp: 0 }, { lead: 0, arp: 0, chords: 0 }, { lead: 0, arp: 0, drums: 0 }, { lead: 0, arp: 0, drums: 0, chords: 0 }];
   var TRIM = { drone: 0.7, chords: 0.58, bass: 0.9, drums: 1.4, arp: 0.78, lead: 0.85 };   // where each layer sits in the mix: drums forward, pads back
   var SEND = { drone: 0.5, chords: 0.35, bass: 0, drums: 0.14, arp: 0.3, lead: 0.4 };
   var ARPS = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 5], [0, 1, 2, 4, 2, 1, 0, 3], [4, 2, 1, 0, 2, 1, 3, 2]];
@@ -3059,7 +3135,7 @@ var SND = (function () {
       if (n === 'chords') { ebbG = ac.createGain(); f.connect(ebbG); ebbG.connect(pump); } else f.connect(n === 'drums' || n === 'lead' ? tone : pump);   // the pads swell and recede on their own slow cycle
       f.connect(s); s.connect(rev);
       if (n === 'lead' || n === 'arp') { var e = ac.createGain(); e.gain.value = n === 'lead' ? 0.3 : 0.22; f.connect(e); e.connect(dly); }
-      L[n] = { g: g, f: f, on: false };
+      L[n] = { g: g, f: f, s: s, on: false };
     });
     // the played kit (hits the ball makes), a shimmer send for oil, and one pitch-bend source the drone listens to
     perc = ac.createGain(); perc.gain.value = 0.85; perc.connect(tone); var pv = ac.createGain(); pv.gain.value = 0.12; perc.connect(pv); pv.connect(rev);
@@ -3180,7 +3256,7 @@ var SND = (function () {
     if (surf !== 'none' && ac.currentTime - surfT > 1.2) surface('none', 0, 0);   // nothing the game set is allowed to stick
     if (tens && ac.currentTime - aimT > 8) aim(null);
     while (nextT < ac.currentTime + 0.22) {
-      if (step === 0) { var tb = track.st.bpm + pace * 3; track.bpm += Math.max(-1, Math.min(1, tb - track.bpm)); sd = 60 / track.bpm / 4; dly.delayTime.setTargetAtTime(60 / track.bpm * 0.75, nextT, 0.2); }   // the tempo leans toward how fast you are playing, one bpm a bar, never more than 3 either way
+      if (step === 0) { var tb = track.bpm0 + pace * 3; track.bpm += Math.max(-1, Math.min(1, tb - track.bpm)); sd = 60 / track.bpm / 4; dly.delayTime.setTargetAtTime(60 / track.bpm * 0.75, nextT, 0.2); }   // the tempo leans toward how fast you are playing, one bpm a bar, never more than 3 either way
       if (pending && step === 0) { pending = false; extra = 0; track = makeTrack(); if (halo) halo.o.frequency.setTargetAtTime(hz(track.root + 12), nextT, 0.05); sd = 60 / track.bpm / 4; }
       note(step, bar, nextT + (step % 2 ? track.swing * sd : 0), sd); step++; if (step >= 16) { step = 0; bar++; } nextT += sd; }
   }
@@ -3188,23 +3264,23 @@ var SND = (function () {
   /* ---------- track and level ---------- */
   function makeTrack() {
     var st = STYLES[want.id] || STYLES.road, r = mulberry32((want.seed ^ 0x7ac3) | 0), a = Math.floor(r() * st.progs.length), b = (a + 1 + Math.floor(r() * (st.progs.length - 1))) % st.progs.length;
-    var sc0 = st.scale || MINOR, bright = !!want.bright && sc0[2] === 3, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
-    return { scale: sc, pent: bright && sc === MIXO ? PENT_MAJ : null, bright: bright, id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm, swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0), progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
+    var dp = want.deep || 0, sc0 = dp >= 4 ? PHRYG : dp ? MINOR : st.scale || MINOR, bright = !!want.bright && sc0[2] === 3, sc = bright ? (sc0[2] === 3 && sc0[5] === 8 ? DORIAN : MIXO) : sc0;   // the amber cup: natural minor brightens to Dorian, Dorian to Mixolydian
+    return { scale: sc, pent: bright && sc === MIXO ? PENT_MAJ : dp ? PENT : null, bright: bright, deep: dp, bpm0: st.bpm - (dp ? 1 + dp * 1.5 : 0), id: want.id, seed: want.seed | 0, kind: st.kind, bpm: st.bpm - (dp ? 1 + dp * 1.5 : 0), swing: st.swing, drunk: st.drunk, root: st.roots[Math.floor(r() * st.roots.length)] + (want.lift || 0) - DROP[dp], progs: [st.progs[a], st.progs[b]], pump: st.pump, st: st, mot: {}, v: roll() };
   }
   function applyTrack() {
     track = makeTrack(); var st = track.st;
     if (!ac) return;
     var t = ac.currentTime; step = 0; bar = 0; nextT = t + 0.3; ghost = []; surf = 'none'; extra = 0; flowN = 0;
     for (var n in L) L[n].f.frequency.setTargetAtTime(st.filt[n], t, 0.2);
-    dly.delayTime.setTargetAtTime(60 / st.bpm * 0.75, t, 0.05); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
+    dly.delayTime.setTargetAtTime(60 / track.bpm * 0.75, t, 0.05); fb0 = Math.min(0.58, 0.34 + 0.035 * track.deep); fbG.gain.setTargetAtTime(fb0, t, 0.3); for (n in L) L[n].s.gain.setTargetAtTime(Math.min(0.8, SEND[n] * (1 + 0.14 * track.deep) + (n === 'drums' ? 0.02 * track.deep : 0)), t, 0.3); pump.gain.cancelScheduledValues(t); pump.gain.setTargetAtTime(1, t, 0.05);
     // a high pedal note that swells as the ball closes on the cup
     if (!halo) { var ho = ac.createOscillator(), hg = ac.createGain(), hs = ac.createGain(); ho.type = 'sine'; hg.gain.value = 0; hs.gain.value = 0.5; ho.connect(hg); hg.connect(tone); hg.connect(hs); hs.connect(rev); ho.start(); halo = { o: ho, g: hg }; }
     halo.o.frequency.setTargetAtTime(hz(track.root + 12), t, 0.05);
     setPower(power); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0, t, 0.1); mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, power), t + 0.4, 0.8);   // a different place: dip, then bring the new track up
   }
-  function setTrack(id, seed, lift, bright) {
+  function setTrack(id, seed, lift, bright, deep) {
     if (track && want.id === id && want.seed === seed) return;
-    var same = ac && track && track.id === id; want = { id: id, seed: seed, lift: lift || 0, bright: !!bright };
+    var same = ac && track && track.id === id && track.deep === (deep || 0); want = { id: id, seed: seed, lift: lift || 0, bright: !!bright, deep: deep || 0 };
     if (same) pending = true; else applyTrack();   // same place: keep playing, and change key and patterns on the next downbeat
   }
   /* seconds until the first beat that is at least `min` seconds away, so the game can cut on the beat */
@@ -3213,9 +3289,10 @@ var SND = (function () {
   function mood(m) { var k = m < 0 ? 0.72 : 1; if (k === moodMul) return; moodMul = k; setPower(power); }
   function setPower(p) {
     power = p; level = Math.floor(p * 4 + 0.001); if (!ac || !track) return;
-    var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st;
+    var t = ac.currentTime, on = { drone: 1, chords: level >= 1, bass: level >= 2, drums: level >= 1, arp: level >= 3, lead: level >= 4 }, st = track.st, out = BAND[track.deep] || {}, dk = 1 - 0.055 * track.deep;
+    for (var o in out) on[o] = 0;
     for (var n in L) { L[n].on = !!on[n]; L[n].g.gain.setTargetAtTime(on[n] ? TRIM[n] * (n === 'chords' && track.kind === 'lofi' ? 1.4 : 1) * (n === 'drone' && level >= 2 ? 0.5 : n === 'lead' && moodMul < 1 ? 0.35 : 1) : 0, t, on[n] ? 0.5 : 0.25); }
-    baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)) * moodMul; tone.frequency.setTargetAtTime(baseTone, t, 0.6);
+    baseTone = st.toneLo * Math.pow(st.toneHi / st.toneLo, Math.min(1, p)) * moodMul * dk; tone.frequency.setTargetAtTime(baseTone, t, 0.6);
     mus.gain.setTargetAtTime(0.72 + 0.2 * Math.min(1, p), t, 0.8);
   }
   var rainV = 1;
@@ -3248,7 +3325,7 @@ var SND = (function () {
     if (halo) halo.g.gain.setTargetAtTime(0.02 * (near || 0) * (near || 0), t, 0.25);   // closer to the cup, the pedal note swells
     if (kind === surf) return; surf = kind;
     tone.frequency.setTargetAtTime(baseTone * (kind === 'sand' ? 0.42 : kind === 'air' ? 1.5 : 1), t, 0.12);                    // sand muffles; a jump brightens
-    shim.gain.setTargetAtTime(kind === 'slick' ? 0.5 : 0, t, 0.15); fbG.gain.setTargetAtTime(kind === 'slick' ? 0.55 : 0.34, t, 0.15);   // oil smears the chords into the echo
+    shim.gain.setTargetAtTime(kind === 'slick' ? 0.5 : 0, t, 0.15); fbG.gain.setTargetAtTime(kind === 'slick' ? Math.max(0.55, fb0) : fb0, t, 0.15);   // oil smears the chords into the echo
     bend.offset.setTargetAtTime(kind === 'slope' ? 35 * (dir || 0) : kind === 'air' ? 60 : aimBend, t, 0.2);                       // a slope leans the drone sharp or flat
     if (kind === 'air') L.bass.g.gain.setTargetAtTime(0, t, 0.05); else if (L.bass.on) L.bass.g.gain.setTargetAtTime(TRIM.bass, t, 0.1);   // the bass drops out while the ball is in the air
   }
@@ -3430,7 +3507,7 @@ var SND = (function () {
     h.balls = [restBall(h.pos)]; h.bonus = bw ? bw.bonus : null;
     var rest = []; if (tour) for (i = r.hole + 3; i < HOLES; i++) rest.push(worldFor(r, i));   // a new run opens with a fly-over of the holes still to come
     GFX.buildHole(w, p, r.mods, cl, bw ? [] : [worldFor(r, r.hole + 1), worldFor(r, r.hole + 2)], rest); GFX.setMode('play'); if (S.eggs.wire === 1) GFX.setWire(true); GFX.setBig(S.eggs.big === 1); if (fall) GFX.fallShot(w); else if (rest.length) GFX.tourShot(w); else GFX.introShot(w);
-    SND.setTrack(c.base || c.id, (Math.random() * 1e9) | 0, r.lift || 0, !!r.bright); r.bright = false; SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
+    SND.setTrack(c.base || c.id, (Math.random() * 1e9) | 0, r.lift || 0, !!r.bright, c.deep || 0); r.bright = false; SND.mood(0); SND.setPower(mpower()); SND.setRain(c.indoor || c.dry ? 0 : 1);
     $('b-map').classList.remove('on');
     $('b-steady').hidden = !w.roll; $('b-steady').classList.toggle('on', !!S.flags.steady);   // the rip cord: only on a deck that rolls
     $('b-steady').classList.toggle('nudge', !!w.roll && !S.flags.cordSeen); if (w.roll && !S.flags.cordSeen) { S.flags.cordSeen = true; save(); }   // it glows the first time, so it is found before anyone feels queasy
