@@ -160,6 +160,11 @@ These came from direct feedback. Do not undo them without asking.
 - First pass in `buildTown`: one long island in a steel-blue sea (`coastW`, `coastE`, `taper`, `inSea`), a thin bone coast line over a low cliff, the bay kept on the west side for the liner. The street grid is gone and the houses are thinned to a few, mostly trees. One road: lit bone line as far as the places that are open, dim dots beyond, a disc on the road at each open place and a dim ring at each locked one. The white ball sits on the road (`town.ballS`, `town.ballTo`, `town.pathAt`) and rolls along it to whichever open place is picked (`townFocus`).
 - Not done: side roads to found mini games, a name on the map, any change to the place models, and a look at it on a phone.
 
+## The Underside is dropped (2026-12-02)
+
+- Tanner: "abandon the underside. It feels limiting." `UNDER_ON = false` in `courses.js` hides the moon button on the map and the Underside rows in `?test`. The seven worlds stay in the code; do not build on them or bring them back unless he asks.
+- What he wants instead: "move on to the next island", to "really draw players in with a level of depth to the game and new visuals and sonic experiences". A second island with new places is the next piece of work; its theme is his to pick.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.

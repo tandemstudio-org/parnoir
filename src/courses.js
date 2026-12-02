@@ -67,6 +67,7 @@ var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; })
    ball knocks down (`pinW`, the speed it takes). The Dead Channel: the bumpers are live and throw the ball much harder (`kick`). The Spires: gusts of wind
    push a moving ball one way, then the other (`wind`). The Ghost Ship: the deck rolls harder (`roll`).
    The Night Garden: the currents run faster (`rush`). The Black Sun: gravity is weak, so every jump carries further (`grav`) */
+var UNDER_ON = false;   // Tanner dropped the Underside on 2026-12-02 ("it feels limiting"). The worlds stay in the code but nothing in the game leads to them
 var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 },
   { base: 'bowl', deep: 2, name: 'The Crypt Lanes', slug: 'INT. THE CRYPT LANES - NO HOUR', end: 'LAST RITES', pinW: 2.5, up: 0.3, prev: 'u_road' },
   { base: 'arcade', deep: 3, name: 'The Dead Channel', slug: 'INT. THE DEAD CHANNEL - NO HOUR', end: 'NO SIGNAL', kick: 1.7, up: 0.25, prev: 'u_bowl' },
