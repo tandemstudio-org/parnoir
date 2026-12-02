@@ -15,12 +15,16 @@ var GFX = (function () {
   ].join('\n');
   var WORLD_FS = [
     'precision highp float;',
-    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol; uniform float uGr; uniform float uGrain;',
+    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol; uniform float uGr; uniform float uGrain; uniform float uDark; uniform float uFlash; uniform vec4 uBox; uniform vec4 uBall; uniform vec3 uBallCol;',
     'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
-    'void main(){ vec3 n = normalize(vN); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
+    'void main(){ vec3 n = normalize(vN); vec3 cupL = vec3(0.0); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
     '  float gr = fract(sin(dot(floor(gl_FragCoord.xy * uGr), vec2(12.9898, 78.233))) * 43758.5453);',   // one speck is about three quarters of a screen point on any display
     '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist + (gr - 0.5) * uLRad[i] * 0.1 * smoothstep(0.82, 0.97, dist / uLRad[i]));',
-    '    light += uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); }',
+    '    vec3 li = uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); if (i == 5) cupL = li; else light += li; }',
+    '  float dk = uDark * smoothstep(uBox.x - 1.2, uBox.x, vWP.x) * (1.0 - smoothstep(uBox.y, uBox.y + 1.2, vWP.x)) * smoothstep(uBox.z - 1.2, uBox.z, vWP.z) * (1.0 - smoothstep(uBox.w, uBox.w + 1.2, vWP.z)) * (1.0 - smoothstep(3.0, 5.0, vWP.y));',
+    '  vec3 bd = uBall.xyz - vWP; float bl = length(bd);',
+    '  vec3 bal = uBallCol * (1.0 - smoothstep(uBall.w * 0.2, uBall.w, bl + (gr - 0.5) * 0.35)) * (max(dot(n, bd / max(bl, 0.001)), 0.0) * 0.6 + 0.4);',
+    '  light = light * mix(1.0, 0.06 + uFlash, dk) + cupL + bal * dk;',
     '  vec3 c = clamp(vCol * mix(light, vec3(1.0), vEm), 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);',
     '  c += (gr - 0.5) * uGrain * (0.2 + dot(c, vec3(0.333)));',
     '  if (uWire > 0.5) c = uWireCol * (0.3 + 0.9 * max(max(c.r, c.g), c.b));',
@@ -218,7 +222,7 @@ var GFX = (function () {
     var lp = [], lc = [], lr = [], i;
     for (i = 0; i < 6; i++) { lp.push(V3(0, -50, 0)); lc.push(V3(0, 0, 0)); lr.push(1); }
     shared = {
-      uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr },
+      uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr }, uDark: { value: 0 }, uFlash: { value: 0 }, uBox: { value: new THREE.Vector4(0, 1, 0, 1) }, uBall: { value: new THREE.Vector4(0, 0, 0, 1) }, uBallCol: { value: V3(1.25, 1.1, 0.85) },
       uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }, uWire: { value: 0 }, uWireCol: { value: V3(0.3, 0.7, 1) }, uGr: { value: Math.min(1, 1 / (0.75 * PR)) }, uGrain: { value: 0.04 }
     };
     worldMat = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: WORLD_VS, fragmentShader: WORLD_FS });
@@ -1787,6 +1791,11 @@ var GFX = (function () {
 
     // camera
     var f = s.focus || w.tee, portrait = aspect < 1, back = portrait ? 8.2 : 6.8, hgt = portrait ? 8.8 : 7.4, lead = portrait ? 2.3 : 1.2, dp, dl;
+    // the Underside is played in the dark: once the hole has been shown the lights go out, and the green is lit only by the ball, the cup, and a flash off every bank
+    hole.darkT = (hole.darkT || 0) + (cam.tour || cam.fall || cam.mode !== 'play' ? 0 : dt); hole.flash = (hole.flash || 0) * Math.exp(-dt * 2.4);
+    shared.uDark.value = w.back ? clamp((hole.darkT - 1.8) / 1.5, 0, 1) * (1 - day) : 0; shared.uFlash.value = hole.flash;
+    shared.uBox.value.set(0.4, w.w - 0.4, 0.4, w.h - 0.4); shared.uBall.value.set(f.x, (f.y !== undefined ? f.y : floorAt(w, f.x, f.z)) + 0.8, f.z, 4.4);
+    if (w.back) { hgt *= 0.5; lead += 1.2; back = lead + 5.6; }   // and from low down, looking up the hole at the city
     // chase camera: while the ball rolls the view drops in behind it and turns with it; it lifts on a jump, pushes in near the cup, and climbs back out to aim
     var rolling = cam.mode === 'play' && f.vx !== undefined && !f.stopped, fv = rolling ? Math.hypot(f.vx, f.vz) : 0, tch = reduced ? 0 : clamp((fv - 0.6) / 4.5, 0, 1);
     cam.ch = (cam.ch || 0) + (tch - (cam.ch || 0)) * (1 - Math.exp(-(tch > (cam.ch || 0) ? 3.2 : 1.6) * dt));
@@ -2045,5 +2054,5 @@ var GFX = (function () {
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { flash: function (k) { if (hole) hole.flash = Math.min(1.1, (hole.flash || 0) + k); }, init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();

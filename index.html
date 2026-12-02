@@ -550,6 +550,20 @@ function bonusWorld(kind, seed) {
   else if (kind === 'jump') w.zones = [band(cz + 1, cz + 2, 40), band(cz + 2, cz + 3, 30), band(cz + 3, cz + 4.2, 20), band(cz + 4.2, cz + 6, 10)];
   return w;
 }
+/* the Underside plays a hole from the other end: the whole green is turned end for end, the tee goes where the cup was and the cup where the tee was.
+   Slopes and currents that ran toward the old cup now run toward the new tee, and a drop the ball used to roll off is now a wall to get round */
+function flipWorld(w) {
+  var W = w.w, H = w.h, i, j, t, PS = [0, 2, 1, 3, 4];
+  [w.cells, w.push, w.jump, w.flow, w.lo, w.hi].forEach(function (a) {
+    if (!a) return;
+    for (j = 0; j < (H >> 1); j++) for (i = 0; i < W; i++) { var p = j * W + i, q = (H - 1 - j) * W + i; t = a[p]; a[p] = a[q]; a[q] = t; }
+  });
+  for (i = 0; i < W * H; i++) { w.push[i] = PS[w.push[i]]; w.flow[i] = PS[w.flow[i]]; if (w.lo) { t = w.lo[i]; w.lo[i] = w.hi[i]; w.hi[i] = t; } }
+  [w.bumpers, w.bars, w.pins, w.tickets, [w.tee, w.cup]].forEach(function (l) { l.forEach(function (o) { o.z = H - o.z; }); });
+  w.bars.forEach(function (b) { if (b.kind === 'flip') { b.a0 = -b.a0; b.a1 = -b.a1; } else { b.speed = -b.speed; b.phase = -b.phase; } });
+  w.pipes = w.pipes.map(function (p) { return { x: p.ox, z: H - p.oz, ox: p.x, oz: H - p.z, dx: 0, dz: -1 }; });
+  t = w.tee; w.tee = w.cup; w.cup = t;
+}
 function genCourse(cfg, seed) {
   for (var a = 0; a < 14; a++) { var w = tryGen(cfg, (seed + a * 7919) | 0, a); if (w) return w; }
   return tryGen({ theme: cfg.theme, hole: 0, d: 0, plain: true }, 12345, 0);
@@ -560,7 +574,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, back: !!cfg.back, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -599,6 +613,7 @@ function tryGen(cfg, seed, attempt) {
     });
   }
   if (!world.tee || !world.cup) return null;
+  if (cfg.back) flipWorld(world);
   world.dist = bfs(world);
   if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8 && !cfg.bonus) return null;
   // prize holes get a second, smaller cup off the main line near the far end. The par bot ignores it
@@ -1017,7 +1032,7 @@ var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; })
    ball knocks down (`pinW`, the speed it takes). The Dead Channel: the bumpers are live and throw the ball much harder (`kick`). The Spires: gusts of wind
    push a moving ball one way, then the other (`wind`). The Ghost Ship: the deck rolls harder (`roll`).
    The Night Garden: the currents run faster (`rush`). The Black Sun: gravity is weak, so every jump carries further (`grav`) */
-var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3 },
+var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EXT. THE UNDERSIDE - NO HOUR', end: 'STILL DARK', slip: 0.72, up: 0.3, back: true },
   { base: 'bowl', deep: 2, name: 'The Crypt Lanes', slug: 'INT. THE CRYPT LANES - NO HOUR', end: 'LAST RITES', pinW: 2.5, up: 0.3, prev: 'u_road' },
   { base: 'arcade', deep: 3, name: 'The Dead Channel', slug: 'INT. THE DEAD CHANNEL - NO HOUR', end: 'NO SIGNAL', kick: 1.7, up: 0.25, prev: 'u_bowl' },
   { base: 'roof', deep: 4, name: 'The Spires', slug: 'EXT. THE SPIRES - NO HOUR', end: 'LONG WAY DOWN', wind: 1.5, up: 0.25, prev: 'u_arcade' },
@@ -1032,7 +1047,7 @@ var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EX
 // the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
 var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.base || c.id, under: !!c.under, slip: c.slip || 1, pinW: c.pinW || 0, kick: c.kick || 1, wind: c.wind || 0, rush: c.rush || 1, grav: c.grav || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.base || c.id, under: !!c.under, back: !!c.back, slip: c.slip || 1, pinW: c.pinW || 0, kick: c.kick || 1, wind: c.wind || 0, rush: c.rush || 1, grav: c.grav || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
@@ -1104,12 +1119,16 @@ var GFX = (function () {
   ].join('\n');
   var WORLD_FS = [
     'precision highp float;',
-    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol; uniform float uGr; uniform float uGrain;',
+    'uniform vec3 uAmb; uniform vec3 uKey; uniform vec3 uFogCol; uniform vec3 uLPos[6]; uniform vec3 uLCol[6]; uniform float uLRad[6]; uniform float uWire; uniform vec3 uWireCol; uniform float uGr; uniform float uGrain; uniform float uDark; uniform float uFlash; uniform vec4 uBox; uniform vec4 uBall; uniform vec3 uBallCol;',
     'varying vec3 vCol; varying vec3 vN; varying vec3 vWP; varying float vFog; varying float vEm;',
-    'void main(){ vec3 n = normalize(vN); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
+    'void main(){ vec3 n = normalize(vN); vec3 cupL = vec3(0.0); vec3 light = uAmb + uKey * max(dot(n, normalize(vec3(-0.6, 0.55, 0.45))), 0.0);',
     '  float gr = fract(sin(dot(floor(gl_FragCoord.xy * uGr), vec2(12.9898, 78.233))) * 43758.5453);',   // one speck is about three quarters of a screen point on any display
     '  for (int i = 0; i < 6; i++) { vec3 d = uLPos[i] - vWP; float dist = length(d); float att = 1.0 - smoothstep(uLRad[i] * 0.45, uLRad[i], dist + (gr - 0.5) * uLRad[i] * 0.1 * smoothstep(0.82, 0.97, dist / uLRad[i]));',
-    '    light += uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); }',
+    '    vec3 li = uLCol[i] * att * (max(dot(n, d / max(dist, 0.001)), 0.0) * 0.75 + 0.25); if (i == 5) cupL = li; else light += li; }',
+    '  float dk = uDark * smoothstep(uBox.x - 1.2, uBox.x, vWP.x) * (1.0 - smoothstep(uBox.y, uBox.y + 1.2, vWP.x)) * smoothstep(uBox.z - 1.2, uBox.z, vWP.z) * (1.0 - smoothstep(uBox.w, uBox.w + 1.2, vWP.z)) * (1.0 - smoothstep(3.0, 5.0, vWP.y));',
+    '  vec3 bd = uBall.xyz - vWP; float bl = length(bd);',
+    '  vec3 bal = uBallCol * (1.0 - smoothstep(uBall.w * 0.2, uBall.w, bl + (gr - 0.5) * 0.35)) * (max(dot(n, bd / max(bl, 0.001)), 0.0) * 0.6 + 0.4);',
+    '  light = light * mix(1.0, 0.06 + uFlash, dk) + cupL + bal * dk;',
     '  vec3 c = clamp(vCol * mix(light, vec3(1.0), vEm), 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);',
     '  c += (gr - 0.5) * uGrain * (0.2 + dot(c, vec3(0.333)));',
     '  if (uWire > 0.5) c = uWireCol * (0.3 + 0.9 * max(max(c.r, c.g), c.b));',
@@ -1307,7 +1326,7 @@ var GFX = (function () {
     var lp = [], lc = [], lr = [], i;
     for (i = 0; i < 6; i++) { lp.push(V3(0, -50, 0)); lc.push(V3(0, 0, 0)); lr.push(1); }
     shared = {
-      uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr },
+      uAmb: { value: V3(0.1, 0.1, 0.12) }, uKey: { value: V3(0.5, 0.5, 0.55) }, uLPos: { value: lp }, uLCol: { value: lc }, uLRad: { value: lr }, uDark: { value: 0 }, uFlash: { value: 0 }, uBox: { value: new THREE.Vector4(0, 1, 0, 1) }, uBall: { value: new THREE.Vector4(0, 0, 0, 1) }, uBallCol: { value: V3(1.25, 1.1, 0.85) },
       uFogNear: { value: 12 }, uFogFar: { value: 40 }, uFogCol: { value: new THREE.Color(0x050507) }, uWire: { value: 0 }, uWireCol: { value: V3(0.3, 0.7, 1) }, uGr: { value: Math.min(1, 1 / (0.75 * PR)) }, uGrain: { value: 0.04 }
     };
     worldMat = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: WORLD_VS, fragmentShader: WORLD_FS });
@@ -2876,6 +2895,11 @@ var GFX = (function () {
 
     // camera
     var f = s.focus || w.tee, portrait = aspect < 1, back = portrait ? 8.2 : 6.8, hgt = portrait ? 8.8 : 7.4, lead = portrait ? 2.3 : 1.2, dp, dl;
+    // the Underside is played in the dark: once the hole has been shown the lights go out, and the green is lit only by the ball, the cup, and a flash off every bank
+    hole.darkT = (hole.darkT || 0) + (cam.tour || cam.fall || cam.mode !== 'play' ? 0 : dt); hole.flash = (hole.flash || 0) * Math.exp(-dt * 2.4);
+    shared.uDark.value = w.back ? clamp((hole.darkT - 1.8) / 1.5, 0, 1) * (1 - day) : 0; shared.uFlash.value = hole.flash;
+    shared.uBox.value.set(0.4, w.w - 0.4, 0.4, w.h - 0.4); shared.uBall.value.set(f.x, (f.y !== undefined ? f.y : floorAt(w, f.x, f.z)) + 0.8, f.z, 4.4);
+    if (w.back) { hgt *= 0.5; lead += 1.2; back = lead + 5.6; }   // and from low down, looking up the hole at the city
     // chase camera: while the ball rolls the view drops in behind it and turns with it; it lifts on a jump, pushes in near the cup, and climbs back out to aim
     var rolling = cam.mode === 'play' && f.vx !== undefined && !f.stopped, fv = rolling ? Math.hypot(f.vx, f.vz) : 0, tch = reduced ? 0 : clamp((fv - 0.6) / 4.5, 0, 1);
     cam.ch = (cam.ch || 0) + (tch - (cam.ch || 0)) * (1 - Math.exp(-(tch > (cam.ch || 0) ? 3.2 : 1.6) * dt));
@@ -3134,7 +3158,7 @@ var GFX = (function () {
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { flash: function (k) { if (hole) hole.flash = Math.min(1.1, (hole.flash || 0) + k); }, init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();
 
 'use strict';
@@ -3611,7 +3635,7 @@ var SND = (function () {
   function shoot(ang, pw) {
     var h = G.h, m = G.run.mods, v = shotSpeed(h.world.bonus ? 0.7 + 0.3 * pw : pw, m);   // a mini game lane is long: any pull reaches the far end, a harder one goes deeper
     var wait = h.t - (h.restT || 0); G.run.pace = clamp((G.run.pace || 0) * 0.6 + clamp((4.5 - wait) / 3.5, -1, 1) * 0.4, -1, 1); SND.setPace(G.run.pace);   // quick shots push the groove on, long looks let it settle
-    h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
+    GFX.flash(0.4); h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
     h.strokeT = 0; h.sinkT = 0; h.printer = 0; h.pin = 0; h.boosts = m.boost; h.hops = m.hop; h.banks = 0; h.rackSwing = [];
     h.balls = [newBall(h.pos.x, h.pos.z, Math.cos(ang) * v, Math.sin(ang) * v, m)];
     for (var k = 1; k <= m.twin; k++) {
@@ -3640,9 +3664,9 @@ var SND = (function () {
     var h = G.h, m = G.run.mods, ev = h.ctx.events, C = GFX.COL;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
-      if (e.type === 'bank') { SND.play('bank', e.s); GFX.burst(e.x, 0.1, e.z, C.bone, 2, 1.2, 1); if (++h.banks >= 6) S.flags.walls6 = true; if (m.printer && h.printer < 3 * m.printer) { h.printer++; earn(1); GFX.burst(e.x, 0.2, e.z, C.amber, 3, 1, 2.5); } }
-      else if (e.type === 'bumper') { SND.play('bumper'); S.stats.bump++; GFX.burst(e.x, 0.2, e.z, C.amber, 6, 2, 2); if (m.pinball && h.pin < 4 * m.pinball) { h.pin++; earn(1); } }
-      else if (e.type === 'bar') SND.play('bar');
+      if (e.type === 'bank') { GFX.flash(0.45); SND.play('bank', e.s); GFX.burst(e.x, 0.1, e.z, C.bone, 2, 1.2, 1); if (++h.banks >= 6) S.flags.walls6 = true; if (m.printer && h.printer < 3 * m.printer) { h.printer++; earn(1); GFX.burst(e.x, 0.2, e.z, C.amber, 3, 1, 2.5); } }
+      else if (e.type === 'bumper') { GFX.flash(0.9); SND.play('bumper'); S.stats.bump++; GFX.burst(e.x, 0.2, e.z, C.amber, 6, 2, 2); if (m.pinball && h.pin < 4 * m.pinball) { h.pin++; earn(1); } }
+      else if (e.type === 'bar') { GFX.flash(0.5); SND.play('bar'); }
       else if (e.type === 'pin') {
         GFX.knockPin(e.i, e.dx, e.dz, e.s); SND.play('pin'); S.stats.pins++; GFX.burst(e.x, 0.3, e.z, C.bone, 7, 2.2, 3);
         if (h.pinTick % 2 === 0) SND.layer(h.layers = (h.layers || 0) + 1);   // pins wake the track: every second one adds a layer for the rest of the hole
@@ -3650,7 +3674,7 @@ var SND = (function () {
         h.rackSwing[e.rack] = (h.rackSwing[e.rack] || 0) + 1;
         if (h.rackSwing[e.rack] === h.rackTotal[e.rack]) { h.strikes++; S.flags.strike = true; earn(2); SND.play('strike'); SND.layer(h.layers = (h.layers || 0) + 2); GFX.burst(e.x, 0.4, e.z, C.red, 26, 3, 5); }
       }
-      else if (e.type === 'splash') { SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
+      else if (e.type === 'splash') { GFX.flash(0.7); SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
       else if (e.type === 'skip') { SND.play('skip'); GFX.burst(e.x, 0.05, e.z, C.splash, 5, 1.2, 2); }
       else if (e.type === 'ticket') { SND.play('ticket'); GFX.burst(e.x, 0.25, e.z, C.amber, 9, 1.6, 3); earn(1); SND.layer(h.layers = (h.layers || 0) + 1); }   // every ticket adds a layer to the track for the rest of the hole
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }

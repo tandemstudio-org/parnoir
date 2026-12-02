@@ -105,6 +105,20 @@ function bonusWorld(kind, seed) {
   else if (kind === 'jump') w.zones = [band(cz + 1, cz + 2, 40), band(cz + 2, cz + 3, 30), band(cz + 3, cz + 4.2, 20), band(cz + 4.2, cz + 6, 10)];
   return w;
 }
+/* the Underside plays a hole from the other end: the whole green is turned end for end, the tee goes where the cup was and the cup where the tee was.
+   Slopes and currents that ran toward the old cup now run toward the new tee, and a drop the ball used to roll off is now a wall to get round */
+function flipWorld(w) {
+  var W = w.w, H = w.h, i, j, t, PS = [0, 2, 1, 3, 4];
+  [w.cells, w.push, w.jump, w.flow, w.lo, w.hi].forEach(function (a) {
+    if (!a) return;
+    for (j = 0; j < (H >> 1); j++) for (i = 0; i < W; i++) { var p = j * W + i, q = (H - 1 - j) * W + i; t = a[p]; a[p] = a[q]; a[q] = t; }
+  });
+  for (i = 0; i < W * H; i++) { w.push[i] = PS[w.push[i]]; w.flow[i] = PS[w.flow[i]]; if (w.lo) { t = w.lo[i]; w.lo[i] = w.hi[i]; w.hi[i] = t; } }
+  [w.bumpers, w.bars, w.pins, w.tickets, [w.tee, w.cup]].forEach(function (l) { l.forEach(function (o) { o.z = H - o.z; }); });
+  w.bars.forEach(function (b) { if (b.kind === 'flip') { b.a0 = -b.a0; b.a1 = -b.a1; } else { b.speed = -b.speed; b.phase = -b.phase; } });
+  w.pipes = w.pipes.map(function (p) { return { x: p.ox, z: H - p.oz, ox: p.x, oz: H - p.z, dx: 0, dz: -1 }; });
+  t = w.tee; w.tee = w.cup; w.cup = t;
+}
 function genCourse(cfg, seed) {
   for (var a = 0; a < 14; a++) { var w = tryGen(cfg, (seed + a * 7919) | 0, a); if (w) return w; }
   return tryGen({ theme: cfg.theme, hole: 0, d: 0, plain: true }, 12345, 0);
@@ -115,7 +129,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, pieces: stack };
+  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, back: !!cfg.back, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -154,6 +168,7 @@ function tryGen(cfg, seed, attempt) {
     });
   }
   if (!world.tee || !world.cup) return null;
+  if (cfg.back) flipWorld(world);
   world.dist = bfs(world);
   if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8 && !cfg.bonus) return null;
   // prize holes get a second, smaller cup off the main line near the far end. The par bot ignores it

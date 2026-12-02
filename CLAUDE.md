@@ -146,6 +146,13 @@ These came from direct feedback. Do not undo them without asking.
 - The way in is on the map: once the Summit is cleared (or under `?test` / unlock all), each place's caption has a small moon button (`data-flip`, `townUnder` in `game.js`). It turns the caption over to that place's Underside: red name, its own stars and best, PLAY, or `CLEAR <the one before>` if locked.
 - Not done: holes are harder layouts, not true mirrors played cup to tee. The map itself does not change when flipped. The eclipse is built but has NOT been seen in any screenshot: the cameras look down, the horizon sits at the top of the screen and the peaks hide the disc (it now sits at the old sun's spot, scale 1.6). It needs placing where the play camera sees it, or a camera move that looks up at it. None of it has been seen on a phone or heard by a person.
 
+## Underside rethink, Roadside prototype (2026-12-02)
+
+- Tanner on the seven Underside worlds: "too/so similar to the primary world", maybe "too boring for the player". He chose to try, on Roadside only, backwards plus looking up plus lit by the ball. The other six are unchanged until he has played it.
+- `back: true` on the `u_road` entry in `UNDER`. `flipWorld()` in `core.js` turns the finished green end for end before the reach check: tee where the cup was, cup where the tee was, slopes, currents, ramps, pipes and bars turned with it. Layouts the ball cannot finish this way are thrown out by the usual checks.
+- `render.js`, when `world.back`: the play camera sits at half height and looks up the hole, so the city fills the top of the screen. About two seconds after the hole is shown the lights go out (`uDark`, only inside the green's box `uBox`): the green is lit by the ball (`uBall`, radius 4.4), the cup light, glowing things (caution dashes, tickets, flags), and `GFX.flash(k)`, which `game.js` calls on every shot, bank, bumper, bar and splash.
+- Not judged by a person yet: whether aiming from the low camera feels right (the drag angle is still the world angle), whether it is too dark on a phone, and whether flipped holes are fun. Weak gravity toward the sky was not tried.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.

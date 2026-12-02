@@ -142,7 +142,7 @@
   function shoot(ang, pw) {
     var h = G.h, m = G.run.mods, v = shotSpeed(h.world.bonus ? 0.7 + 0.3 * pw : pw, m);   // a mini game lane is long: any pull reaches the far end, a harder one goes deeper
     var wait = h.t - (h.restT || 0); G.run.pace = clamp((G.run.pace || 0) * 0.6 + clamp((4.5 - wait) / 3.5, -1, 1) * 0.4, -1, 1); SND.setPace(G.run.pace);   // quick shots push the groove on, long looks let it settle
-    h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
+    GFX.flash(0.4); h.strokes++; G.run.strokes++; h.phase = 'rolling'; h.origin = { x: h.pos.x, z: h.pos.z };
     h.strokeT = 0; h.sinkT = 0; h.printer = 0; h.pin = 0; h.boosts = m.boost; h.hops = m.hop; h.banks = 0; h.rackSwing = [];
     h.balls = [newBall(h.pos.x, h.pos.z, Math.cos(ang) * v, Math.sin(ang) * v, m)];
     for (var k = 1; k <= m.twin; k++) {
@@ -171,9 +171,9 @@
     var h = G.h, m = G.run.mods, ev = h.ctx.events, C = GFX.COL;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
-      if (e.type === 'bank') { SND.play('bank', e.s); GFX.burst(e.x, 0.1, e.z, C.bone, 2, 1.2, 1); if (++h.banks >= 6) S.flags.walls6 = true; if (m.printer && h.printer < 3 * m.printer) { h.printer++; earn(1); GFX.burst(e.x, 0.2, e.z, C.amber, 3, 1, 2.5); } }
-      else if (e.type === 'bumper') { SND.play('bumper'); S.stats.bump++; GFX.burst(e.x, 0.2, e.z, C.amber, 6, 2, 2); if (m.pinball && h.pin < 4 * m.pinball) { h.pin++; earn(1); } }
-      else if (e.type === 'bar') SND.play('bar');
+      if (e.type === 'bank') { GFX.flash(0.45); SND.play('bank', e.s); GFX.burst(e.x, 0.1, e.z, C.bone, 2, 1.2, 1); if (++h.banks >= 6) S.flags.walls6 = true; if (m.printer && h.printer < 3 * m.printer) { h.printer++; earn(1); GFX.burst(e.x, 0.2, e.z, C.amber, 3, 1, 2.5); } }
+      else if (e.type === 'bumper') { GFX.flash(0.9); SND.play('bumper'); S.stats.bump++; GFX.burst(e.x, 0.2, e.z, C.amber, 6, 2, 2); if (m.pinball && h.pin < 4 * m.pinball) { h.pin++; earn(1); } }
+      else if (e.type === 'bar') { GFX.flash(0.5); SND.play('bar'); }
       else if (e.type === 'pin') {
         GFX.knockPin(e.i, e.dx, e.dz, e.s); SND.play('pin'); S.stats.pins++; GFX.burst(e.x, 0.3, e.z, C.bone, 7, 2.2, 3);
         if (h.pinTick % 2 === 0) SND.layer(h.layers = (h.layers || 0) + 1);   // pins wake the track: every second one adds a layer for the rest of the hole
@@ -181,7 +181,7 @@
         h.rackSwing[e.rack] = (h.rackSwing[e.rack] || 0) + 1;
         if (h.rackSwing[e.rack] === h.rackTotal[e.rack]) { h.strikes++; S.flags.strike = true; earn(2); SND.play('strike'); SND.layer(h.layers = (h.layers || 0) + 2); GFX.burst(e.x, 0.4, e.z, C.red, 26, 3, 5); }
       }
-      else if (e.type === 'splash') { SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
+      else if (e.type === 'splash') { GFX.flash(0.7); SND.play('splash'); S.stats.wet++; GFX.burst(e.x, 0.05, e.z, C.splash, 14, 1.6, 3.5); }
       else if (e.type === 'skip') { SND.play('skip'); GFX.burst(e.x, 0.05, e.z, C.splash, 5, 1.2, 2); }
       else if (e.type === 'ticket') { SND.play('ticket'); GFX.burst(e.x, 0.25, e.z, C.amber, 9, 1.6, 3); earn(1); SND.layer(h.layers = (h.layers || 0) + 1); }   // every ticket adds a layer to the track for the rest of the hole
       else if (e.type === 'split') { SND.play('split'); GFX.burst(e.x, 0.15, e.z, C.bone, 6, 2, 2); }
