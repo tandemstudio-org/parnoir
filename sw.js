@@ -1,6 +1,6 @@
 // Par Noir service worker. It lets the game open from the home screen with no signal.
 // The page itself is always fetched fresh when there is a connection, so a new build is never hidden behind an old cached one.
-const CACHE = 'parnoir-v1';
+const CACHE = 'parnoir-v2';
 const SHELL = ['./', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

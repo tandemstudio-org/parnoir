@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Par Noir icon">
 <rect width="512" height="512" fill="#131316"/>
-<path d="M0 512L0 372L372 0L512 0L512 140L140 512z" fill="#1d1d22"/>
-<path d="M118 388L330 176L432 176L210 398z" fill="#000000"/>
-<circle cx="186" cy="326" r="104" fill="#f2ede3"/>
-<path d="M179 326v-250h14v250z" fill="#f2ede3"/>
-<path d="M193 76l120 38l-120 38z" fill="#e5262e"/>
+<path d="M206 0L306 0L560 512L-48 512z" fill="#1f1f25"/>
+<ellipse cx="256" cy="372" rx="236" ry="100" fill="#8c8a86"/>
+<ellipse cx="318" cy="366" rx="74" ry="30" fill="#000000"/>
+<path d="M310 84h16v284h-16z" fill="#f2ede3"/>
+<path d="M326 84l132 50l-132 50z" fill="#e5262e"/>
+<path d="M150 410L300 452L320 428L190 372z" fill="#000000"/>
+<circle cx="156" cy="356" r="62" fill="#f2ede3"/>
 </svg>
