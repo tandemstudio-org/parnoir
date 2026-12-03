@@ -336,25 +336,33 @@ html.fl .ov, html.fl #hud { opacity: 0; }
      'm' a mound and 'u' a hollow: rolling ground, a round swell about a cell and a half across that leans the ball downhill. 'U' is the cup at the bottom of a shallow hollow
      '5' '6' '8' '9'  a cut corner: half the cell is solid and its face runs at 45 degrees. The solid half is top-left, top-right, bottom-left, bottom-right
                       (top is the cup end). Put a wall, a block or the edge on both solid sides
+     'k' a boulder: a round rock that fills most of its cell and does not kick
      'n' 's' 'e' 'w'  a current: a shallow channel that carries the ball north (toward the cup), south, east (right) or west, even from rest
    An optional `lift` list, the same shape as `rows`, raises the floor: '0'-'9' a flat floor that many levels up (a level is LEV in core.js),
    'a'-'d' a ramp rising 1-4 levels toward the cup from the cell below it, 'A'-'D' a ramp falling. A ball rolls off any edge that drops away,
    and a raised edge is a wall. Both end rows of a piece stay at level 0 so pieces still join
    d is difficulty from 0 to 1. Pieces are dealt in rising order of d across the nine holes. ===== */
 var CHUNKS = {
-  /* ---- Planet Nine, the Launch Pad: rolling ground and cut corners. Nothing here is square ---- */
-  teeRound: { kind: 'tee', d: 0, rows: ['  ...  ', ' 5.T.6 ', ' 8...9 '] },
-  cupRound: { kind: 'cup', d: 0, rows: ['  5.6  ', ' 5...6 ', ' ..O.. ', ' 8...9 ', '  ...  '] },
-  cupBowl: { kind: 'cup', d: 0.15, rows: [' 5...6 ', ' ..... ', ' ..U.. ', ' ..... ', ' 8...9 ', '  ...  '] },
-  cupRise: { kind: 'cup', d: 0.5, rows: [' 5...6 ', ' ..O.. ', ' ..... ', ' ...m. ', ' 8...9 ', '  ...  '] },
-  swell: { d: 0.08, rows: ['  ...  ', ' 5...6 ', ' ....t ', ' .m... ', ' ..... ', ' 8...9 ', '  ...  '] },
-  bank: { d: 0.18, rows: ['  ...  ', ' 5...6 ', ' .###. ', ' ..... ', ' 8...9 ', '  ...  '] },
-  crater: { d: 0.25, rows: ['  ...  ', ' 5.#.6 ', ' ..... ', ' .tu.. ', ' ..... ', ' 8...9 ', '  ...  '] },
-  dunes: { d: 0.35, rows: ['  ...  ', ' ....6 ', ' .m... ', ' ..... ', ' ...m. ', ' 8.... ', '  ...  '] },
-  tanks: { d: 0.4, rows: ['  ...  ', ' 5...6 ', ' .b... ', ' ...u. ', ' .b..t ', ' 8...9 ', '  ...  '] },
-  ridge: { d: 0.5, rows: ['  ...  ', ' 5...6 ', ' ..#.. ', ' .m.m. ', ' ..... ', ' 8...9 ', '  ...  '] },
-  blast: { d: 0.55, rows: ['  ...  ', ' 5..~~ ', ' ...~~ ', ' .m... ', ' ....9 ', '  ...  '] },
-  craters: { d: 0.6, rows: ['  ...  ', ' 5...6 ', ' .u.#. ', ' ..... ', ' .#.u. ', ' 8...9 ', '  ...  '] },
+  /* ---- Planet Nine, the Launch Pad: round pads joined by short necks, rolling ground, boulders. Nothing here is square, and nothing gives a straight putt at the cup.
+     The deck is `round`, so the generator sweeps every outside corner into a curve: keep the four corner cells of a room (two by two) free of things ---- */
+  teeRound: { kind: 'tee', d: 0, rows: ['  ...  ', ' ..... ', ' ..T.. ', ' ..... '] },
+  cupRound: { kind: 'cup', d: 0, rows: ['.......', '.......', '...O...', '.......', '...k...', '.......', '  ...  '] },
+  cupBowl: { kind: 'cup', d: 0.15, rows: ['.......', '.......', '...U...', '.......', '..k.k..', '.......', '  ...  '] },
+  cupGuard: { kind: 'cup', d: 0.35, rows: ['.......', '...k...', '..kOk..', '.......', '.......', '  ...  '] },
+  cupRise: { kind: 'cup', d: 0.5, rows: ['.......', '.......', '...O...', '..m....', '....k..', '.......', '  ...  '] },
+  cupMoat: { kind: 'cup', d: 0.65, rows: ['.......', '..k.k..', '.k.O.k.', '..k.k..', '.......', '.......', '  ...  '] },
+  swell: { d: 0.08, rows: ['  ...  ', '.......', '...k...', '....t..', '..m....', '.......', '  ...  '] },
+  bank: { d: 0.16, rows: ['  ...  ', '.......', '.......', '..kkk..', '.......', '.......', '  ...  '] },
+  saddle: { d: 0.22, rows: ['  ...  ', '.......', '...k...', '.u...m.', '.......', '.......', '  ...  '] },
+  crater: { d: 0.28, rows: ['  ...  ', '.......', '...k...', '..tu...', '.......', '.......', '  ...  '] },
+  dunes: { d: 0.34, rows: ['  ...  ', '.......', '....m..', '...k...', '..m....', '.......', '  ...  '] },
+  gate: { d: 0.4, rows: ['  ...  ', '.......', '.......', 'kk.kkkk', '....m..', '.......', '  ...  '] },
+  tanks: { d: 0.44, rows: ['  ...  ', '.......', '..b.b..', '...u...', '..b.b..', '.......', '  ...  '] },
+  orbit: { d: 0.5, rows: ['  ...  ', '.......', '...k...', '.tkkk..', '...k...', '.......', '  ...  '] },
+  ridge: { d: 0.54, rows: ['  ...  ', '.......', '...k...', '..m.m..', '.......', '.......', '  ...  '] },
+  slalom: { d: 0.58, rows: ['  ...  ', '.......', '..kk...', '.....t.', '...kk..', '.u.....', '.......', '  ...  '] },
+  pond: { d: 0.62, rows: ['  ...  ', '.......', '..~~~..', '..~~~..', '.....m.', '.......', '  ...  '] },
+  craters: { d: 0.68, rows: ['  ...  ', '.......', '..u.k..', '.......', '..k.u..', '.......', '  ...  '] },
   /* ---- tee and cup pieces ---- */
   tee: { kind: 'tee', d: 0, rows: ['  ...  ', '  .T.  ', '  ...  '] },
   teeSide: { kind: 'tee', d: 0.2, rows: [' ..... ', ' .T... ', ' ..... '] },
@@ -454,7 +462,7 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
-  pad: { tees: ['teeRound'], mids: ['swell', 'bank', 'funnel', 'crater', 'ricochet', 'dunes', 'tanks', 'sandtrap', 'ridge', 'sbend', 'blast', 'craters', 'needle', 'split'], cups: ['cupRound', 'cupBowl', 'cupFunnel', 'cupRise', 'cupBehind', 'cupIsland'] },
+  pad: { round: true, tees: ['teeRound'], mids: ['swell', 'bank', 'saddle', 'crater', 'dunes', 'gate', 'tanks', 'orbit', 'ridge', 'slalom', 'pond', 'craters'], cups: ['cupRound', 'cupBowl', 'cupGuard', 'cupRise', 'cupMoat'] },
   west: { mids: ['flat', 'funnel', 'corral', 'ricochet', 'saloon', 'sandtrap', 'sbend', 'twoflats', 'mesa', 'split', 'trough', 'needle', 'kicker', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
@@ -630,6 +638,7 @@ function tryGen(cfg, seed, attempt) {
       else if (k === 'm' || k === 'u') (world.hills = world.hills || []).push({ x: cx, z: cz, r: k === 'm' ? 1.7 : 1.9, h: k === 'm' ? 0.3 : -0.3 });
       else if (k === 'b') world.bumpers.push({ x: cx, z: cz, r: 0.3 });
       else if (k === 'o') world.bumpers.push({ x: cx, z: cz, r: 0.14 });
+      else if (k === 'k') world.bumpers.push({ x: cx, z: cz, r: 0.44, rock: true });   // a boulder: round, and it does not kick
       else if (k === '+') world.bars.push({ kind: 'spin', x: cx, z: cz, lo: -1.2, hi: 1.2, hw: 0.08, phase: rng() * 6.28, speed: (rng() < 0.5 ? -1 : 1) * (1.1 + 0.9 * d) });
       else if (k === 'S') world.bars.push({ kind: 'slide', x: cx, z: cz, lo: -1, hi: 1, hw: 0.11, amp: 1.5, phase: rng() * 6.28, speed: 0.75 + 0.45 * d });
       else if (k === 'L') world.bars.push({ kind: 'flip', x: gi + 0.05, z: cz, lo: 0, hi: 1.15, hw: 0.09, a0: -0.5, a1: 0.45, period: 2.6, off: off });
@@ -656,6 +665,27 @@ function tryGen(cfg, seed, attempt) {
     });
   }
   if (!world.tee || !world.cup) return null;
+  /* round rooms: where a place asks for it (`round` on its deck), every outside corner of the green is swept into a quarter circle, two cells across where
+     the room is big enough and one where it is not. `cut` marks the cells a curve passes through; the ball banks off the curve, not the square corner */
+  world.cut = new Uint8Array(W * H); world.fillets = [];
+  if (HL.DECKS[theme] && HL.DECKS[theme].round && !cfg.bonus) {
+    var vd = function (a, b) { return a < 0 || b < 0 || a >= W || b >= H || cells[b * W + a] === T.VOID; };
+    var plain = function (a, b) { var q2 = b * W + a; return !vd(a, b) && cells[q2] === T.GRASS && !push[q2] && !flow[q2] && !jump[q2] && !diag[q2] && !world.cut[q2] && (!lo || lo[q2] === hi[q2]); };
+    var things = world.bumpers.concat(world.pins, world.tickets, world.bars, [world.tee, world.cup]); world.pipes.forEach(function (p) { things.push(p, { x: p.ox, z: p.oz }); });
+    for (var fj = 0; fj < H; fj++) for (var fi = 0; fi < W; fi++) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (sg) {
+      var sx = sg[0], sz = sg[1], dx = -sx, dz = -sz;
+      for (var rho = 2; rho >= 1; rho--) {
+        var ok = true, a, b;
+        for (a = 0; a < rho && ok; a++) { if (!vd(fi + a * dx, fj + sz) || !vd(fi + sx, fj + a * dz) || vd(fi + rho * dx, fj + a * dz) || vd(fi + a * dx, fj + rho * dz)) ok = false; for (b = 0; b < rho && ok; b++) if (!plain(fi + a * dx, fj + b * dz)) ok = false; }
+        if (!ok) continue;
+        var kx = dx > 0 ? fi : fi + 1, kz = dz > 0 ? fj : fj + 1, x0 = Math.min(kx, kx + dx * rho), x1 = Math.max(kx, kx + dx * rho), z0 = Math.min(kz, kz + dz * rho), z1 = Math.max(kz, kz + dz * rho);
+        if (things.some(function (o) { return o.x > x0 - 0.2 && o.x < x1 + 0.2 && o.z > z0 - 0.2 && o.z < z1 + 0.2 && Math.hypot(o.x - (kx + dx * rho), o.z - (kz + dz * rho)) > rho - 0.75; })) continue;
+        for (a = 0; a < rho; a++) for (b = 0; b < rho; b++) world.cut[(fj + b * dz) * W + fi + a * dx] = 1;
+        world.fillets.push({ x: kx, z: kz, cx: kx + dx * rho, cz: kz + dz * rho, r: rho, dx: dx, dz: dz });
+        break;
+      }
+    });
+  }
   if (cfg.back) flipWorld(world);
   world.dist = bfs(world);
   if (world.dist[Math.floor(world.tee.z) * W + Math.floor(world.tee.x)] > 1e8 && !cfg.bonus) return null;
@@ -663,7 +693,7 @@ function tryGen(cfg, seed, attempt) {
   if (cfg.cup2) {
     var best2 = null, bs2 = -1;
     for (var cj = 1; cj < H - 1; cj++) for (var ci = 1; ci < W - 1; ci++) {
-      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || flow[cid] || jump[cid] || diag[cid] || dd < 3 || dd > 7 || Math.abs(hillAt(world, ci + 0.5, cj + 0.5)) > 0.02) continue;
+      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || flow[cid] || jump[cid] || diag[cid] || world.cut[cid] || dd < 3 || dd > 7 || Math.abs(hillAt(world, ci + 0.5, cj + 0.5)) > 0.02) continue;
       var x2 = ci + 0.5, z2 = cj + 0.5, okc = true;
       world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x2, b.z - z2) < b.r + 0.5) okc = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.5) okc = false; });
       world.pipes.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.9 || Math.hypot(p.ox - x2, p.oz - z2) < 0.9) okc = false; });
@@ -677,7 +707,7 @@ function tryGen(cfg, seed, attempt) {
   var nT = 3 + (world.big ? 2 : 0), tries = 0;
   while (world.tickets.length < nT && tries++ < 200) {
     var ti = Math.floor(rng() * W), tj = Math.floor(rng() * H), tid = tj * W + ti;
-    if (cells[tid] !== T.GRASS || push[tid] || flow[tid] || jump[tid] || diag[tid] || world.dist[tid] > 1e8) continue;
+    if (cells[tid] !== T.GRASS || push[tid] || flow[tid] || jump[tid] || diag[tid] || world.cut[tid] || world.dist[tid] > 1e8) continue;
     var tx = ti + 0.3 + rng() * 0.4, tz = tj + 0.3 + rng() * 0.4, ok = Math.hypot(tx - world.tee.x, tz - world.tee.z) > 0.9 && Math.hypot(tx - world.cup.x, tz - world.cup.z) > 0.7;
     world.tickets.forEach(function (t) { if (Math.hypot(t.x - tx, t.z - tz) < 1.1) ok = false; });
     world.bumpers.forEach(function (b) { if (Math.hypot(b.x - tx, b.z - tz) < b.r + 0.3) ok = false; });
@@ -689,7 +719,7 @@ function tryGen(cfg, seed, attempt) {
   if (cfg.cup3) {
     var best3 = null, bs3 = -1;
     for (var hj = 1; hj < H - 1; hj++) for (var hi3 = 0; hi3 < W; hi3++) {
-      var hid = hj * W + hi3; if (cells[hid] !== T.GRASS || push[hid] || flow[hid] || jump[hid] || diag[hid] || Math.abs(hillAt(world, hi3 + 0.5, hj + 0.5)) > 0.02 || world.dist[hid] > 1e8 || (lo && lo[hid] !== hi[hid])) continue;
+      var hid = hj * W + hi3; if (cells[hid] !== T.GRASS || push[hid] || flow[hid] || jump[hid] || diag[hid] || world.cut[hid] || Math.abs(hillAt(world, hi3 + 0.5, hj + 0.5)) > 0.02 || world.dist[hid] > 1e8 || (lo && lo[hid] !== hi[hid])) continue;
       var x3 = hi3 + 0.5, z3 = hj + 0.5, ok3 = Math.hypot(x3 - world.tee.x, z3 - world.tee.z) > 2 && Math.hypot(x3 - world.cup.x, z3 - world.cup.z) > 2 && !(world.cup2 && Math.hypot(x3 - world.cup2.x, z3 - world.cup2.z) < 1.5) && !(world.prize && Math.hypot(x3 - world.prize.x, z3 - world.prize.z) < 1);
       world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x3, b.z - z3) < b.r + 0.5) ok3 = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x3, p.z - z3) < 0.5) ok3 = false; });
       world.pipes.forEach(function (p) { if (Math.hypot(p.x - x3, p.z - z3) < 0.9 || Math.hypot(p.ox - x3, p.oz - z3) < 0.9) ok3 = false; });
@@ -881,6 +911,12 @@ function stepBall(ctx, b, dt) {
     if (sg < 0 && b.x > i && b.x < i + 1 && b.z > j && b.z < j + 1) { b.x += kx * 0.7071 * (R - sg); b.z += kz * 0.7071 * (R - sg); bounce(ctx, b, kx * 0.7071, kz * 0.7071, 0, 0, 'wall'); }
     else if (sd < R && sd > 1e-9 && sg >= 0) { b.x += sx / sd * (R - sd); b.z += sz / sd * (R - sd); bounce(ctx, b, sx / sd, sz / sd, 0, 0, 'wall'); }
   }
+  // a rounded corner: the ball stays inside the quarter circle
+  if (w.fillets) for (i = 0; i < w.fillets.length; i++) {
+    var fl2 = w.fillets[i], fx = b.x - fl2.cx, fz = b.z - fl2.cz; if (fx * fl2.dx >= 0 || fz * fl2.dz >= 0 || Math.abs(fx) > fl2.r + R || Math.abs(fz) > fl2.r + R) continue;
+    var fd = Math.hypot(fx, fz); if (fd <= fl2.r - R) continue;
+    b.x -= fx / fd * (fd - (fl2.r - R)); b.z -= fz / fd * (fd - (fl2.r - R)); bounce(ctx, b, -fx / fd, -fz / fd, 0, 0, 'wall');
+  }
   if (w.lo) {
     // height: stay on the floor, leave it at a ledge or a ramp lip, fall, land
     var fl = floorAt(w, b.x, b.z);
@@ -903,7 +939,7 @@ function stepBall(ctx, b, dt) {
       var u2 = w.bumpers[i], bx = b.x - u2.x, bz = b.z - u2.z, bd = Math.hypot(bx, bz);
       if (bd < u2.r + R && bd > 1e-6) {
         b.x += bx / bd * (u2.r + R - bd); b.z += bz / bd * (u2.r + R - bd);
-        bounce(ctx, b, bx / bd, bz / bd, 0, 0, 'bumper');
+        bounce(ctx, b, bx / bd, bz / bd, 0, 0, u2.rock ? 'wall' : 'bumper');
       }
     }
     hitBars(ctx, b);
@@ -1078,7 +1114,7 @@ var COURSES = [
   {
     /* set two, Planet Nine: a cheap 1950s space picture shot overnight on the Back Lot. The rule for the whole set is that gravity pulls.
        The Launch Pad is scene one. Its idea is rolling ground: mounds and hollows ('m', 'u' in a piece) lean the ball, and the corners are cut */
-    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'summit',
+    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.66], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'summit',
     blurb: 'A plywood rocket on a pad that will not lie flat. The ground leans. Lean with it.',
     open: 'They built the rocket in a week. It looked like it knew.',
     lines: ['The countdown was on a loop and nobody had the heart to stop it.', 'The ground rolled like something under it was breathing.', 'Every hollow kept what fell into it.', 'The gantry was scaffolding with ambitions.',
@@ -1473,16 +1509,33 @@ var GFX = (function () {
   /* ---------- per-hole scene ---------- */
   /* a hole still to come, drawn plainly out in the lot: floor, rails, blocks and a flag. No lights of its own */
   // a hole drawn away from the one in play (the next holes, and the fly-over): the same layout you will play, with its heights, ramps, hazard edges, bumpers, arms, tickets and cups
+  /* a rounded corner of a green: the corner outside the curve is covered in the colour of the ground, and a rail follows the curve. yf gives the floor height */
+  function filletArc(st, neon, f, ox, oz, pal, nc, yf) {
+    var N = f.r > 1 ? 10 : 6, a0 = Math.atan2(-f.dz, -f.dx), q, th = 0.14, P = [], kx = ox + f.x, kz = oz + f.z, cx = ox + f.cx, cz = oz + f.cz;
+    var s0 = Math.atan2(0, -f.dx), s1 = Math.atan2(-f.dz, 0), d = s1 - s0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+    for (q = 0; q <= N; q++) { var an = s0 + d * q / N; P.push([Math.cos(an), Math.sin(an)]); }
+    var pt = function (u, rr, y) { var x = cx + u[0] * rr, z = cz + u[1] * rr; return [x, y + yf(x - ox, z - oz), z]; }, both = function (gb, a, b, c, e, col, em) { gb.quad(a, b, c, e, col, em); gb.quad(e, c, b, a, col, em); };
+    var ky = yf(f.x, f.z);
+    for (q = 0; q < N; q++) {
+      var u = P[q], v = P[q + 1];
+      both(st, [kx, 0.004 + ky, kz], pt(u, f.r, 0.004), pt(v, f.r, 0.004), pt(v, f.r, 0.004), pal.ground, 0);
+      both(st, pt(u, f.r, 0), pt(v, f.r, 0), pt(v, f.r, 0.16), pt(u, f.r, 0.16), pal.rail, 0);
+      both(st, pt(u, f.r, 0.16), pt(v, f.r, 0.16), pt(v, f.r + th, 0.16), pt(u, f.r + th, 0.16), pal.rail, 0);
+      both(st, pt(u, f.r + th, 0), pt(v, f.r + th, 0), pt(v, f.r + th, 0.16), pt(u, f.r + th, 0.16), pal.rail, 0);
+      if (neon) both(neon, pt(u, f.r + 0.05, 0.166), pt(v, f.r + 0.05, 0.166), pt(v, f.r + 0.09, 0.166), pt(u, f.r + 0.09, 0.166), nc, 1);
+    }
+  }
   function ghostHole(st, w, ox, oz, pal) {
     var W = w.w, H = w.h, c = w.cells, i, j, th = 0.14, G0 = -0.14, cau = [1.5, 1.0, 0.34], amb = [1.4, 0.92, 0.3];
     function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && c[b * W + a] !== T.VOID; }
+    function inr(a, b) { return ins(a, b) && !(w.cut && w.cut[b * W + a]); }
     function hf(a, b) { return w.hi && ins(a, b) ? w.hi[b * W + a] : 0; } function hn(a, b) { return w.lo && ins(a, b) ? w.lo[b * W + a] : 0; }
     function wet(a, b) { return ins(a, b) && c[b * W + a] === T.WATER; }
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
       var t = ins(i, j) ? c[j * W + i] : T.VOID, x = ox + i, z = oz + j;
       if (t === T.VOID) {
-        if (ins(i, j - 1)) { var e1 = hn(i, j - 1); st.box(x, G0, z, x + 1, 0.16 + e1, z + th, pal.rail, 0); } if (ins(i, j + 1)) { var e2 = hf(i, j + 1); st.box(x, G0, z + 1 - th, x + 1, 0.16 + e2, z + 1, pal.rail, 0); }
-        if (ins(i - 1, j)) { var e3 = Math.max(hf(i - 1, j), hn(i - 1, j)); st.box(x, G0, z, x + th, 0.16 + e3, z + 1, pal.rail, 0); } if (ins(i + 1, j)) { var e4 = Math.max(hf(i + 1, j), hn(i + 1, j)); st.box(x + 1 - th, G0, z, x + 1, 0.16 + e4, z + 1, pal.rail, 0); }
+        if (inr(i, j - 1)) { var e1 = hn(i, j - 1); st.box(x, G0, z, x + 1, 0.16 + e1, z + th, pal.rail, 0); } if (inr(i, j + 1)) { var e2 = hf(i, j + 1); st.box(x, G0, z + 1 - th, x + 1, 0.16 + e2, z + 1, pal.rail, 0); }
+        if (inr(i - 1, j)) { var e3 = Math.max(hf(i - 1, j), hn(i - 1, j)); st.box(x, G0, z, x + th, 0.16 + e3, z + 1, pal.rail, 0); } if (inr(i + 1, j)) { var e4 = Math.max(hf(i + 1, j), hn(i + 1, j)); st.box(x + 1 - th, G0, z, x + 1, 0.16 + e4, z + 1, pal.rail, 0); }
         continue;
       }
       var yf = hf(i, j), yn = hn(i, j), ramp = Math.abs(yf - yn) > 0.01, flow = t === T.GRASS && w.flow ? w.flow[j * W + i] : 0;
@@ -1493,7 +1546,7 @@ var GFX = (function () {
         if ((gb2[2] - ga[2]) * (gs[0] - ga[0]) - (gb2[0] - ga[0]) * (gs[2] - ga[2]) < 0) st.tri(ga, gs, gb2, pal.rail, 0); else st.tri(ga, gb2, gs, pal.rail, 0);
         st.quad([ga[0], 0, ga[2]], [gb2[0], 0, gb2[2]], gb2, ga, pal.rail, 0); st.quad([gb2[0], 0, gb2[2]], [ga[0], 0, ga[2]], ga, gb2, pal.rail, 0);
       }
-      var col = t === T.WATER ? pal.water : t === T.SAND ? pal.sand : t === T.SLICK ? pal.slick : flow ? mixc(pal.water, pal.turf[0], 0.35) : pal.turf[(i + j) & 1], dy = t === T.WATER ? -0.05 : 0;
+      var col = t === T.WATER ? pal.water : t === T.SAND ? pal.sand : t === T.SLICK ? pal.slick : flow ? mixc(pal.water, pal.turf[0], 0.35) : pal.turf[w.fillets && w.fillets.length ? 0 : (i + j) & 1], dy = t === T.WATER ? -0.05 : 0;
       if (ramp) col = mixc(col, COL.dark, 0.18);
       st.quad([x, yf + dy, z], [x, yn + dy, z + 1], [x + 1, yn + dy, z + 1], [x + 1, yf + dy, z], col, t === T.WATER ? 0.4 : flow ? 0.25 : 0);
       if (ramp) for (var tr = 1; tr < 4; tr++) { var ty = yf + (yn - yf) * tr / 4 + 0.004; st.quad([x + 0.08, ty, z + tr / 4 - 0.02], [x + 0.08, ty, z + tr / 4 + 0.02], [x + 0.92, ty, z + tr / 4 + 0.02], [x + 0.92, ty, z + tr / 4 - 0.02], COL.dark, 0); }
@@ -1512,7 +1565,8 @@ var GFX = (function () {
     }
     var fy = function (px, pz) { return floorAt(w, px, pz); };
     (w.hills || []).forEach(function (h) { if (h.h > 0) st.prism(ox + h.x, oz + h.z, h.r * 0.85, 0.003, h.h * 0.85, 10, mixc(pal.turf[0], COL.white, 0.1), 0, null, h.r * 0.2); else st.ring(ox + h.x, oz + h.z, h.r * 0.5, h.r * 0.56, 0.004, 12, mixc(pal.turf[0], COL.dark, 0.5), 0); });
-    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
+    (w.fillets || []).forEach(function (f) { filletArc(st, null, f, ox, oz, pal, null, function () { return 0; }); });
+    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); if (b.rock) { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.4, 6, pal.block, 0, mixc(pal.block, COL.white, 0.25), b.r * 0.6); return; } st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
     (w.bars || []).forEach(function (b) { var y = fy(b.x, b.z), an = b.kind === 'spin' ? b.phase : (b.a0 || 0), ca = Math.cos(an), sa = Math.sin(an), n = 6; st.prism(ox + b.x, oz + b.z, 0.12, y, y + 0.3, 8, COL.dark, 0);
       for (var q = 0; q < n; q++) { var u0 = b.lo + (b.hi - b.lo) * q / n, u1 = b.lo + (b.hi - b.lo) * (q + 1) / n, um = (u0 + u1) / 2, hl = (u1 - u0) / 2; st.box(ox + b.x + ca * um - Math.max(Math.abs(ca) * hl, b.hw), y + 0.08, oz + b.z + sa * um - Math.max(Math.abs(sa) * hl, b.hw), ox + b.x + ca * um + Math.max(Math.abs(ca) * hl, b.hw), y + 0.24, oz + b.z + sa * um + Math.max(Math.abs(sa) * hl, b.hw), q & 1 ? COL.dark : COL.bone, 0.1); } });
     (w.tickets || []).forEach(function (tk) { var y = fy(tk.x, tk.z); st.prism(ox + tk.x, oz + tk.z, 0.1, y + 0.16, y + 0.2, 4, amb, 1); });
@@ -1542,6 +1596,8 @@ var GFX = (function () {
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
     function rail(x0, z0, x1, z1, h) { st.box(x0, G0, z0, x1, h, z1, pal.rail, 0); sh(x0, z0, x1, z1, 0, h); }
     function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && cells[b * W + a] !== T.VOID; }
+    function inr(a, b) { return ins(a, b) && !(world.cut && world.cut[b * W + a]); }   // a cell a curve passes through has no straight rail beside it
+    var roundG = !!(world.fillets && world.fillets.length);
     function mesh(geo, mat) { var m = new THREE.Mesh(geo, mat); if (!geo.attributes.position.count) m.visible = false; grp.add(m); return m; }
     /* a glowing piece that switches on when the place is awake enough. mode: 0 steady, 1 flickers while off, 2 slow pulse */
     function glow(gb, at, lo, hi, mode) { var m = glowMat(lo); mesh(gb.geo(), m); hole.wakes.push({ mat: m, at: at, lo: lo, hi: hi, mode: mode || 0 }); return m; }
@@ -1577,16 +1633,16 @@ var GFX = (function () {
       var t = ins(i, j) ? cells[j * W + i] : T.VOID, mk = [st.p.length, neon.p.length, shd.p.length, wat.p.length];
       if (t === T.VOID) {
         if (pit) st.flat(i, j, i + 1, j + 1, G0 - 0.01, pal.ground, 0);
-        var L = ins(i - 1, j), R = ins(i + 1, j), U = ins(i, j - 1), D = ins(i, j + 1), nc = (i + j) & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl);
+        var L = inr(i - 1, j), R = inr(i + 1, j), U = inr(i, j - 1), D = inr(i, j + 1), nc = (i + j) & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl);
         if (U) { rail(i, j, i + 1, j + th, 0.16); neon.flat(i, j + 0.05, i + 1, j + 0.09, 0.166, nc, 1); }
         if (D) { rail(i, j + 1 - th, i + 1, j + 1, 0.16); neon.flat(i, j + 0.91, i + 1, j + 0.95, 0.166, nc, 1); }
         var za = j + (U ? th : 0), zb = j + 1 - (D ? th : 0);
         if (L) { rail(i, za, i + th, zb, 0.16); neon.flat(i + 0.05, za, i + 0.09, zb, 0.166, nc, 1); }
         if (R) { rail(i + 1 - th, za, i + 1, zb, 0.16); neon.flat(i + 0.91, za, i + 0.95, zb, 0.166, nc, 1); }
-        if (!U && !L && ins(i - 1, j - 1)) rail(i, j, i + th, j + th, 0.2);
-        if (!U && !R && ins(i + 1, j - 1)) rail(i + 1 - th, j, i + 1, j + th, 0.2);
-        if (!D && !L && ins(i - 1, j + 1)) rail(i, j + 1 - th, i + th, j + 1, 0.2);
-        if (!D && !R && ins(i + 1, j + 1)) rail(i + 1 - th, j + 1 - th, i + 1, j + 1, 0.2);
+        if (!U && !L && inr(i - 1, j - 1)) rail(i, j, i + th, j + th, 0.2);
+        if (!U && !R && inr(i + 1, j - 1)) rail(i + 1 - th, j, i + 1, j + th, 0.2);
+        if (!D && !L && inr(i - 1, j + 1)) rail(i, j + 1 - th, i + th, j + 1, 0.2);
+        if (!D && !R && inr(i + 1, j + 1)) rail(i + 1 - th, j + 1 - th, i + 1, j + 1, 0.2);
       } else if (t === T.BLOCK) {
         st.box(i, 0, j, i + 1, 0.42, j + 1, pal.block, 0, COL.bone); sh(i, j, i + 1, j + 1, 0, 0.42);
       } else if (t === T.WATER) {
@@ -1602,7 +1658,7 @@ var GFX = (function () {
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
       } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
       } else if (theme === 'bowl' || theme === 'u_bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
-      } else turfCell(i, j, pal.turf[(i + j) & 1]);
+      } else turfCell(i, j, roundG ? pal.turf[0] : pal.turf[(i + j) & 1]);
       var pu = t === T.GRASS && world.push ? world.push[j * W + i] : 0;
       if (pu) {   // sloped floor: dark chevrons point the way the ball will be pushed, and one of them glows
         var px = [0, 0, 0, -1, 1][pu], pz = [0, -1, 1, 0, 0][pu];
@@ -1644,6 +1700,7 @@ var GFX = (function () {
       wat.quad([A[0], A[1] + 0.003, A[2]], [B[0], B[1] + 0.003, B[2]], [B[0] + lx, B[1] + 0.003, B[2] + lz], [A[0] + lx, A[1] + 0.003, A[2] + lz], [1.3, 1.25, 1.15], 1);
       wat.quad([A[0], A[1] + 0.003, A[2]], [A[0] + lx, A[1] + 0.003, A[2] + lz], [B[0] + lx, B[1] + 0.003, B[2] + lz], [B[0], B[1] + 0.003, B[2]], [1.3, 1.25, 1.15], 1);
     });
+    (world.fillets || []).forEach(function (f, q) { filletArc(st, neon, f, 0, 0, pal, q & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl), function (x, z) { return hillAt(world, x, z); }); });
     // rolling ground reads at a glance: fine dark contour rings like a survey map, whole on a mound and dashed in a hollow, only where there is green under them
     (world.hills || []).forEach(function (h) {
       var cn = [0.06, 0.07, 0.1], n0 = st.p.length;
@@ -1762,6 +1819,7 @@ var GFX = (function () {
     var tee = world.tee, cup = world.cup, bcap = new GB();
     st.flat(tee.x - 0.3, tee.z - 0.18, tee.x + 0.3, tee.z + 0.18, 0.005, COL.dark, 0);
     world.bumpers.forEach(function (b) {
+      if (b.rock) { var by0 = 0, rk = mixc(pal.block, COL.dark, 0.15); st.prism(b.x, b.z, b.r, by0 - 0.05, by0 + 0.2, 7, rk, 0, null, b.r * 0.92); st.prism(b.x, b.z, b.r * 0.92, by0 + 0.2, by0 + 0.44, 7, mixc(pal.block, COL.white, 0.12), 0, mixc(pal.block, COL.white, 0.3), b.r * 0.5); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.44); return; }
       st.prism(b.x, b.z, b.r, 0, 0.26, 8, COL.bone, 0.1, COL.dark); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.26);
       bcap.prism(b.x, b.z, b.r * 0.55, 0.265, 0.265, 8, COL.amber, 1);
     });
@@ -3911,7 +3969,7 @@ var SND = (function () {
     ['slide', function (w) { return w.bars.some(function (b) { return b.kind === 'slide'; }); }, { road: 'ROLLING FLAT' }, 'A piece of scenery on a track. It slides across and back. Go when the way is clear.'],
     ['rise', function (w) { return !!w.hills && w.hills.some(function (h) { return h.h > 0; }); }, { road: 'RISE' }, 'The ground swells. A slow ball rolls back off it, and a near miss bends away.'],
     ['dip', function (w) { return !!w.hills && w.hills.some(function (h) { return h.h < 0; }); }, { road: 'HOLLOW' }, 'The ground dips. The ball swings round the bowl and settles at the bottom.'],
-    ['bumper', function (w) { return w.bumpers.length; }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
+    ['bumper', function (w) { return w.bumpers.some(function (b) { return !b.rock; }); }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
     ['ramp', function (w) { if (!w.lo) return false; for (var i = 0; i < w.lo.length; i++) if (w.lo[i] !== w.hi[i]) return true; return false; }, { road: 'RAMP' }, 'Climb it with speed or roll back down. A raised edge drops away.'],
     ['pins', function (w) { return w.pins.length; }, { road: 'PINS' }, 'A fast ball knocks them down for tickets. A slow one bounces off.']
   ], legT = 0;

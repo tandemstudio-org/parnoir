@@ -61,7 +61,7 @@ var COURSES = [
   {
     /* set two, Planet Nine: a cheap 1950s space picture shot overnight on the Back Lot. The rule for the whole set is that gravity pulls.
        The Launch Pad is scene one. Its idea is rolling ground: mounds and hollows ('m', 'u' in a piece) lean the ball, and the corners are cut */
-    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'summit',
+    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.66], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'summit',
     blurb: 'A plywood rocket on a pad that will not lie flat. The ground leans. Lean with it.',
     open: 'They built the rocket in a week. It looked like it knew.',
     lines: ['The countdown was on a loop and nobody had the heart to stop it.', 'The ground rolled like something under it was breathing.', 'Every hollow kept what fell into it.', 'The gantry was scaffolding with ambitions.',

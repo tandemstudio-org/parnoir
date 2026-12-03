@@ -293,16 +293,33 @@ var GFX = (function () {
   /* ---------- per-hole scene ---------- */
   /* a hole still to come, drawn plainly out in the lot: floor, rails, blocks and a flag. No lights of its own */
   // a hole drawn away from the one in play (the next holes, and the fly-over): the same layout you will play, with its heights, ramps, hazard edges, bumpers, arms, tickets and cups
+  /* a rounded corner of a green: the corner outside the curve is covered in the colour of the ground, and a rail follows the curve. yf gives the floor height */
+  function filletArc(st, neon, f, ox, oz, pal, nc, yf) {
+    var N = f.r > 1 ? 10 : 6, a0 = Math.atan2(-f.dz, -f.dx), q, th = 0.14, P = [], kx = ox + f.x, kz = oz + f.z, cx = ox + f.cx, cz = oz + f.cz;
+    var s0 = Math.atan2(0, -f.dx), s1 = Math.atan2(-f.dz, 0), d = s1 - s0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+    for (q = 0; q <= N; q++) { var an = s0 + d * q / N; P.push([Math.cos(an), Math.sin(an)]); }
+    var pt = function (u, rr, y) { var x = cx + u[0] * rr, z = cz + u[1] * rr; return [x, y + yf(x - ox, z - oz), z]; }, both = function (gb, a, b, c, e, col, em) { gb.quad(a, b, c, e, col, em); gb.quad(e, c, b, a, col, em); };
+    var ky = yf(f.x, f.z);
+    for (q = 0; q < N; q++) {
+      var u = P[q], v = P[q + 1];
+      both(st, [kx, 0.004 + ky, kz], pt(u, f.r, 0.004), pt(v, f.r, 0.004), pt(v, f.r, 0.004), pal.ground, 0);
+      both(st, pt(u, f.r, 0), pt(v, f.r, 0), pt(v, f.r, 0.16), pt(u, f.r, 0.16), pal.rail, 0);
+      both(st, pt(u, f.r, 0.16), pt(v, f.r, 0.16), pt(v, f.r + th, 0.16), pt(u, f.r + th, 0.16), pal.rail, 0);
+      both(st, pt(u, f.r + th, 0), pt(v, f.r + th, 0), pt(v, f.r + th, 0.16), pt(u, f.r + th, 0.16), pal.rail, 0);
+      if (neon) both(neon, pt(u, f.r + 0.05, 0.166), pt(v, f.r + 0.05, 0.166), pt(v, f.r + 0.09, 0.166), pt(u, f.r + 0.09, 0.166), nc, 1);
+    }
+  }
   function ghostHole(st, w, ox, oz, pal) {
     var W = w.w, H = w.h, c = w.cells, i, j, th = 0.14, G0 = -0.14, cau = [1.5, 1.0, 0.34], amb = [1.4, 0.92, 0.3];
     function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && c[b * W + a] !== T.VOID; }
+    function inr(a, b) { return ins(a, b) && !(w.cut && w.cut[b * W + a]); }
     function hf(a, b) { return w.hi && ins(a, b) ? w.hi[b * W + a] : 0; } function hn(a, b) { return w.lo && ins(a, b) ? w.lo[b * W + a] : 0; }
     function wet(a, b) { return ins(a, b) && c[b * W + a] === T.WATER; }
     for (j = -1; j <= H; j++) for (i = -1; i <= W; i++) {
       var t = ins(i, j) ? c[j * W + i] : T.VOID, x = ox + i, z = oz + j;
       if (t === T.VOID) {
-        if (ins(i, j - 1)) { var e1 = hn(i, j - 1); st.box(x, G0, z, x + 1, 0.16 + e1, z + th, pal.rail, 0); } if (ins(i, j + 1)) { var e2 = hf(i, j + 1); st.box(x, G0, z + 1 - th, x + 1, 0.16 + e2, z + 1, pal.rail, 0); }
-        if (ins(i - 1, j)) { var e3 = Math.max(hf(i - 1, j), hn(i - 1, j)); st.box(x, G0, z, x + th, 0.16 + e3, z + 1, pal.rail, 0); } if (ins(i + 1, j)) { var e4 = Math.max(hf(i + 1, j), hn(i + 1, j)); st.box(x + 1 - th, G0, z, x + 1, 0.16 + e4, z + 1, pal.rail, 0); }
+        if (inr(i, j - 1)) { var e1 = hn(i, j - 1); st.box(x, G0, z, x + 1, 0.16 + e1, z + th, pal.rail, 0); } if (inr(i, j + 1)) { var e2 = hf(i, j + 1); st.box(x, G0, z + 1 - th, x + 1, 0.16 + e2, z + 1, pal.rail, 0); }
+        if (inr(i - 1, j)) { var e3 = Math.max(hf(i - 1, j), hn(i - 1, j)); st.box(x, G0, z, x + th, 0.16 + e3, z + 1, pal.rail, 0); } if (inr(i + 1, j)) { var e4 = Math.max(hf(i + 1, j), hn(i + 1, j)); st.box(x + 1 - th, G0, z, x + 1, 0.16 + e4, z + 1, pal.rail, 0); }
         continue;
       }
       var yf = hf(i, j), yn = hn(i, j), ramp = Math.abs(yf - yn) > 0.01, flow = t === T.GRASS && w.flow ? w.flow[j * W + i] : 0;
@@ -313,7 +330,7 @@ var GFX = (function () {
         if ((gb2[2] - ga[2]) * (gs[0] - ga[0]) - (gb2[0] - ga[0]) * (gs[2] - ga[2]) < 0) st.tri(ga, gs, gb2, pal.rail, 0); else st.tri(ga, gb2, gs, pal.rail, 0);
         st.quad([ga[0], 0, ga[2]], [gb2[0], 0, gb2[2]], gb2, ga, pal.rail, 0); st.quad([gb2[0], 0, gb2[2]], [ga[0], 0, ga[2]], ga, gb2, pal.rail, 0);
       }
-      var col = t === T.WATER ? pal.water : t === T.SAND ? pal.sand : t === T.SLICK ? pal.slick : flow ? mixc(pal.water, pal.turf[0], 0.35) : pal.turf[(i + j) & 1], dy = t === T.WATER ? -0.05 : 0;
+      var col = t === T.WATER ? pal.water : t === T.SAND ? pal.sand : t === T.SLICK ? pal.slick : flow ? mixc(pal.water, pal.turf[0], 0.35) : pal.turf[w.fillets && w.fillets.length ? 0 : (i + j) & 1], dy = t === T.WATER ? -0.05 : 0;
       if (ramp) col = mixc(col, COL.dark, 0.18);
       st.quad([x, yf + dy, z], [x, yn + dy, z + 1], [x + 1, yn + dy, z + 1], [x + 1, yf + dy, z], col, t === T.WATER ? 0.4 : flow ? 0.25 : 0);
       if (ramp) for (var tr = 1; tr < 4; tr++) { var ty = yf + (yn - yf) * tr / 4 + 0.004; st.quad([x + 0.08, ty, z + tr / 4 - 0.02], [x + 0.08, ty, z + tr / 4 + 0.02], [x + 0.92, ty, z + tr / 4 + 0.02], [x + 0.92, ty, z + tr / 4 - 0.02], COL.dark, 0); }
@@ -332,7 +349,8 @@ var GFX = (function () {
     }
     var fy = function (px, pz) { return floorAt(w, px, pz); };
     (w.hills || []).forEach(function (h) { if (h.h > 0) st.prism(ox + h.x, oz + h.z, h.r * 0.85, 0.003, h.h * 0.85, 10, mixc(pal.turf[0], COL.white, 0.1), 0, null, h.r * 0.2); else st.ring(ox + h.x, oz + h.z, h.r * 0.5, h.r * 0.56, 0.004, 12, mixc(pal.turf[0], COL.dark, 0.5), 0); });
-    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
+    (w.fillets || []).forEach(function (f) { filletArc(st, null, f, ox, oz, pal, null, function () { return 0; }); });
+    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); if (b.rock) { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.4, 6, pal.block, 0, mixc(pal.block, COL.white, 0.25), b.r * 0.6); return; } st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
     (w.bars || []).forEach(function (b) { var y = fy(b.x, b.z), an = b.kind === 'spin' ? b.phase : (b.a0 || 0), ca = Math.cos(an), sa = Math.sin(an), n = 6; st.prism(ox + b.x, oz + b.z, 0.12, y, y + 0.3, 8, COL.dark, 0);
       for (var q = 0; q < n; q++) { var u0 = b.lo + (b.hi - b.lo) * q / n, u1 = b.lo + (b.hi - b.lo) * (q + 1) / n, um = (u0 + u1) / 2, hl = (u1 - u0) / 2; st.box(ox + b.x + ca * um - Math.max(Math.abs(ca) * hl, b.hw), y + 0.08, oz + b.z + sa * um - Math.max(Math.abs(sa) * hl, b.hw), ox + b.x + ca * um + Math.max(Math.abs(ca) * hl, b.hw), y + 0.24, oz + b.z + sa * um + Math.max(Math.abs(sa) * hl, b.hw), q & 1 ? COL.dark : COL.bone, 0.1); } });
     (w.tickets || []).forEach(function (tk) { var y = fy(tk.x, tk.z); st.prism(ox + tk.x, oz + tk.z, 0.1, y + 0.16, y + 0.2, 4, amb, 1); });
@@ -362,6 +380,8 @@ var GFX = (function () {
     function sh(x0, z0, x1, z1, h0, h1) { shd.shadow(x0, z0, x1, z1, h0, h1, 0.0035); }
     function rail(x0, z0, x1, z1, h) { st.box(x0, G0, z0, x1, h, z1, pal.rail, 0); sh(x0, z0, x1, z1, 0, h); }
     function ins(a, b) { return a >= 0 && b >= 0 && a < W && b < H && cells[b * W + a] !== T.VOID; }
+    function inr(a, b) { return ins(a, b) && !(world.cut && world.cut[b * W + a]); }   // a cell a curve passes through has no straight rail beside it
+    var roundG = !!(world.fillets && world.fillets.length);
     function mesh(geo, mat) { var m = new THREE.Mesh(geo, mat); if (!geo.attributes.position.count) m.visible = false; grp.add(m); return m; }
     /* a glowing piece that switches on when the place is awake enough. mode: 0 steady, 1 flickers while off, 2 slow pulse */
     function glow(gb, at, lo, hi, mode) { var m = glowMat(lo); mesh(gb.geo(), m); hole.wakes.push({ mat: m, at: at, lo: lo, hi: hi, mode: mode || 0 }); return m; }
@@ -397,16 +417,16 @@ var GFX = (function () {
       var t = ins(i, j) ? cells[j * W + i] : T.VOID, mk = [st.p.length, neon.p.length, shd.p.length, wat.p.length];
       if (t === T.VOID) {
         if (pit) st.flat(i, j, i + 1, j + 1, G0 - 0.01, pal.ground, 0);
-        var L = ins(i - 1, j), R = ins(i + 1, j), U = ins(i, j - 1), D = ins(i, j + 1), nc = (i + j) & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl);
+        var L = inr(i - 1, j), R = inr(i + 1, j), U = inr(i, j - 1), D = inr(i, j + 1), nc = (i + j) & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl);
         if (U) { rail(i, j, i + 1, j + th, 0.16); neon.flat(i, j + 0.05, i + 1, j + 0.09, 0.166, nc, 1); }
         if (D) { rail(i, j + 1 - th, i + 1, j + 1, 0.16); neon.flat(i, j + 0.91, i + 1, j + 0.95, 0.166, nc, 1); }
         var za = j + (U ? th : 0), zb = j + 1 - (D ? th : 0);
         if (L) { rail(i, za, i + th, zb, 0.16); neon.flat(i + 0.05, za, i + 0.09, zb, 0.166, nc, 1); }
         if (R) { rail(i + 1 - th, za, i + 1, zb, 0.16); neon.flat(i + 0.91, za, i + 0.95, zb, 0.166, nc, 1); }
-        if (!U && !L && ins(i - 1, j - 1)) rail(i, j, i + th, j + th, 0.2);
-        if (!U && !R && ins(i + 1, j - 1)) rail(i + 1 - th, j, i + 1, j + th, 0.2);
-        if (!D && !L && ins(i - 1, j + 1)) rail(i, j + 1 - th, i + th, j + 1, 0.2);
-        if (!D && !R && ins(i + 1, j + 1)) rail(i + 1 - th, j + 1 - th, i + 1, j + 1, 0.2);
+        if (!U && !L && inr(i - 1, j - 1)) rail(i, j, i + th, j + th, 0.2);
+        if (!U && !R && inr(i + 1, j - 1)) rail(i + 1 - th, j, i + 1, j + th, 0.2);
+        if (!D && !L && inr(i - 1, j + 1)) rail(i, j + 1 - th, i + th, j + 1, 0.2);
+        if (!D && !R && inr(i + 1, j + 1)) rail(i + 1 - th, j + 1 - th, i + 1, j + 1, 0.2);
       } else if (t === T.BLOCK) {
         st.box(i, 0, j, i + 1, 0.42, j + 1, pal.block, 0, COL.bone); sh(i, j, i + 1, j + 1, 0, 0.42);
       } else if (t === T.WATER) {
@@ -422,7 +442,7 @@ var GFX = (function () {
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
       } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
       } else if (theme === 'bowl' || theme === 'u_bowl') { for (k = 0; k < 3; k++) st.flat(i + k / 3, j, i + (k + 1) / 3, j + 1, 0, pal.turf[(i * 3 + k) & 1], 0);
-      } else turfCell(i, j, pal.turf[(i + j) & 1]);
+      } else turfCell(i, j, roundG ? pal.turf[0] : pal.turf[(i + j) & 1]);
       var pu = t === T.GRASS && world.push ? world.push[j * W + i] : 0;
       if (pu) {   // sloped floor: dark chevrons point the way the ball will be pushed, and one of them glows
         var px = [0, 0, 0, -1, 1][pu], pz = [0, -1, 1, 0, 0][pu];
@@ -464,6 +484,7 @@ var GFX = (function () {
       wat.quad([A[0], A[1] + 0.003, A[2]], [B[0], B[1] + 0.003, B[2]], [B[0] + lx, B[1] + 0.003, B[2] + lz], [A[0] + lx, A[1] + 0.003, A[2] + lz], [1.3, 1.25, 1.15], 1);
       wat.quad([A[0], A[1] + 0.003, A[2]], [A[0] + lx, A[1] + 0.003, A[2] + lz], [B[0] + lx, B[1] + 0.003, B[2] + lz], [B[0], B[1] + 0.003, B[2]], [1.3, 1.25, 1.15], 1);
     });
+    (world.fillets || []).forEach(function (f, q) { filletArc(st, neon, f, 0, 0, pal, q & 1 ? mixc(COL.amber, pc.lampB, cl) : mixc(COL.white, pc.lampA, cl), function (x, z) { return hillAt(world, x, z); }); });
     // rolling ground reads at a glance: fine dark contour rings like a survey map, whole on a mound and dashed in a hollow, only where there is green under them
     (world.hills || []).forEach(function (h) {
       var cn = [0.06, 0.07, 0.1], n0 = st.p.length;
@@ -582,6 +603,7 @@ var GFX = (function () {
     var tee = world.tee, cup = world.cup, bcap = new GB();
     st.flat(tee.x - 0.3, tee.z - 0.18, tee.x + 0.3, tee.z + 0.18, 0.005, COL.dark, 0);
     world.bumpers.forEach(function (b) {
+      if (b.rock) { var by0 = 0, rk = mixc(pal.block, COL.dark, 0.15); st.prism(b.x, b.z, b.r, by0 - 0.05, by0 + 0.2, 7, rk, 0, null, b.r * 0.92); st.prism(b.x, b.z, b.r * 0.92, by0 + 0.2, by0 + 0.44, 7, mixc(pal.block, COL.white, 0.12), 0, mixc(pal.block, COL.white, 0.3), b.r * 0.5); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.44); return; }
       st.prism(b.x, b.z, b.r, 0, 0.26, 8, COL.bone, 0.1, COL.dark); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.26);
       bcap.prism(b.x, b.z, b.r * 0.55, 0.265, 0.265, 8, COL.amber, 1);
     });

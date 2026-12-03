@@ -94,7 +94,7 @@
     ['slide', function (w) { return w.bars.some(function (b) { return b.kind === 'slide'; }); }, { road: 'ROLLING FLAT' }, 'A piece of scenery on a track. It slides across and back. Go when the way is clear.'],
     ['rise', function (w) { return !!w.hills && w.hills.some(function (h) { return h.h > 0; }); }, { road: 'RISE' }, 'The ground swells. A slow ball rolls back off it, and a near miss bends away.'],
     ['dip', function (w) { return !!w.hills && w.hills.some(function (h) { return h.h < 0; }); }, { road: 'HOLLOW' }, 'The ground dips. The ball swings round the bowl and settles at the bottom.'],
-    ['bumper', function (w) { return w.bumpers.length; }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
+    ['bumper', function (w) { return w.bumpers.some(function (b) { return !b.rock; }); }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
     ['ramp', function (w) { if (!w.lo) return false; for (var i = 0; i < w.lo.length; i++) if (w.lo[i] !== w.hi[i]) return true; return false; }, { road: 'RAMP' }, 'Climb it with speed or roll back down. A raised edge drops away.'],
     ['pins', function (w) { return w.pins.length; }, { road: 'PINS' }, 'A fast ball knocks them down for tickets. A slow one bounces off.']
   ], legT = 0;
