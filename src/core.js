@@ -490,7 +490,7 @@ function stepBall(ctx, b, dt) {
   // the Capsule: nothing weighs anything, so a ball that reaches an open hatch fast enough floats across it. Too slow at the edge and it drops in
   if (w.float && !air) {
     if (ct !== T.WATER) b.flt = false;
-    else if (!b.flt && Math.hypot(b.vx, b.vz) >= w.float) { b.flt = true; if (!ctx.ghost) ctx.events.push({ type: 'float', x: b.x, z: b.z }); }
+    else if (!b.flt && Math.hypot(b.vx, b.vz) >= w.float) { b.flt = true; b.hatch = 2; if (!ctx.ghost) ctx.events.push({ type: 'float', x: b.x, z: b.z }); }
     else if (b.flt && Math.hypot(b.vx, b.vz) < 0.5) b.flt = false;
   }
   if (!air && ct === T.WATER && !b.flt) {

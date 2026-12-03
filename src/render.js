@@ -2009,6 +2009,7 @@ var GFX = (function () {
     hole.mats.bcap.uniforms.uGlow.value = 0.45 + 0.55 * pulse * (0.3 + p);
     hole.mats.tix.uniforms.uGlow.value = 0.85 + 0.3 * pulse;
     hole.mats.wat.uniforms.uGlow.value = indoor ? 0.3 : 0.24 + 0.14 * (0.5 + 0.5 * Math.sin(time * 1.7));
+    if (w.float) { var fh = hole.fhint | 0, ft = hole.mats.wat.uniforms.uTint.value; if (fh === 2) { ft.set(0.3, 1.0, 2.6); hole.mats.wat.uniforms.uGlow.value = 0.75; } else if (fh === 1) { ft.set(1, 1, 1); hole.mats.wat.uniforms.uGlow.value = 0.45 + 0.3 * Math.sin(time * 9); } else ft.set(1, 1, 1); }
     var awake = clamp((p - 0.75) * 6, 0, 1);
     if (hole.spins) for (i = 0; i < hole.spins.length; i++) hole.spins[i].g.rotation.z = time * hole.spins[i].v;
     if (hole.dino) { hole.dino.neck.rotation.z = awake * Math.sin(time * 1.4 + hole.dino.ph) * 0.16; hole.dino.head.rotation.y = awake * Math.sin(time * 0.9 + hole.dino.ph) * 0.5; }
@@ -2361,5 +2362,5 @@ var GFX = (function () {
   /* the other side of the place: everything solid becomes a glowing wireframe over the grid */
   function setWire(on) { wire = on; if (on) gridMesh.visible = true; if (worldMat) worldMat.wireframe = on; if (shared) shared.uWire.value = on ? 1 : 0; }
 
-  return { flash: function (k) { if (hole) hole.flash = Math.min(1.1, (hole.flash || 0) + k); }, init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
+  return { floatHint: function (v) { if (hole) hole.fhint = v; }, flash: function (k) { if (hole) hole.flash = Math.min(1.1, (hole.flash || 0) + k); }, init: init, resize: resize, buildHole: buildHole, setPower: setPower, knockPin: knockPin, update: update, burst: burst, setAim: setAim, introShot: introShot, fallShot: fallShot, warpShot: warpShot, setBig: function (v) { bigBall = !!v; }, buildTown: buildTown, townFocus: townFocus, townPan: townPan, townPoints: townPoints, openShot: openShot, tourShot: tourShot, touring: touring, skipTour: skipTour, setMode: setMode, setWire: setWire, setSunrise: function (v) { sunrise = v; }, setSteady: function (v) { steady = !!v; }, setThunder: function (f) { thunderCb = f; }, mode: function () { return cam.mode; }, COL: COL };
 })();

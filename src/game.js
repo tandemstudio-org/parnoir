@@ -415,7 +415,8 @@
     var d = G.drag, h = G.h, m = G.run.mods, path = [], pts = [], i;
     if (!d || !d.live) { GFX.setAim(null); SND.aim(null); $('pwr').className = ''; return; }
     SND.aim(d.pw);
-    simShot(h.world, m, h.pos.x, h.pos.z, d.ang, d.pw, h.t, path, 1 + m.laser);
+    var sb = simShot(h.world, m, h.pos.x, h.pos.z, d.ang, d.pw, h.t, path, 1 + m.laser);
+    if (h.world.float) GFX.floatHint(sb && sb.hatch === 2 ? 2 : sb && !sb.alive ? 1 : 0);   // the hatch edges turn pale blue while the aimed shot is fast enough to float across, and flare amber when it would drop in
     var lx = h.pos.x, lz = h.pos.z, acc = 0, total = 0, maxLen = m.laser ? 80 : 7;
     for (i = 0; i < path.length; i += 2) {
       var seg = Math.hypot(path[i] - lx, path[i + 1] - lz); acc += seg; total += seg; lx = path[i]; lz = path[i + 1];
@@ -442,7 +443,7 @@
   }
   function onUp(e) {
     var d = G.drag; if (!d || e.pointerId !== d.id) return;
-    G.drag = null; GFX.setAim(null); SND.aim(null); $('pwr').className = '';
+    G.drag = null; GFX.floatHint(0); GFX.setAim(null); SND.aim(null); $('pwr').className = '';
     if (e.type !== 'pointercancel' && d.live && d.pw > 0.04 && G.screen === 'play' && G.h.phase === 'aim') shoot(d.ang, d.pw);
   }
   function focus() {
