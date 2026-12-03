@@ -180,6 +180,10 @@ These came from direct feedback. Do not undo them without asking.
 - For the Back Lot he agreed to keep a through line; the coordinator's pick was "one night of shooting" (the same crew gear, lamps and water tower in every place, moving through the lot from dusk to dawn). He did not name the option himself, so check before relying on it.
 - Outline proposed to him on 2026-12-02 and NOT yet approved: every island is one night from dusk to dawn; in every shut place somebody has left one red light on and the player is following it (this is the existing "one red thing" rule given a meaning); island one is the town, ending at sunrise on the Summit with the Back Lot's lamps coming on across the water; the Back Lot is night two, where the red light is the camera's "rolling" lamp. Do not build Blind Alley, Planet Nine or Castle Dread until he answers.
 
+## Names: set, scene (Tanner, 2026-12-02)
+
+- Tanner: call each setting with its holes a "scene", and "what if each island was actually a set". So island = set, place = scene; this replaces the unconfirmed "haunts". He asked for a loose plot line for each movie built from its scenes. Read as: each set is one movie. Plots proposed the same evening ("The Long Way Round" for the Town, "The Last Reel" for the Back Lot) and not yet approved. Code ids and the word "hole" are unchanged.
+
 ## Decided
 
 - 2026-11-30: a "world" is **the cup as a door plus two cups**. Each cup leads into a different next world. This makes real elevation (a height engine: ramps, jumps, drops) the next big piece of work. He liked jumps and camera perspective changes in a reference video.
