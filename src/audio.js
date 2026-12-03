@@ -32,6 +32,10 @@ var SND = (function () {
     summit: { kind: 'lofi', flavor: 'rhodes', bpm: 70, swing: 0.3, drunk: 0.9, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [45, 50, 47], progs: [[0, 4, 3, 0], [0, 1, 4, 3], [3, 0, 4, 4], [0, 5, 3, 1]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 800, chords: 2400, bass: 420, drums: 4600, arp: 2200, lead: 2300 } },
     /* Dry Gulch, the western street on the Back Lot: a slow minor vamp with a low plucked guitar on top of the keys and a hollow knock like hooves */
+    /* The Launch Pad, scene one of Planet Nine: Lydian and weightless. A radio beep like a satellite going over, a countdown that steps down the scale
+       once a bar and never reaches one, and a wavering theremin on the lead */
+    pad: { kind: 'lofi', flavor: 'radio', bpm: 76, swing: 0.28, drunk: 0.8, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [48, 53, 50], progs: [[0, 1, 0, 4], [0, 4, 1, 3], [3, 1, 0, 0], [0, 5, 1, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 800, chords: 2300, bass: 420, drums: 4800, arp: 2200, lead: 2400 } },
     west: { kind: 'lofi', flavor: 'twang', bpm: 74, swing: 0.34, drunk: 1, scale: [0, 2, 3, 5, 7, 8, 10], pent: [0, 3, 5, 7, 10], roots: [45, 47, 50], progs: [[0, 5, 6, 0], [0, 3, 6, 4], [5, 6, 0, 0], [0, 6, 5, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 800, chords: 2300, bass: 420, drums: 4800, arp: 2200, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
@@ -178,6 +182,12 @@ var SND = (function () {
       osc('sawtooth', deg(d + (s === 6 ? 4 : s === 10 ? 2 : 0), -1), t + 0.02, sd * 3, L.chords.g, 0.03, 0.003, 0.5);
       osc('triangle', deg(d + (s === 6 ? 4 : s === 10 ? 2 : 0), -1), t + 0.02, sd * 3, L.chords.g, 0.04, 0.003, 0.5, 6);
     }
+    if (L.chords.on && fl === 'radio' && s % 4 === 0) {
+      osc('triangle', deg(d + 3 - s / 4, 0), t + 0.01, 0.1, L.chords.g, 0.045, 0.003, 0.09);
+    }
+    if (L.drums.on && fl === 'radio' && (s === 2 || s === 3 || s === 10)) {
+      osc('sine', { f: 740 }, t, 0.055, L.drums.g, 0.035, 0.004, 0.03);
+    }
     if (L.drums.on && fl === 'twang' && (s === 4 || s === 7 || s === 12 || s === 15)) {
       osc('sine', { f: s === 7 || s === 15 ? 330 : 420 }, t, 0.06, L.drums.g, 0.05, 0.001, 0.05, 0, 180);
     }
@@ -191,7 +201,12 @@ var SND = (function () {
       var p = Math.floor(b / 2), ph = motif(v.mo + [0, 0, 1, 0][p % 4]), at = (b % 2) * 16 + s;
       if (p % 4 !== 3 || k !== 'lofi') for (i = 0; i < ph.length; i++) if (ph[i].s === at) {
         var m = pent(ph[i].i % 7, 1) - (k === 'lofi' ? 0 : 12), du = sd * ph[i].len * 1.1;
-        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); if (fl === 'kalimba') osc('sine', m + 12, t, du * 0.3, L.lead.g, 0.035, 0.002, 0.2); }
+        if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); if (fl === 'kalimba') osc('sine', m + 12, t, du * 0.3, L.lead.g, 0.035, 0.002, 0.2);
+          if (fl === 'radio') {
+            osc('sine', m, t, du * 1.3, L.lead.g, 0.05, 0.09, 0.4, 14);
+            osc('sine', m, t, du * 1.3, L.lead.g, 0.04, 0.09, 0.4, -14);
+          }
+        }
         else if (k === 'synth') { osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, -9); osc('sawtooth', m, t, du, L.lead.g, 0.07, 0.015, 0.2, 9); }
         else { osc('square', m, t, du, L.lead.g, 0.06, 0.006, 0.15); osc('square', m + 12, t, du * 0.5, L.lead.g, 0.012, 0.006, 0.1); }
       }

@@ -92,6 +92,8 @@
     ['spin', function (w) { return w.bars.some(function (b) { return b.kind === 'spin'; }); }, { road: 'SWEEPER' }, 'Turns on its own and knocks the ball away, even while you aim.'],
     ['flip', function (w) { return w.bars.some(function (b) { return b.kind === 'flip'; }); }, { road: 'FLIPPERS' }, 'They snap on a timer. Wait for the gap.'],
     ['slide', function (w) { return w.bars.some(function (b) { return b.kind === 'slide'; }); }, { road: 'ROLLING FLAT' }, 'A piece of scenery on a track. It slides across and back. Go when the way is clear.'],
+    ['rise', function (w) { return !!w.hills && w.hills.some(function (h) { return h.h > 0; }); }, { road: 'RISE' }, 'The ground swells. A slow ball rolls back off it, and a near miss bends away.'],
+    ['dip', function (w) { return !!w.hills && w.hills.some(function (h) { return h.h < 0; }); }, { road: 'HOLLOW' }, 'The ground dips. The ball swings round the bowl and settles at the bottom.'],
     ['bumper', function (w) { return w.bumpers.length; }, { road: 'BUMPER' }, 'Kicks the ball back harder than it came in.'],
     ['ramp', function (w) { if (!w.lo) return false; for (var i = 0; i < w.lo.length; i++) if (w.lo[i] !== w.hi[i]) return true; return false; }, { road: 'RAMP' }, 'Climb it with speed or roll back down. A raised edge drops away.'],
     ['pins', function (w) { return w.pins.length; }, { road: 'PINS' }, 'A fast ball knocks them down for tickets. A slow one bounces off.']
@@ -336,7 +338,7 @@
     $('courses').innerHTML = '<div id="town-hits">' + COURSES.map(function (c) { return '<button class="hit" data-pick="' + c.id + '" aria-label="' + esc(c.name) + '"></button>'; }).join('') + '</div><button class="btn" id="town-wal" data-booth="1" aria-label="Ticket booth"></button><div id="town-cap" hidden></div>'; walletChip();
     $('b-openall').hidden = S.openAll || TEST;
     $('testpick').hidden = !TEST;
-    if (TEST) $('testpick').innerHTML = COURSES.concat(UNDER_ON ? UNDER : []).map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('') + '<p>MINI GAMES</p><div class="wide">' + BONUS_ALL.map(function (k) { return '<button class="btn" data-bonus="' + k + '">' + { skee: 'SKEE-BALL', pins: 'TEN PINS', drop: 'LONG DROP', shuffle: 'SHUFFLEBOARD', rapids: 'RAPIDS', jump: 'LONG JUMP' }[k] + '</button>'; }).join('') + '</div>';
+    if (TEST) $('testpick').innerHTML = COURSES.concat(PARKED, UNDER_ON ? UNDER : []).map(function (c) { var b = ''; for (var n = 0; n < HOLES; n++) b += '<button class="btn" data-test="' + c.id + '" data-hole="' + n + '">' + (n + 1) + '</button>'; return '<p>' + esc(c.name) + '</p><div>' + b + '</div>'; }).join('') + '<p>MINI GAMES</p><div class="wide">' + BONUS_ALL.map(function (k) { return '<button class="btn" data-bonus="' + k + '">' + { skee: 'SKEE-BALL', pins: 'TEN PINS', drop: 'LONG DROP', shuffle: 'SHUFFLEBOARD', rapids: 'RAPIDS', jump: 'LONG JUMP' }[k] + '</button>'; }).join('') + '</div>';
     show('ov-courses');
     if (hereI >= 0) townPick(list[hereI].id);   // open on the place you are up to, not the middle of the map
   }

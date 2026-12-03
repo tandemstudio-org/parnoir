@@ -59,7 +59,20 @@ var COURSES = [
     stages: ['The lamps came on, pale against the morning.', 'Light ran along the string of flags.', 'By the far edge the red tent caught the sun.', 'The rails glowed end to end. The mountain was open for nobody.']
   },
   {
-    /* island two, the Back Lot: an old film studio shut for the night. Every place is a different picture, and the sets move.
+    /* set two, Planet Nine: a cheap 1950s space picture shot overnight on the Back Lot. The rule for the whole set is that gravity pulls.
+       The Launch Pad is scene one. Its idea is rolling ground: mounds and hollows ('m', 'u' in a piece) lean the ball, and the corners are cut */
+    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'summit',
+    blurb: 'A plywood rocket on a pad that will not lie flat. The ground leans. Lean with it.',
+    open: 'They built the rocket in a week. It looked like it knew.',
+    lines: ['The countdown was on a loop and nobody had the heart to stop it.', 'The ground rolled like something under it was breathing.', 'Every hollow kept what fell into it.', 'The gantry was scaffolding with ambitions.',
+      'Somebody had painted the rivets on, one at a time.', 'The stars were holes in a black cloth with a lamp behind.', 'Nothing here was square. Somebody had planed the corners off the night.', 'Ten, nine, eight. It never got to one.'],
+    stages: ['A work light came on at the foot of the gantry.', 'The floodlights found the rocket.', 'Steam rolled out from under the pad.', 'The red lamp on the camera came on. Rolling.']
+  }
+];
+/* parked: built, not on the map. Dry Gulch is waiting for a western set of its own (Tanner, 2026-12-03). The ?test door still lists it */
+var PARKED = [
+  {
+    /* the Back Lot's western street: an old film studio shut for the night. Every place is a different picture, and the sets move.
        Dry Gulch is the western street. Its idea is scenery flats on tracks that slide across the green ('S' in a piece) */
     id: 'west', isle: 2, end: "THAT'S A WRAP", name: 'Dry Gulch', slug: 'EXT. BACK LOT, WESTERN STREET - NIGHT', indoor: false, dry: true, ease: 2, d: [0.1, 0.6], counts: [1, 1, 1, 2, 2, 2, 2, 3, 3], need: 'summit',
     blurb: 'A western street built for the camera. The walls are on wheels and nobody told them to stop.',
@@ -69,7 +82,7 @@ var COURSES = [
     stages: ['A work light came on somewhere up the street.', 'The big lamps warmed up on their stands.', 'The painted sunset took the light and gave it back.', 'The red lamp over the stage door came on. Rolling.']
   }
 ];
-var COURSE_BY_ID = {}; COURSES.forEach(function (c) { COURSE_BY_ID[c.id] = c; });
+var COURSE_BY_ID = {}; COURSES.concat(PARKED).forEach(function (c) { COURSE_BY_ID[c.id] = c; });
 /* the Underside: finishing the Summit opens every place again from the other side. Darker, harder, with one changed rule each.
    An Underside course is a copy of its place (`base`) under its own id, so stars, bests and a paused run are kept apart. It is not in COURSES,
    so the town map and the tests do not list it. They are played in order, each deeper than the last (`deep`, 1 to 7): darker to look at, lower and
@@ -97,4 +110,4 @@ function holeCfg(c, h, deck) {
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 
-if (typeof module !== 'undefined') module.exports = { UNDER: UNDER, COURSES: COURSES, COURSE_BY_ID: COURSE_BY_ID, HOLES: HOLES, holeCfg: holeCfg, holeSeed: holeSeed };
+if (typeof module !== 'undefined') module.exports = { PARKED: PARKED, UNDER: UNDER, COURSES: COURSES, COURSE_BY_ID: COURSE_BY_ID, HOLES: HOLES, holeCfg: holeCfg, holeSeed: holeSeed };

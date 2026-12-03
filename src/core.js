@@ -65,7 +65,19 @@ function cellFloor(w, i, j, z) {
   var k = j * w.w + i, a = w.lo[k], c = w.hi[k];
   return a === c ? a : a + (c - a) * clamp(j + 1 - z, 0, 1);
 }
-function floorAt(w, x, z) { return w.lo ? cellFloor(w, Math.floor(x), Math.floor(z), z) : 0; }
+/* rolling ground: soft mounds (h above 0) and dips (h below 0) laid over the floor. Each is a round swell of radius r; the ball feels the lean of the ground under it */
+var HILL_G = 13, HG = { x: 0, z: 0 };
+function hillAt(w, x, z) {
+  var hs = w.hills, y = 0; if (!hs) return 0;
+  for (var q = 0; q < hs.length; q++) { var h = hs[q], dx = x - h.x, dz = z - h.z, u = (dx * dx + dz * dz) / (h.r * h.r); if (u < 1) y += h.h * (1 - u) * (1 - u); }
+  return y;
+}
+function hillGrad(w, x, z) {
+  var hs = w.hills; HG.x = HG.z = 0; if (!hs) return HG;
+  for (var q = 0; q < hs.length; q++) { var h = hs[q], dx = x - h.x, dz = z - h.z, r2 = h.r * h.r, u = (dx * dx + dz * dz) / r2; if (u < 1) { var k = -4 * h.h * (1 - u) / r2; HG.x += k * dx; HG.z += k * dz; } }
+  return HG;
+}
+function floorAt(w, x, z) { return (w.lo ? cellFloor(w, Math.floor(x), Math.floor(z), z) : 0) + (w.hills ? hillAt(w, x, z) : 0); }
 
 /* the order a run meets a place's middle pieces: easy first, with a little shuffle */
 function dealOrder(theme, deckSeed) {
@@ -77,7 +89,7 @@ function pickPieces(cfg, seed, attempt) {
   if (cfg.pieces) return cfg.pieces.slice();
   if (cfg.plain) return ['tee', 'open', 'cupOpen'];
   var theme = cfg.theme || 'road', rng = mulberry32((seed ^ 0x2c1b) | 0), order = dealOrder(theme, cfg.deck === undefined ? seed : cfg.deck);
-  var counts = cfg.counts || HL.PIECES, n = counts[cfg.hole] || 2, start = attempt * 3, i, out = [cfg.hole > 1 && rng() < 0.5 ? 'teeSide' : 'tee'], d = clamp(cfg.d, 0, 1), cup = 'cupOpen', best = 1e9;
+  var counts = cfg.counts || HL.PIECES, n = counts[cfg.hole] || 2, start = attempt * 3, i, out = [HL.DECKS[theme].tees ? HL.DECKS[theme].tees[0] : cfg.hole > 1 && rng() < 0.5 ? 'teeSide' : 'tee'], d = clamp(cfg.d, 0, 1), cup = 'cupOpen', best = 1e9;
   for (i = 0; i < cfg.hole; i++) start += counts[i];
   for (i = 0; i < n; i++) out.push(order[(start + i) % order.length]);
   HL.DECKS[theme].cups.forEach(function (c) { var sc = Math.abs(HL.CHUNKS[c].d - d * 0.6) + rng() * 0.2; if (sc < best) { best = sc; cup = c; } });
@@ -111,7 +123,7 @@ function bonusWorld(kind, seed) {
    Slopes and currents that ran toward the old cup now run toward the new tee, and a drop the ball used to roll off is now a wall to get round */
 function flipWorld(w) {
   var W = w.w, H = w.h, i, j, t, PS = [0, 2, 1, 3, 4];
-  [w.cells, w.push, w.jump, w.flow, w.lo, w.hi].forEach(function (a) {
+  [w.cells, w.push, w.jump, w.flow, w.lo, w.hi, w.diag].forEach(function (a) {
     if (!a) return;
     for (j = 0; j < (H >> 1); j++) for (i = 0; i < W; i++) { var p = j * W + i, q = (H - 1 - j) * W + i; t = a[p]; a[p] = a[q]; a[q] = t; }
   });
@@ -130,9 +142,9 @@ function tryGen(cfg, seed, attempt) {
   var rng = mulberry32(seed), d = clamp(cfg.d, 0, 1), theme = cfg.theme || 'road', stack = pickPieces(cfg, seed, attempt || 0), i, r, c;
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
-  var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift; }), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, back: !!cfg.back, pieces: stack };
-  var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
+  var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift || /[muU]/.test(HL.CHUNKS[n].rows.join('')); }), diag = new Uint8Array(W * H), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
+  var world = { diag: diag, hills: null, lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, back: !!cfg.back, pieces: stack };
+  var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e', '5': '6', '6': '5', '8': '9', '9': '8' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
     zTop -= rows.length;
@@ -144,6 +156,8 @@ function tryGen(cfg, seed, attempt) {
       if (PU[k]) push[id] = PU[k];
       else if (FU[k]) flow[id] = FU[k];
       else if (k === 'J') jump[id] = 1;
+      else if (k >= '5' && k <= '9' && k !== '7') diag[id] = k === '5' ? 1 : k === '6' ? 2 : k === '8' ? 3 : 4;
+      else if (k === 'm' || k === 'u') (world.hills = world.hills || []).push({ x: cx, z: cz, r: k === 'm' ? 1.7 : 1.9, h: k === 'm' ? 0.3 : -0.3 });
       else if (k === 'b') world.bumpers.push({ x: cx, z: cz, r: 0.3 });
       else if (k === 'o') world.bumpers.push({ x: cx, z: cz, r: 0.14 });
       else if (k === '+') world.bars.push({ kind: 'spin', x: cx, z: cz, lo: -1.2, hi: 1.2, hw: 0.08, phase: rng() * 6.28, speed: (rng() < 0.5 ? -1 : 1) * (1.1 + 0.9 * d) });
@@ -155,6 +169,7 @@ function tryGen(cfg, seed, attempt) {
       else if (k === 't') world.tickets.push({ x: cx, z: cz, got: false });
       else if (k === 'T') world.tee = { x: cx, z: cz };
       else if (k === 'O') world.cup = { x: cx, z: cz };
+      else if (k === 'U') { world.cup = { x: cx, z: cz }; (world.hills = world.hills || []).push({ x: cx, z: cz, r: 1.6, h: -0.18 }); }
       else if (k >= '1' && k <= '4') mouths[k] = { x: cx, z: cz };
     }
     /* lift rows: '0'-'9' a flat floor that many levels up; 'a'-'d' a ramp rising 1-4 levels toward the cup from the floor just below it; 'A'-'D' a ramp falling */
@@ -178,7 +193,7 @@ function tryGen(cfg, seed, attempt) {
   if (cfg.cup2) {
     var best2 = null, bs2 = -1;
     for (var cj = 1; cj < H - 1; cj++) for (var ci = 1; ci < W - 1; ci++) {
-      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || flow[cid] || jump[cid] || dd < 3 || dd > 7) continue;
+      var cid = cj * W + ci, dd = world.dist[cid]; if (cells[cid] !== T.GRASS || push[cid] || flow[cid] || jump[cid] || diag[cid] || dd < 3 || dd > 7 || Math.abs(hillAt(world, ci + 0.5, cj + 0.5)) > 0.02) continue;
       var x2 = ci + 0.5, z2 = cj + 0.5, okc = true;
       world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x2, b.z - z2) < b.r + 0.5) okc = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.5) okc = false; });
       world.pipes.forEach(function (p) { if (Math.hypot(p.x - x2, p.z - z2) < 0.9 || Math.hypot(p.ox - x2, p.oz - z2) < 0.9) okc = false; });
@@ -192,7 +207,7 @@ function tryGen(cfg, seed, attempt) {
   var nT = 3 + (world.big ? 2 : 0), tries = 0;
   while (world.tickets.length < nT && tries++ < 200) {
     var ti = Math.floor(rng() * W), tj = Math.floor(rng() * H), tid = tj * W + ti;
-    if (cells[tid] !== T.GRASS || push[tid] || flow[tid] || jump[tid] || world.dist[tid] > 1e8) continue;
+    if (cells[tid] !== T.GRASS || push[tid] || flow[tid] || jump[tid] || diag[tid] || world.dist[tid] > 1e8) continue;
     var tx = ti + 0.3 + rng() * 0.4, tz = tj + 0.3 + rng() * 0.4, ok = Math.hypot(tx - world.tee.x, tz - world.tee.z) > 0.9 && Math.hypot(tx - world.cup.x, tz - world.cup.z) > 0.7;
     world.tickets.forEach(function (t) { if (Math.hypot(t.x - tx, t.z - tz) < 1.1) ok = false; });
     world.bumpers.forEach(function (b) { if (Math.hypot(b.x - tx, b.z - tz) < b.r + 0.3) ok = false; });
@@ -204,7 +219,7 @@ function tryGen(cfg, seed, attempt) {
   if (cfg.cup3) {
     var best3 = null, bs3 = -1;
     for (var hj = 1; hj < H - 1; hj++) for (var hi3 = 0; hi3 < W; hi3++) {
-      var hid = hj * W + hi3; if (cells[hid] !== T.GRASS || push[hid] || flow[hid] || jump[hid] || world.dist[hid] > 1e8 || (lo && lo[hid] !== hi[hid])) continue;
+      var hid = hj * W + hi3; if (cells[hid] !== T.GRASS || push[hid] || flow[hid] || jump[hid] || diag[hid] || Math.abs(hillAt(world, hi3 + 0.5, hj + 0.5)) > 0.02 || world.dist[hid] > 1e8 || (lo && lo[hid] !== hi[hid])) continue;
       var x3 = hi3 + 0.5, z3 = hj + 0.5, ok3 = Math.hypot(x3 - world.tee.x, z3 - world.tee.z) > 2 && Math.hypot(x3 - world.cup.x, z3 - world.cup.z) > 2 && !(world.cup2 && Math.hypot(x3 - world.cup2.x, z3 - world.cup2.z) < 1.5) && !(world.prize && Math.hypot(x3 - world.prize.x, z3 - world.prize.z) < 1);
       world.bumpers.forEach(function (b) { if (Math.hypot(b.x - x3, b.z - z3) < b.r + 0.5) ok3 = false; }); world.pins.forEach(function (p) { if (Math.hypot(p.x - x3, p.z - z3) < 0.5) ok3 = false; });
       world.pipes.forEach(function (p) { if (Math.hypot(p.x - x3, p.z - z3) < 0.9 || Math.hypot(p.ox - x3, p.oz - z3) < 0.9) ok3 = false; });
@@ -325,7 +340,7 @@ function stepBall(ctx, b, dt) {
   var w = ctx.world, m = ctx.mods, cup = w.cup, R = BALL_R;
   var fly = !!b.fly, air = b.air > 0 || fly, sp = Math.hypot(b.vx, b.vz), ct = cellAt(w, b.x, b.z), slope = 0;
   if (w.lo) { var sk = Math.floor(b.z) * w.w + Math.floor(b.x); if (b.y === undefined) b.y = floorAt(w, b.x, b.z); if (sk >= 0 && sk < w.lo.length) slope = w.hi[sk] - w.lo[sk]; }
-  var dx = cup.x - b.x, dz = cup.z - b.z, dc = Math.hypot(dx, dz) || 1e-6, pulled = false, pu = 0, i, j;
+  var dx = cup.x - b.x, dz = cup.z - b.z, dc = Math.hypot(dx, dz) || 1e-6, pulled = false, pu = 0, i, j, lean = 0;
   if (!air) {
     var fr = FRICTION * ((ct === T.SAND && !m.sandProof) ? 4.5 : ct === T.SLICK ? 0.35 : 1) * (ct === T.WATER ? 1.5 : 1) * (w.slip || 1);   // slip: the wet streets of the Underside
     if (sp > 0) { var ns = Math.max(0, sp - fr * dt); b.vx *= ns / sp; b.vz *= ns / sp; sp = ns; }
@@ -345,6 +360,7 @@ function stepBall(ctx, b, dt) {
       if (b.flow !== fw && !ctx.ghost) ctx.events.push({ type: 'flow', x: b.x, z: b.z, dir: fw });
     }
     b.flow = fw;
+    if (w.hills) { var hg = hillGrad(w, b.x, b.z); lean = HILL_G * (w.grav || 1) * Math.hypot(hg.x, hg.z); b.vx -= HILL_G * (w.grav || 1) * hg.x * dt; b.vz -= HILL_G * (w.grav || 1) * hg.z * dt; }   // rolling ground: downhill, whichever way that is
     if (slope) b.vz += GRAV * (w.grav || 1) * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
   } else if (fly) {
     // off a ledge or a ramp lip: fall under gravity until the floor comes up
@@ -367,11 +383,11 @@ function stepBall(ctx, b, dt) {
     if (!ctx.ghost && w.rings) for (var rq = 0; rq < w.rings.length; rq++) { var rg = w.rings[rq]; if (Math.abs(b.x - rg.x) < 0.6 && Math.hypot(b.x - rg.x, b.z - rg.z) < rg.r && !b.fly && Math.hypot(b.vx, b.vz) < m.capture * (rg.k || 1.5)) { b.sunk = true; b.vx = b.vz = 0; ctx.events.push({ type: 'sink', x: b.x, z: b.z, banks: b.banks, ring: rg.pts }); return; } }
   }
   // grid: face contacts first, then corners (avoids seam snags)
-  var i0 = Math.floor(b.x), j0 = Math.floor(b.z);
+  var i0 = Math.floor(b.x), j0 = Math.floor(b.z), hy0 = w.hills ? hillAt(w, b.x, b.z) : 0;   // rolling ground is not a step: a ball down in a hollow is still on its own floor
   for (var pass = 0; pass < 2; pass++) {
     for (j = j0 - 1; j <= j0 + 1; j++) for (i = i0 - 1; i <= i0 + 1; i++) {
       var c = (i < 0 || j < 0 || i >= w.w || j >= w.h) ? T.VOID : w.cells[j * w.w + i];
-      if (!(c === T.VOID || (c === T.BLOCK && !(b.air > 0) && !(fly && b.y > cellFloor(w, i, j, b.z) + 0.42)) || (w.lo && cellFloor(w, i, j, clamp(b.z, j, j + 1)) > b.y + STEP))) continue;
+      if (!(c === T.VOID || (c === T.BLOCK && !(b.air > 0) && !(fly && b.y > cellFloor(w, i, j, b.z) + 0.42)) || (w.lo && cellFloor(w, i, j, clamp(b.z, j, j + 1)) > b.y - hy0 + STEP))) continue;
       var inX = b.x >= i && b.x <= i + 1, inZ = b.z >= j && b.z <= j + 1;
       if (pass === 0 ? !(inX || inZ) : (inX || inZ)) continue;
       var px = clamp(b.x, i, i + 1), pz = clamp(b.z, j, j + 1), ex = b.x - px, ez = b.z - pz, d2 = ex * ex + ez * ez;
@@ -386,6 +402,14 @@ function stepBall(ctx, b, dt) {
       b.x += nx * pen; b.z += nz * pen;
       bounce(ctx, b, nx, nz, 0, 0, 'wall');
     }
+  }
+  // a cut corner: half the cell is solid, and the ball banks off the slanted face
+  if (w.diag) for (j = j0 - 1; j <= j0 + 1; j++) for (i = i0 - 1; i <= i0 + 1; i++) {
+    var dg = (i < 0 || j < 0 || i >= w.w || j >= w.h) ? 0 : w.diag[j * w.w + i]; if (!dg) continue;
+    var kx = dg === 1 || dg === 3 ? 1 : -1, kz = dg < 3 ? 1 : -1, ax = kx > 0 ? i + 1 : i, az = kz > 0 ? j : j + 1;   // the face runs from (ax, az) to (ax - kx, az + kz); (kx, kz) points at the open half
+    var tq = clamp(((b.x - ax) * -kx + (b.z - az) * kz) / 2, 0, 1), qx = ax - kx * tq, qz = az + kz * tq, sx = b.x - qx, sz = b.z - qz, sd = Math.hypot(sx, sz), sg = ((b.x - ax) * kx + (b.z - az) * kz) * 0.7071;
+    if (sg < 0 && b.x > i && b.x < i + 1 && b.z > j && b.z < j + 1) { b.x += kx * 0.7071 * (R - sg); b.z += kz * 0.7071 * (R - sg); bounce(ctx, b, kx * 0.7071, kz * 0.7071, 0, 0, 'wall'); }
+    else if (sd < R && sd > 1e-9 && sg >= 0) { b.x += sx / sd * (R - sd); b.z += sz / sd * (R - sd); bounce(ctx, b, sx / sd, sz / sd, 0, 0, 'wall'); }
   }
   if (w.lo) {
     // height: stay on the floor, leave it at a ledge or a ramp lip, fall, land
@@ -443,7 +467,7 @@ function stepBall(ctx, b, dt) {
   sp = Math.hypot(b.vx, b.vz);
   var cap = VMAX * 1.6; if (sp > cap) { b.vx *= cap / sp; b.vz *= cap / sp; }
   if ((pu || slope) && !air && b.air <= 0) { if (sp < 0.3) { b.stuck += dt; if (b.stuck > 0.35) { b.vx = b.vz = 0; b.stopped = true; } } else b.stuck = 0; }
-  else if (!air && sp < 0.07 && !pulled) {
+  else if (!air && sp < 0.07 && !pulled && lean < FRICTION * 1.15) {
     b.vx = b.vz = 0;
     if (ct === T.WATER) { b.alive = false; if (!ctx.ghost) ctx.events.push({ type: 'splash', x: b.x, z: b.z }); }
     else b.stopped = true;
@@ -520,4 +544,4 @@ function botPlay(world) {
   return 9;
 }
 
-if (typeof module !== 'undefined') module.exports = { gustAt: gustAt, bonusScore: bonusScore, T: T, rollAt: rollAt, bonusWorld: bonusWorld, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };
+if (typeof module !== 'undefined') module.exports = { hillAt: hillAt, gustAt: gustAt, bonusScore: bonusScore, T: T, rollAt: rollAt, bonusWorld: bonusWorld, genCourse: genCourse, tryGen: tryGen, botPlay: botPlay, botBest: botBest, simShot: simShot, stepBall: stepBall, newBall: newBall, baseMods: baseMods, fieldAt: fieldAt, mulberry32: mulberry32, shotSpeed: shotSpeed, bfs: bfs, cellAt: cellAt, clamp: clamp, barState: barState, hitBars: hitBars, passable: passable, pickPieces: pickPieces, dealOrder: dealOrder, HL: HL, BALL_R: BALL_R, VMAX: VMAX, FRICTION: FRICTION, MAX_BALLS: MAX_BALLS };

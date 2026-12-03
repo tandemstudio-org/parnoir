@@ -11,12 +11,28 @@
      'J' jump pad     '1'->'2' and '3'->'4' pipe mouth and its exit (the ball leaves heading toward the cup unless `out` says otherwise)
      'i' one pin      'I' a rack of six pins, head pin facing the tee
      't' a ticket     'T' the tee      'O' the cup
+     'm' a mound and 'u' a hollow: rolling ground, a round swell about a cell and a half across that leans the ball downhill. 'U' is the cup at the bottom of a shallow hollow
+     '5' '6' '8' '9'  a cut corner: half the cell is solid and its face runs at 45 degrees. The solid half is top-left, top-right, bottom-left, bottom-right
+                      (top is the cup end). Put a wall, a block or the edge on both solid sides
      'n' 's' 'e' 'w'  a current: a shallow channel that carries the ball north (toward the cup), south, east (right) or west, even from rest
    An optional `lift` list, the same shape as `rows`, raises the floor: '0'-'9' a flat floor that many levels up (a level is LEV in core.js),
    'a'-'d' a ramp rising 1-4 levels toward the cup from the cell below it, 'A'-'D' a ramp falling. A ball rolls off any edge that drops away,
    and a raised edge is a wall. Both end rows of a piece stay at level 0 so pieces still join
    d is difficulty from 0 to 1. Pieces are dealt in rising order of d across the nine holes. ===== */
 var CHUNKS = {
+  /* ---- Planet Nine, the Launch Pad: rolling ground and cut corners. Nothing here is square ---- */
+  teeRound: { kind: 'tee', d: 0, rows: ['  ...  ', ' 5.T.6 ', ' 8...9 '] },
+  cupRound: { kind: 'cup', d: 0, rows: ['  5.6  ', ' 5...6 ', ' ..O.. ', ' 8...9 ', '  ...  '] },
+  cupBowl: { kind: 'cup', d: 0.15, rows: [' 5...6 ', ' ..... ', ' ..U.. ', ' ..... ', ' 8...9 ', '  ...  '] },
+  cupRise: { kind: 'cup', d: 0.5, rows: [' 5...6 ', ' ..O.. ', ' ..... ', ' ...m. ', ' 8...9 ', '  ...  '] },
+  swell: { d: 0.08, rows: ['  ...  ', ' 5...6 ', ' ....t ', ' .m... ', ' ..... ', ' 8...9 ', '  ...  '] },
+  bank: { d: 0.18, rows: ['  ...  ', ' 5...6 ', ' .###. ', ' ..... ', ' 8...9 ', '  ...  '] },
+  crater: { d: 0.25, rows: ['  ...  ', ' 5.#.6 ', ' ..... ', ' .tu.. ', ' ..... ', ' 8...9 ', '  ...  '] },
+  dunes: { d: 0.35, rows: ['  ...  ', ' ....6 ', ' .m... ', ' ..... ', ' ...m. ', ' 8.... ', '  ...  '] },
+  tanks: { d: 0.4, rows: ['  ...  ', ' 5...6 ', ' .b... ', ' ...u. ', ' .b..t ', ' 8...9 ', '  ...  '] },
+  ridge: { d: 0.5, rows: ['  ...  ', ' 5...6 ', ' ..#.. ', ' .m.m. ', ' ..... ', ' 8...9 ', '  ...  '] },
+  blast: { d: 0.55, rows: ['  ...  ', ' 5..~~ ', ' ...~~ ', ' .m... ', ' ....9 ', '  ...  '] },
+  craters: { d: 0.6, rows: ['  ...  ', ' 5...6 ', ' .u.#. ', ' ..... ', ' .#.u. ', ' 8...9 ', '  ...  '] },
   /* ---- tee and cup pieces ---- */
   tee: { kind: 'tee', d: 0, rows: ['  ...  ', '  .T.  ', '  ...  '] },
   teeSide: { kind: 'tee', d: 0.2, rows: [' ..... ', ' .T... ', ' ..... '] },
@@ -116,6 +132,7 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
+  pad: { tees: ['teeRound'], mids: ['swell', 'bank', 'funnel', 'crater', 'ricochet', 'dunes', 'tanks', 'sandtrap', 'ridge', 'sbend', 'blast', 'craters', 'needle', 'split'], cups: ['cupRound', 'cupBowl', 'cupFunnel', 'cupRise', 'cupBehind', 'cupIsland'] },
   west: { mids: ['flat', 'funnel', 'corral', 'ricochet', 'saloon', 'sandtrap', 'sbend', 'twoflats', 'mesa', 'split', 'trough', 'needle', 'kicker', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
