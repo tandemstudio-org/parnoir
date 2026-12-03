@@ -31,18 +31,18 @@ if (mode === 'pieces') {
   for (const [name, ch] of Object.entries(HL.CHUNKS)) {
     if (ch.bonus) continue;   // mini game rooms are not dealt into holes
     const errs = [];
-    ch.rows.forEach((r, i) => { if (r.length !== 7) errs.push('row ' + i + ' is ' + r.length + ' wide, not 7'); if (/[^ .#~:=^v<>bo+LRSJ1234iItTOnsewmuUk5689]/.test(r)) errs.push('row ' + i + ' has a character that is not in the legend'); });
-    const open = c => c && !' #~'.includes(c);
-    if (!open(ch.rows[ch.rows.length - 1][3])) errs.push('bottom row, middle column is not open floor');
-    if (ch.kind !== 'cup' && !open(ch.rows[0][3])) errs.push('top row, middle column is not open floor');
-    if (!used[name] && ch.kind !== 'tee' && name !== 'open') errs.push('not in any deck');
+    ch.rows.forEach((r, i) => { if (r.length !== ch.rows[0].length || (r.length !== 7 && r.length !== 11)) errs.push('row ' + i + ' is ' + r.length + ' wide, not 7 or 11'); if (/[^ .#~:=^v<>bo+LRSJ1234iItTOnsewmuUkG5689]/.test(r)) errs.push('row ' + i + ' has a character that is not in the legend'); });
+    const open = c => c && !' #~'.includes(c), wide = ch.rows[0].length === 11, mid = wide ? 5 : 3;
+    if (!open(ch.rows[ch.rows.length - 1][mid])) errs.push('bottom row, middle column is not open floor');
+    if (ch.kind !== 'cup' && !open(ch.rows[0][mid])) errs.push('top row, middle column is not open floor');
+    if (!used[name] && ch.kind !== 'tee' && name !== 'open' && name !== 'openWide') errs.push('not in any deck');
     let line = name.padEnd(11) + ' d ' + ch.d.toFixed(2);
     if (!errs.length && ch.kind !== 'tee') {
       const strokes = [];
-      for (const theme of ['road']) for (const nomirror of [true, false]) {
-        const pieces = ch.kind === 'cup' ? ['tee', 'open', name] : ['tee', name, 'cupOpen'];
+      for (const theme of [wide ? 'pad' : 'road']) for (const nomirror of [true, false]) {
+        const pieces = wide ? (ch.kind === 'cup' ? ['teeWide', 'openWide', name] : ['teeWide', name, 'cupDish']) : ch.kind === 'cup' ? ['tee', 'open', name] : ['tee', name, 'cupOpen'];
         const fl = C.HL.DECKS.cap.mids.concat(C.HL.DECKS.cap.cups).indexOf(name) >= 0 && ch.rows.join('').indexOf('~') >= 0 ? 2.4 : 0;   // the Capsule's hatches are crossed by floating
-        const w = C.tryGen({ theme, hole: 4, d: 0.5, pieces, nomirror, float: fl }, 77 + (nomirror ? 0 : 5), 0);
+        const w = C.tryGen({ theme, hole: 4, d: 0.5, pieces, nomirror, float: fl, grav: fl ? 0.55 : 1 }, 77 + (nomirror ? 0 : 5), 0);
         if (!w) errs.push('cannot be finished in 7 by the bot, or the cup is cut off (' + (nomirror ? 'as drawn' : 'mirrored') + ')'); else strokes.push(w.bot);
       }
       line += '  bot ' + strokes.join('/');

@@ -15,43 +15,39 @@
      '5' '6' '8' '9'  a cut corner: half the cell is solid and its face runs at 45 degrees. The solid half is top-left, top-right, bottom-left, bottom-right
                       (top is the cup end). Put a wall, a block or the edge on both solid sides
      'k' a boulder: a round rock that fills most of its cell and does not kick
+     'G' a moon: a solid ball that pulls a moving ball toward it from about three cells away (a gravity well)
      'n' 's' 'e' 'w'  a current: a shallow channel that carries the ball north (toward the cup), south, east (right) or west, even from rest
    An optional `lift` list, the same shape as `rows`, raises the floor: '0'-'9' a flat floor that many levels up (a level is LEV in core.js),
    'a'-'d' a ramp rising 1-4 levels toward the cup from the cell below it, 'A'-'D' a ramp falling. A ball rolls off any edge that drops away,
    and a raised edge is a wall. Both end rows of a piece stay at level 0 so pieces still join
    d is difficulty from 0 to 1. Pieces are dealt in rising order of d across the nine holes. ===== */
 var CHUNKS = {
-  /* ---- Planet Nine, the Launch Pad: round pads joined by short necks, rolling ground, boulders. Nothing here is square, and nothing gives a straight putt at the cup.
-     The deck is `round`, so the generator sweeps every outside corner into a curve: keep the four corner cells of a room (two by two) free of things ---- */
-  teeRound: { kind: 'tee', d: 0, rows: ['  ...  ', ' ..... ', ' ..T.. ', ' ..... '] },
-  cupRound: { kind: 'cup', d: 0, rows: ['.......', '.......', '...O...', '.......', '...k...', '.......', '  ...  '] },
-  cupBowl: { kind: 'cup', d: 0.15, rows: ['.......', '.......', '...U...', '.......', '..k.k..', '.......', '  ...  '] },
-  cupGuard: { kind: 'cup', d: 0.35, rows: ['.......', '...k...', '..kOk..', '.......', '.......', '  ...  '] },
-  cupRise: { kind: 'cup', d: 0.5, rows: ['.......', '.......', '...O...', '..m....', '....k..', '.......', '  ...  '] },
-  cupMoat: { kind: 'cup', d: 0.65, rows: ['.......', '..k.k..', '.k.O.k.', '..k.k..', '.......', '.......', '  ...  '] },
-  swell: { d: 0.08, rows: ['  ...  ', '.......', '...k...', '....t..', '..m....', '.......', '  ...  '] },
-  bank: { d: 0.16, rows: ['  ...  ', '.......', '.......', '..kkk..', '.......', '.......', '  ...  '] },
-  saddle: { d: 0.22, rows: ['  ...  ', '.......', '...k...', '.u...m.', '.......', '.......', '  ...  '] },
-  crater: { d: 0.28, rows: ['  ...  ', '.......', '...k...', '..tu...', '.......', '.......', '  ...  '] },
-  dunes: { d: 0.34, rows: ['  ...  ', '.......', '....m..', '...k...', '..m....', '.......', '  ...  '] },
-  gate: { d: 0.4, rows: ['  ...  ', '.......', '.......', 'kk.kkkk', '....m..', '.......', '  ...  '] },
-  tanks: { d: 0.44, rows: ['  ...  ', '.......', '..b.b..', '...u...', '..b.b..', '.......', '  ...  '] },
-  orbit: { d: 0.5, rows: ['  ...  ', '.......', '...k...', '.tkkk..', '...k...', '.......', '  ...  '] },
-  ridge: { d: 0.54, rows: ['  ...  ', '.......', '...k...', '..m.m..', '.......', '.......', '  ...  '] },
-  slalom: { d: 0.58, rows: ['  ...  ', '.......', '..kk...', '.....t.', '...kk..', '.u.....', '.......', '  ...  '] },
-  pond: { d: 0.62, rows: ['  ...  ', '.......', '..~~~..', '..~~~..', '.....m.', '.......', '  ...  '] },
-  craters: { d: 0.68, rows: ['  ...  ', '.......', '..u.k..', '.......', '..k.u..', '.......', '  ...  '] },
-  /* ---- Planet Nine, the Capsule: round decks with open hatches ('~'). A fast ball floats across a hatch, a slow one drops in ---- */
-  cupHatch: { kind: 'cup', d: 0.3, rows: ['.......', '...O...', '.......', '.~~~~~.', '.......', '.......', '  ...  '] },
-  hatch: { d: 0.1, rows: ['  ...  ', '.......', '...k...', '.~~~~~.', '.......', '.......', '  ...  '] },
-  airlock: { d: 0.18, rows: ['  ...  ', '.......', '..k.k..', '~~~~~~~', '.......', '..t....', '  ...  '] },
-  shortcut: { d: 0.3, rows: ['  ...  ', '.......', '...k...', 'kk~~~kk', '.......', '.......', '  ...  '] },
-  ledge: { d: 0.36, rows: ['  ...  ', '.......', '...k~~~', '..t.~~~', '...k~~~', '.......', '  ...  '] },
-  pods: { d: 0.42, rows: ['  ...  ', '.......', '..b.b..', '..~~~..', '..~~~..', '.......', '  ...  '] },
-  bunk: { d: 0.46, rows: ['  ...  ', '.......', '~~~~...', '..k.k..', '...~~~~', '.......', '  ...  '] },
-  reactor: { d: 0.52, rows: ['  ...  ', '.......', '..~~~..', '..~k~..', '..~~~..', '.......', '  ...  '] },
-  vent: { d: 0.56, rows: ['  ...  ', '.......', '.~.~.~.', '..k.k..', '..~.~..', '.......', '  ...  '] },
-  gauntlet: { d: 0.64, rows: ['  ...  ', '.......', '~~~~~~~', '...k...', '~~~~~~~', '.......', '  ...  '] },
+  /* ---- Planet Nine: greens eleven cells wide, so a hole bends, forks and doubles back instead of running straight. The decks are `round`: every outside
+     corner is swept into a curve, so keep things out of the corner cells. 'G' is a moon: solid, and it pulls a moving ball toward it. Nothing gives a straight putt.
+     Launch Pad pieces use rolling ground and ponds; Capsule pieces use open hatches ('~'): a fast ball floats across one, a slow one drops in ---- */
+  teeWide: { kind: 'tee', d: 0, rows: ['    ...    ', '   .....   ', '   ..T..   ', '   .....   '] },
+  openWide: { d: 0, rows: ['    ...    ', ' ......... ', ' ......... ', ' ......... ', '    ...    '] },
+  cupDish: { kind: 'cup', d: 0, rows: ['  .......  ', ' ......... ', ' ....U.... ', ' .m.....m. ', ' ....k.... ', '  .......  ', '    ...    '] },
+  cupHook: { kind: 'cup', d: 0.3, rows: [' .....     ', ' ..O..     ', ' .....     ', ' ......... ', '       ... ', '    ...... ', '    ...    '] },
+  cupMoon: { kind: 'cup', d: 0.45, rows: ['  .......  ', ' ..O...... ', ' ......... ', ' ....G.... ', ' ......... ', '  .......  ', '    ...    '] },
+  cupIsle: { kind: 'cup', d: 0.6, rows: [' ......... ', ' .~~~.~~~. ', ' .~.....~. ', ' .~..O..~. ', ' .~.....~. ', ' .~~~~~~~. ', ' ......... ', '    ...    '] },
+  chicane: { d: 0.1, rows: ['    ...    ', ' ......... ', '      .... ', ' ......... ', ' ....      ', ' ......... ', '    ...    '] },
+  fork: { d: 0.18, rows: ['    ...    ', ' ......... ', ' ...   ... ', ' .m.   .u. ', ' ...   ... ', ' .k.   .t. ', ' ...   ... ', ' ......... ', '    ...    '] },
+  field: { d: 0.26, rows: ['    ...    ', ' ......... ', ' .u..k..m. ', ' ......... ', ' ..k.u.k.. ', ' ......... ', ' .m..k..u. ', ' ......... ', '    ...    '] },
+  moon: { d: 0.32, rows: ['    ...    ', '  .......  ', ' ......... ', ' ....G.... ', ' ......... ', '  .......  ', '    ...    '] },
+  pocket: { d: 0.38, rows: ['    ...    ', ' ......    ', ' ...       ', ' ...   ... ', ' .......t. ', ' ...   ... ', ' ...       ', ' ......    ', '    ...    '] },
+  causeway: { d: 0.44, rows: ['    ...    ', ' ......... ', ' ~~~~..~~~ ', ' ~~~~..~~~ ', ' ~~~..~~~~ ', ' ~~~..~~~~ ', ' ......... ', '    ...    '] },
+  pinball: { d: 0.5, rows: ['    ...    ', ' ......... ', ' ..b...b.. ', ' ....k.... ', ' .b..u..b. ', ' ......... ', ' ...b.b... ', ' ......... ', '    ...    '] },
+  switchback: { d: 0.56, rows: ['    ...    ', ' ......    ', ' ...       ', ' ...       ', ' ....t.... ', '       ... ', '       ... ', '    ...... ', '    ...    '] },
+  binary: { d: 0.62, rows: ['    ...    ', ' ......... ', ' ..G...... ', ' ......... ', ' ....k.... ', ' ......... ', ' ......G.. ', ' ......... ', '    ...    '] },
+  slit: { d: 0.7, rows: ['    ...    ', ' ......... ', ' ......... ', ' .. .   .. ', ' ......... ', ' ....m.... ', ' ......... ', '    ...    '] },
+  bulkhead: { d: 0.1, rows: ['    ...    ', ' ......... ', '      .... ', ' ..k...... ', ' ....      ', ' ......... ', '    ...    '] },
+  crossing: { d: 0.2, rows: ['    ...    ', ' ......    ', ' ...~~~    ', ' ...~~~    ', ' ....k.... ', '    ~~~... ', '    ~~~... ', '    ...... ', '    ...    '] },
+  ringdeck: { d: 0.3, rows: ['    ...    ', ' ......... ', ' ......... ', ' ..~~~~~.. ', ' ..~~~~~.. ', ' ..~~~~~.. ', ' ......... ', ' ....k.... ', '    ...    '] },
+  stepping: { d: 0.42, rows: ['    ...    ', ' ......... ', ' ~~~..~~~~ ', ' ....k.... ', ' ~~~~..~~~ ', ' ......... ', ' ~~..~~~~~ ', ' ......... ', '    ...    '] },
+  spine: { d: 0.5, rows: ['    ...    ', ' ....k.... ', ' ...~~~... ', ' .k.~~~... ', ' ...~~~.k. ', ' ...~~~... ', ' ......... ', '    ...    '] },
+  maze: { d: 0.6, rows: ['    ...    ', ' ......    ', ' ...       ', ' ...~~~... ', ' ...~~~... ', '       ... ', '    ...... ', '    ...    '] },
+  vents: { d: 0.68, rows: ['    ...    ', ' ......... ', ' .~~...~~. ', ' ....k.... ', ' ..k...k.. ', ' .~~...~~. ', ' ......... ', '    ...    '] },
   /* ---- tee and cup pieces ---- */
   tee: { kind: 'tee', d: 0, rows: ['  ...  ', '  .T.  ', '  ...  '] },
   teeSide: { kind: 'tee', d: 0.2, rows: [' ..... ', ' .T... ', ' ..... '] },
@@ -151,8 +147,8 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
-  cap: { round: true, tees: ['teeRound'], mids: ['hatch', 'airlock', 'crater', 'shortcut', 'ledge', 'pods', 'bunk', 'dunes', 'reactor', 'vent', 'orbit', 'gauntlet'], cups: ['cupRound', 'cupBowl', 'cupHatch', 'cupGuard', 'cupMoat'] },
-  pad: { round: true, tees: ['teeRound'], mids: ['swell', 'bank', 'saddle', 'crater', 'dunes', 'gate', 'tanks', 'orbit', 'ridge', 'slalom', 'pond', 'craters'], cups: ['cupRound', 'cupBowl', 'cupGuard', 'cupRise', 'cupMoat'] },
+  cap: { round: true, tees: ['teeWide'], mids: ['bulkhead', 'crossing', 'moon', 'ringdeck', 'pocket', 'stepping', 'spine', 'binary', 'maze', 'vents'], cups: ['cupDish', 'cupHook', 'cupMoon', 'cupIsle'] },
+  pad: { round: true, tees: ['teeWide'], mids: ['chicane', 'fork', 'field', 'moon', 'pocket', 'causeway', 'pinball', 'switchback', 'binary', 'slit'], cups: ['cupDish', 'cupHook', 'cupMoon', 'cupIsle'] },
   west: { mids: ['flat', 'funnel', 'corral', 'ricochet', 'saloon', 'sandtrap', 'sbend', 'twoflats', 'mesa', 'split', 'trough', 'needle', 'kicker', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },

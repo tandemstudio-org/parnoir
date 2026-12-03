@@ -66,7 +66,7 @@ function cellFloor(w, i, j, z) {
   return a === c ? a : a + (c - a) * clamp(j + 1 - z, 0, 1);
 }
 /* rolling ground: soft mounds (h above 0) and dips (h below 0) laid over the floor. Each is a round swell of radius r; the ball feels the lean of the ground under it */
-var HILL_G = 13, HG = { x: 0, z: 0 };
+var WELL_R = 3.1, WELL_G = 8.5, HILL_G = 13, HG = { x: 0, z: 0 };
 function hillAt(w, x, z) {
   var hs = w.hills, y = 0; if (!hs) return 0;
   for (var q = 0; q < hs.length; q++) { var h = hs[q], dx = x - h.x, dz = z - h.z, u = (dx * dx + dz * dz) / (h.r * h.r); if (u < 1) y += h.h * (1 - u) * (1 - u); }
@@ -140,7 +140,8 @@ function genCourse(cfg, seed) {
 /* build a world from a bottom-to-top list of piece names. Returns null if the cup cannot be reached or the par bot needs more than 7 */
 function tryGen(cfg, seed, attempt) {
   var rng = mulberry32(seed), d = clamp(cfg.d, 0, 1), theme = cfg.theme || 'road', stack = pickPieces(cfg, seed, attempt || 0), i, r, c;
-  var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
+  var cw = HL.CHUNKS[stack[0]].rows[0].length || CW;   // set two's greens are eleven cells wide, so a hole can bend, fork and double back
+  var W = cw + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift || /[muU]/.test(HL.CHUNKS[n].rows.join('')); }), diag = new Uint8Array(W * H), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
   var world = { diag: diag, hills: null, lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, float: cfg.float || 0, back: !!cfg.back, pieces: stack };
@@ -148,8 +149,8 @@ function tryGen(cfg, seed, attempt) {
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
     zTop -= rows.length;
-    for (r = 0; r < rows.length; r++) for (c = 0; c < CW; c++) {
-      var k = rows[r][mir ? CW - 1 - c : c]; if (mir && SW[k]) k = SW[k];
+    for (r = 0; r < rows.length; r++) for (c = 0; c < cw; c++) {
+      var k = rows[r][mir ? cw - 1 - c : c]; if (mir && SW[k]) k = SW[k];
       if (k === ' ' || k === undefined) continue;
       var gi = 1 + c, gj = zTop + r, id = gj * W + gi, cx = gi + 0.5, cz = gj + 0.5;
       cells[id] = k === '#' ? T.BLOCK : k === '~' ? T.WATER : k === ':' ? T.SAND : k === '=' ? T.SLICK : T.GRASS;
@@ -160,7 +161,8 @@ function tryGen(cfg, seed, attempt) {
       else if (k === 'm' || k === 'u') (world.hills = world.hills || []).push({ x: cx, z: cz, r: k === 'm' ? 1.7 : 1.9, h: k === 'm' ? 0.3 : -0.3 });
       else if (k === 'b') world.bumpers.push({ x: cx, z: cz, r: 0.3 });
       else if (k === 'o') world.bumpers.push({ x: cx, z: cz, r: 0.14 });
-      else if (k === 'k') world.bumpers.push({ x: cx, z: cz, r: 0.44, rock: true });   // a boulder: round, and it does not kick
+      else if (k === 'k') world.bumpers.push({ x: cx, z: cz, r: 0.44, rock: true });
+      else if (k === 'G') { world.bumpers.push({ x: cx, z: cz, r: 0.46, rock: true, moon: true }); (world.wells = world.wells || []).push({ x: cx, z: cz, R: WELL_R, g: WELL_G }); }   // a moon: solid, and it pulls a moving ball toward it   // a boulder: round, and it does not kick
       else if (k === '+') world.bars.push({ kind: 'spin', x: cx, z: cz, lo: -1.2, hi: 1.2, hw: 0.08, phase: rng() * 6.28, speed: (rng() < 0.5 ? -1 : 1) * (1.1 + 0.9 * d) });
       else if (k === 'S') world.bars.push({ kind: 'slide', x: cx, z: cz, lo: -1, hi: 1, hw: 0.11, amp: 1.5, phase: rng() * 6.28, speed: 0.75 + 0.45 * d });
       else if (k === 'L') world.bars.push({ kind: 'flip', x: gi + 0.05, z: cz, lo: 0, hi: 1.15, hw: 0.09, a0: -0.5, a1: 0.45, period: 2.6, off: off });
@@ -174,8 +176,8 @@ function tryGen(cfg, seed, attempt) {
       else if (k >= '1' && k <= '4') mouths[k] = { x: cx, z: cz };
     }
     /* lift rows: '0'-'9' a flat floor that many levels up; 'a'-'d' a ramp rising 1-4 levels toward the cup from the floor just below it; 'A'-'D' a ramp falling */
-    if (ch.lift) for (c = 0; c < CW; c++) for (r = rows.length - 1; r >= 0; r--) {
-      var lk = ch.lift[r][mir ? CW - 1 - c : c], li = (zTop + r) * W + 1 + c, below = r < rows.length - 1 ? hi[li + W] : 0;
+    if (ch.lift) for (c = 0; c < cw; c++) for (r = rows.length - 1; r >= 0; r--) {
+      var lk = ch.lift[r][mir ? cw - 1 - c : c], li = (zTop + r) * W + 1 + c, below = r < rows.length - 1 ? hi[li + W] : 0;
       if (lk >= '0' && lk <= '9') lo[li] = hi[li] = (lk.charCodeAt(0) - 48) * LEV;
       else if (lk >= 'a' && lk <= 'd') { lo[li] = below; hi[li] = below + (lk.charCodeAt(0) - 96) * LEV; }
       else if (lk >= 'A' && lk <= 'D') { lo[li] = below; hi[li] = Math.max(0, below - (lk.charCodeAt(0) - 64) * LEV); }
@@ -383,6 +385,10 @@ function stepBall(ctx, b, dt) {
     }
     b.flow = fw;
     if (w.hills) { var hg = hillGrad(w, b.x, b.z); lean = HILL_G * (w.grav || 1) * Math.hypot(hg.x, hg.z); b.vx -= HILL_G * (w.grav || 1) * hg.x * dt; b.vz -= HILL_G * (w.grav || 1) * hg.z * dt; }   // rolling ground: downhill, whichever way that is
+    if (w.wells && Math.hypot(b.vx, b.vz) > 0.45) for (var wi = 0; wi < w.wells.length; wi++) {   // gravity wells: a moving ball is bent toward a moon, harder the closer it passes. A ball at rest is left alone
+      var gw = w.wells[wi], gdx = gw.x - b.x, gdz = gw.z - b.z, gd = Math.hypot(gdx, gdz);
+      if (gd < gw.R && gd > 0.2) { var ga = gw.g * (1 - gd / gw.R); b.vx += gdx / gd * ga * dt; b.vz += gdz / gd * ga * dt; }
+    }
     if (slope) b.vz += GRAV * (w.grav || 1) * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
   } else if (fly) {
     // off a ledge or a ramp lip: fall under gravity until the floor comes up

@@ -61,7 +61,7 @@ var COURSES = [
   {
     /* set two, Planet Nine: a cheap 1950s space picture shot overnight on the Back Lot. The rule for the whole set is that gravity pulls.
        The Launch Pad is scene one. Its idea is rolling ground: mounds and hollows ('m', 'u' in a piece) lean the ball, and the corners are cut */
-    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.66], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'summit',
+    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.66], counts: [1, 1, 1, 1, 2, 2, 2, 2, 2], need: 'summit',
     blurb: 'A plywood rocket on a pad that will not lie flat. The ground leans. Lean with it.',
     open: 'They built the rocket in a week. It looked like it knew.',
     lines: ['The countdown was on a loop and nobody had the heart to stop it.', 'The ground rolled like something under it was breathing.', 'Every hollow kept what fell into it.', 'The gantry was scaffolding with ambitions.',
@@ -71,7 +71,7 @@ var COURSES = [
   {
     /* scene two of Planet Nine: inside the ship. Nothing weighs anything: the ground leans the ball only half as hard (`grav`), and a ball that reaches
        an open hatch at speed floats across it (`float`, the speed it takes). Too slow and it drops in */
-    id: 'cap', isle: 2, end: 'WEIGHTLESS', name: 'The Capsule', slug: 'INT. PLANET NINE, THE CAPSULE - NIGHT', indoor: true, dry: true, ease: 2, grav: 0.55, float: 2.4, d: [0.1, 0.66], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'pad',
+    id: 'cap', isle: 2, end: 'WEIGHTLESS', name: 'The Capsule', slug: 'INT. PLANET NINE, THE CAPSULE - NIGHT', indoor: true, dry: true, ease: 2, grav: 0.55, float: 2.4, d: [0.1, 0.66], counts: [1, 1, 1, 1, 2, 2, 2, 2, 2], need: 'pad',
     blurb: 'Inside the ship, nothing weighs a thing. Hit it hard enough and the ball floats over an open hatch.',
     open: 'The cabin was three walls and a promise. The fourth wall was a camera.',
     lines: ['Every dial on the board read the same. Somebody had painted them that way.', 'A hatch stood open on a great deal of nothing.', 'Out here a thing in motion stayed that way, until it met something that disagreed.', 'The planet filled the window and did not get any closer.',

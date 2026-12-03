@@ -83,6 +83,7 @@
   var HAZ = [
     ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND', summit: 'SKY', cap: 'HATCH' }, 'Swallows the ball. You replay the stroke from where you stood.'],
     ['float', function (w) { return !!w.float && has(w, T.WATER); }, { road: 'FLOAT' }, 'Nothing weighs anything in here. A fast ball floats across an open hatch. A slow one drops in.'],
+    ['well', function (w) { return !!w.wells; }, { road: 'MOON', cap: 'GYRO' }, 'Pulls a moving ball toward it. Pass close and the shot bends round. The aim line shows the curve.'],
     ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT', glass: 'BARK', summit: 'SNOW' }, 'Slows the ball hard.'],
     ['flow', function (w) { return any(w.flow); }, { road: 'CURRENT' }, 'A shallow channel carries the ball the way the ripples run, even from a standstill.'],
     ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back. Feeling queasy? Pull the cord to steady the view.'],

@@ -337,43 +337,39 @@ html.fl .ov, html.fl #hud { opacity: 0; }
      '5' '6' '8' '9'  a cut corner: half the cell is solid and its face runs at 45 degrees. The solid half is top-left, top-right, bottom-left, bottom-right
                       (top is the cup end). Put a wall, a block or the edge on both solid sides
      'k' a boulder: a round rock that fills most of its cell and does not kick
+     'G' a moon: a solid ball that pulls a moving ball toward it from about three cells away (a gravity well)
      'n' 's' 'e' 'w'  a current: a shallow channel that carries the ball north (toward the cup), south, east (right) or west, even from rest
    An optional `lift` list, the same shape as `rows`, raises the floor: '0'-'9' a flat floor that many levels up (a level is LEV in core.js),
    'a'-'d' a ramp rising 1-4 levels toward the cup from the cell below it, 'A'-'D' a ramp falling. A ball rolls off any edge that drops away,
    and a raised edge is a wall. Both end rows of a piece stay at level 0 so pieces still join
    d is difficulty from 0 to 1. Pieces are dealt in rising order of d across the nine holes. ===== */
 var CHUNKS = {
-  /* ---- Planet Nine, the Launch Pad: round pads joined by short necks, rolling ground, boulders. Nothing here is square, and nothing gives a straight putt at the cup.
-     The deck is `round`, so the generator sweeps every outside corner into a curve: keep the four corner cells of a room (two by two) free of things ---- */
-  teeRound: { kind: 'tee', d: 0, rows: ['  ...  ', ' ..... ', ' ..T.. ', ' ..... '] },
-  cupRound: { kind: 'cup', d: 0, rows: ['.......', '.......', '...O...', '.......', '...k...', '.......', '  ...  '] },
-  cupBowl: { kind: 'cup', d: 0.15, rows: ['.......', '.......', '...U...', '.......', '..k.k..', '.......', '  ...  '] },
-  cupGuard: { kind: 'cup', d: 0.35, rows: ['.......', '...k...', '..kOk..', '.......', '.......', '  ...  '] },
-  cupRise: { kind: 'cup', d: 0.5, rows: ['.......', '.......', '...O...', '..m....', '....k..', '.......', '  ...  '] },
-  cupMoat: { kind: 'cup', d: 0.65, rows: ['.......', '..k.k..', '.k.O.k.', '..k.k..', '.......', '.......', '  ...  '] },
-  swell: { d: 0.08, rows: ['  ...  ', '.......', '...k...', '....t..', '..m....', '.......', '  ...  '] },
-  bank: { d: 0.16, rows: ['  ...  ', '.......', '.......', '..kkk..', '.......', '.......', '  ...  '] },
-  saddle: { d: 0.22, rows: ['  ...  ', '.......', '...k...', '.u...m.', '.......', '.......', '  ...  '] },
-  crater: { d: 0.28, rows: ['  ...  ', '.......', '...k...', '..tu...', '.......', '.......', '  ...  '] },
-  dunes: { d: 0.34, rows: ['  ...  ', '.......', '....m..', '...k...', '..m....', '.......', '  ...  '] },
-  gate: { d: 0.4, rows: ['  ...  ', '.......', '.......', 'kk.kkkk', '....m..', '.......', '  ...  '] },
-  tanks: { d: 0.44, rows: ['  ...  ', '.......', '..b.b..', '...u...', '..b.b..', '.......', '  ...  '] },
-  orbit: { d: 0.5, rows: ['  ...  ', '.......', '...k...', '.tkkk..', '...k...', '.......', '  ...  '] },
-  ridge: { d: 0.54, rows: ['  ...  ', '.......', '...k...', '..m.m..', '.......', '.......', '  ...  '] },
-  slalom: { d: 0.58, rows: ['  ...  ', '.......', '..kk...', '.....t.', '...kk..', '.u.....', '.......', '  ...  '] },
-  pond: { d: 0.62, rows: ['  ...  ', '.......', '..~~~..', '..~~~..', '.....m.', '.......', '  ...  '] },
-  craters: { d: 0.68, rows: ['  ...  ', '.......', '..u.k..', '.......', '..k.u..', '.......', '  ...  '] },
-  /* ---- Planet Nine, the Capsule: round decks with open hatches ('~'). A fast ball floats across a hatch, a slow one drops in ---- */
-  cupHatch: { kind: 'cup', d: 0.3, rows: ['.......', '...O...', '.......', '.~~~~~.', '.......', '.......', '  ...  '] },
-  hatch: { d: 0.1, rows: ['  ...  ', '.......', '...k...', '.~~~~~.', '.......', '.......', '  ...  '] },
-  airlock: { d: 0.18, rows: ['  ...  ', '.......', '..k.k..', '~~~~~~~', '.......', '..t....', '  ...  '] },
-  shortcut: { d: 0.3, rows: ['  ...  ', '.......', '...k...', 'kk~~~kk', '.......', '.......', '  ...  '] },
-  ledge: { d: 0.36, rows: ['  ...  ', '.......', '...k~~~', '..t.~~~', '...k~~~', '.......', '  ...  '] },
-  pods: { d: 0.42, rows: ['  ...  ', '.......', '..b.b..', '..~~~..', '..~~~..', '.......', '  ...  '] },
-  bunk: { d: 0.46, rows: ['  ...  ', '.......', '~~~~...', '..k.k..', '...~~~~', '.......', '  ...  '] },
-  reactor: { d: 0.52, rows: ['  ...  ', '.......', '..~~~..', '..~k~..', '..~~~..', '.......', '  ...  '] },
-  vent: { d: 0.56, rows: ['  ...  ', '.......', '.~.~.~.', '..k.k..', '..~.~..', '.......', '  ...  '] },
-  gauntlet: { d: 0.64, rows: ['  ...  ', '.......', '~~~~~~~', '...k...', '~~~~~~~', '.......', '  ...  '] },
+  /* ---- Planet Nine: greens eleven cells wide, so a hole bends, forks and doubles back instead of running straight. The decks are `round`: every outside
+     corner is swept into a curve, so keep things out of the corner cells. 'G' is a moon: solid, and it pulls a moving ball toward it. Nothing gives a straight putt.
+     Launch Pad pieces use rolling ground and ponds; Capsule pieces use open hatches ('~'): a fast ball floats across one, a slow one drops in ---- */
+  teeWide: { kind: 'tee', d: 0, rows: ['    ...    ', '   .....   ', '   ..T..   ', '   .....   '] },
+  openWide: { d: 0, rows: ['    ...    ', ' ......... ', ' ......... ', ' ......... ', '    ...    '] },
+  cupDish: { kind: 'cup', d: 0, rows: ['  .......  ', ' ......... ', ' ....U.... ', ' .m.....m. ', ' ....k.... ', '  .......  ', '    ...    '] },
+  cupHook: { kind: 'cup', d: 0.3, rows: [' .....     ', ' ..O..     ', ' .....     ', ' ......... ', '       ... ', '    ...... ', '    ...    '] },
+  cupMoon: { kind: 'cup', d: 0.45, rows: ['  .......  ', ' ..O...... ', ' ......... ', ' ....G.... ', ' ......... ', '  .......  ', '    ...    '] },
+  cupIsle: { kind: 'cup', d: 0.6, rows: [' ......... ', ' .~~~.~~~. ', ' .~.....~. ', ' .~..O..~. ', ' .~.....~. ', ' .~~~~~~~. ', ' ......... ', '    ...    '] },
+  chicane: { d: 0.1, rows: ['    ...    ', ' ......... ', '      .... ', ' ......... ', ' ....      ', ' ......... ', '    ...    '] },
+  fork: { d: 0.18, rows: ['    ...    ', ' ......... ', ' ...   ... ', ' .m.   .u. ', ' ...   ... ', ' .k.   .t. ', ' ...   ... ', ' ......... ', '    ...    '] },
+  field: { d: 0.26, rows: ['    ...    ', ' ......... ', ' .u..k..m. ', ' ......... ', ' ..k.u.k.. ', ' ......... ', ' .m..k..u. ', ' ......... ', '    ...    '] },
+  moon: { d: 0.32, rows: ['    ...    ', '  .......  ', ' ......... ', ' ....G.... ', ' ......... ', '  .......  ', '    ...    '] },
+  pocket: { d: 0.38, rows: ['    ...    ', ' ......    ', ' ...       ', ' ...   ... ', ' .......t. ', ' ...   ... ', ' ...       ', ' ......    ', '    ...    '] },
+  causeway: { d: 0.44, rows: ['    ...    ', ' ......... ', ' ~~~~..~~~ ', ' ~~~~..~~~ ', ' ~~~..~~~~ ', ' ~~~..~~~~ ', ' ......... ', '    ...    '] },
+  pinball: { d: 0.5, rows: ['    ...    ', ' ......... ', ' ..b...b.. ', ' ....k.... ', ' .b..u..b. ', ' ......... ', ' ...b.b... ', ' ......... ', '    ...    '] },
+  switchback: { d: 0.56, rows: ['    ...    ', ' ......    ', ' ...       ', ' ...       ', ' ....t.... ', '       ... ', '       ... ', '    ...... ', '    ...    '] },
+  binary: { d: 0.62, rows: ['    ...    ', ' ......... ', ' ..G...... ', ' ......... ', ' ....k.... ', ' ......... ', ' ......G.. ', ' ......... ', '    ...    '] },
+  slit: { d: 0.7, rows: ['    ...    ', ' ......... ', ' ......... ', ' .. .   .. ', ' ......... ', ' ....m.... ', ' ......... ', '    ...    '] },
+  bulkhead: { d: 0.1, rows: ['    ...    ', ' ......... ', '      .... ', ' ..k...... ', ' ....      ', ' ......... ', '    ...    '] },
+  crossing: { d: 0.2, rows: ['    ...    ', ' ......    ', ' ...~~~    ', ' ...~~~    ', ' ....k.... ', '    ~~~... ', '    ~~~... ', '    ...... ', '    ...    '] },
+  ringdeck: { d: 0.3, rows: ['    ...    ', ' ......... ', ' ......... ', ' ..~~~~~.. ', ' ..~~~~~.. ', ' ..~~~~~.. ', ' ......... ', ' ....k.... ', '    ...    '] },
+  stepping: { d: 0.42, rows: ['    ...    ', ' ......... ', ' ~~~..~~~~ ', ' ....k.... ', ' ~~~~..~~~ ', ' ......... ', ' ~~..~~~~~ ', ' ......... ', '    ...    '] },
+  spine: { d: 0.5, rows: ['    ...    ', ' ....k.... ', ' ...~~~... ', ' .k.~~~... ', ' ...~~~.k. ', ' ...~~~... ', ' ......... ', '    ...    '] },
+  maze: { d: 0.6, rows: ['    ...    ', ' ......    ', ' ...       ', ' ...~~~... ', ' ...~~~... ', '       ... ', '    ...... ', '    ...    '] },
+  vents: { d: 0.68, rows: ['    ...    ', ' ......... ', ' .~~...~~. ', ' ....k.... ', ' ..k...k.. ', ' .~~...~~. ', ' ......... ', '    ...    '] },
   /* ---- tee and cup pieces ---- */
   tee: { kind: 'tee', d: 0, rows: ['  ...  ', '  .T.  ', '  ...  '] },
   teeSide: { kind: 'tee', d: 0.2, rows: [' ..... ', ' .T... ', ' ..... '] },
@@ -473,8 +469,8 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
-  cap: { round: true, tees: ['teeRound'], mids: ['hatch', 'airlock', 'crater', 'shortcut', 'ledge', 'pods', 'bunk', 'dunes', 'reactor', 'vent', 'orbit', 'gauntlet'], cups: ['cupRound', 'cupBowl', 'cupHatch', 'cupGuard', 'cupMoat'] },
-  pad: { round: true, tees: ['teeRound'], mids: ['swell', 'bank', 'saddle', 'crater', 'dunes', 'gate', 'tanks', 'orbit', 'ridge', 'slalom', 'pond', 'craters'], cups: ['cupRound', 'cupBowl', 'cupGuard', 'cupRise', 'cupMoat'] },
+  cap: { round: true, tees: ['teeWide'], mids: ['bulkhead', 'crossing', 'moon', 'ringdeck', 'pocket', 'stepping', 'spine', 'binary', 'maze', 'vents'], cups: ['cupDish', 'cupHook', 'cupMoon', 'cupIsle'] },
+  pad: { round: true, tees: ['teeWide'], mids: ['chicane', 'fork', 'field', 'moon', 'pocket', 'causeway', 'pinball', 'switchback', 'binary', 'slit'], cups: ['cupDish', 'cupHook', 'cupMoon', 'cupIsle'] },
   west: { mids: ['flat', 'funnel', 'corral', 'ricochet', 'saloon', 'sandtrap', 'sbend', 'twoflats', 'mesa', 'split', 'trough', 'needle', 'kicker', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   bowl: { mids: ['lane', 'ricochet', 'pinwall', 'needle', 'seventen', 'ballreturn', 'oilbend', 'split', 'sbend', 'doublerack', 'hill', 'funnel'], cups: ['cupOpen', 'cupPins', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
@@ -556,7 +552,7 @@ function cellFloor(w, i, j, z) {
   return a === c ? a : a + (c - a) * clamp(j + 1 - z, 0, 1);
 }
 /* rolling ground: soft mounds (h above 0) and dips (h below 0) laid over the floor. Each is a round swell of radius r; the ball feels the lean of the ground under it */
-var HILL_G = 13, HG = { x: 0, z: 0 };
+var WELL_R = 3.1, WELL_G = 8.5, HILL_G = 13, HG = { x: 0, z: 0 };
 function hillAt(w, x, z) {
   var hs = w.hills, y = 0; if (!hs) return 0;
   for (var q = 0; q < hs.length; q++) { var h = hs[q], dx = x - h.x, dz = z - h.z, u = (dx * dx + dz * dz) / (h.r * h.r); if (u < 1) y += h.h * (1 - u) * (1 - u); }
@@ -630,7 +626,8 @@ function genCourse(cfg, seed) {
 /* build a world from a bottom-to-top list of piece names. Returns null if the cup cannot be reached or the par bot needs more than 7 */
 function tryGen(cfg, seed, attempt) {
   var rng = mulberry32(seed), d = clamp(cfg.d, 0, 1), theme = cfg.theme || 'road', stack = pickPieces(cfg, seed, attempt || 0), i, r, c;
-  var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
+  var cw = HL.CHUNKS[stack[0]].rows[0].length || CW;   // set two's greens are eleven cells wide, so a hole can bend, fork and double back
+  var W = cw + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift || /[muU]/.test(HL.CHUNKS[n].rows.join('')); }), diag = new Uint8Array(W * H), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
   var world = { diag: diag, hills: null, lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, float: cfg.float || 0, back: !!cfg.back, pieces: stack };
@@ -638,8 +635,8 @@ function tryGen(cfg, seed, attempt) {
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
     zTop -= rows.length;
-    for (r = 0; r < rows.length; r++) for (c = 0; c < CW; c++) {
-      var k = rows[r][mir ? CW - 1 - c : c]; if (mir && SW[k]) k = SW[k];
+    for (r = 0; r < rows.length; r++) for (c = 0; c < cw; c++) {
+      var k = rows[r][mir ? cw - 1 - c : c]; if (mir && SW[k]) k = SW[k];
       if (k === ' ' || k === undefined) continue;
       var gi = 1 + c, gj = zTop + r, id = gj * W + gi, cx = gi + 0.5, cz = gj + 0.5;
       cells[id] = k === '#' ? T.BLOCK : k === '~' ? T.WATER : k === ':' ? T.SAND : k === '=' ? T.SLICK : T.GRASS;
@@ -650,7 +647,8 @@ function tryGen(cfg, seed, attempt) {
       else if (k === 'm' || k === 'u') (world.hills = world.hills || []).push({ x: cx, z: cz, r: k === 'm' ? 1.7 : 1.9, h: k === 'm' ? 0.3 : -0.3 });
       else if (k === 'b') world.bumpers.push({ x: cx, z: cz, r: 0.3 });
       else if (k === 'o') world.bumpers.push({ x: cx, z: cz, r: 0.14 });
-      else if (k === 'k') world.bumpers.push({ x: cx, z: cz, r: 0.44, rock: true });   // a boulder: round, and it does not kick
+      else if (k === 'k') world.bumpers.push({ x: cx, z: cz, r: 0.44, rock: true });
+      else if (k === 'G') { world.bumpers.push({ x: cx, z: cz, r: 0.46, rock: true, moon: true }); (world.wells = world.wells || []).push({ x: cx, z: cz, R: WELL_R, g: WELL_G }); }   // a moon: solid, and it pulls a moving ball toward it   // a boulder: round, and it does not kick
       else if (k === '+') world.bars.push({ kind: 'spin', x: cx, z: cz, lo: -1.2, hi: 1.2, hw: 0.08, phase: rng() * 6.28, speed: (rng() < 0.5 ? -1 : 1) * (1.1 + 0.9 * d) });
       else if (k === 'S') world.bars.push({ kind: 'slide', x: cx, z: cz, lo: -1, hi: 1, hw: 0.11, amp: 1.5, phase: rng() * 6.28, speed: 0.75 + 0.45 * d });
       else if (k === 'L') world.bars.push({ kind: 'flip', x: gi + 0.05, z: cz, lo: 0, hi: 1.15, hw: 0.09, a0: -0.5, a1: 0.45, period: 2.6, off: off });
@@ -664,8 +662,8 @@ function tryGen(cfg, seed, attempt) {
       else if (k >= '1' && k <= '4') mouths[k] = { x: cx, z: cz };
     }
     /* lift rows: '0'-'9' a flat floor that many levels up; 'a'-'d' a ramp rising 1-4 levels toward the cup from the floor just below it; 'A'-'D' a ramp falling */
-    if (ch.lift) for (c = 0; c < CW; c++) for (r = rows.length - 1; r >= 0; r--) {
-      var lk = ch.lift[r][mir ? CW - 1 - c : c], li = (zTop + r) * W + 1 + c, below = r < rows.length - 1 ? hi[li + W] : 0;
+    if (ch.lift) for (c = 0; c < cw; c++) for (r = rows.length - 1; r >= 0; r--) {
+      var lk = ch.lift[r][mir ? cw - 1 - c : c], li = (zTop + r) * W + 1 + c, below = r < rows.length - 1 ? hi[li + W] : 0;
       if (lk >= '0' && lk <= '9') lo[li] = hi[li] = (lk.charCodeAt(0) - 48) * LEV;
       else if (lk >= 'a' && lk <= 'd') { lo[li] = below; hi[li] = below + (lk.charCodeAt(0) - 96) * LEV; }
       else if (lk >= 'A' && lk <= 'D') { lo[li] = below; hi[li] = Math.max(0, below - (lk.charCodeAt(0) - 64) * LEV); }
@@ -873,6 +871,10 @@ function stepBall(ctx, b, dt) {
     }
     b.flow = fw;
     if (w.hills) { var hg = hillGrad(w, b.x, b.z); lean = HILL_G * (w.grav || 1) * Math.hypot(hg.x, hg.z); b.vx -= HILL_G * (w.grav || 1) * hg.x * dt; b.vz -= HILL_G * (w.grav || 1) * hg.z * dt; }   // rolling ground: downhill, whichever way that is
+    if (w.wells && Math.hypot(b.vx, b.vz) > 0.45) for (var wi = 0; wi < w.wells.length; wi++) {   // gravity wells: a moving ball is bent toward a moon, harder the closer it passes. A ball at rest is left alone
+      var gw = w.wells[wi], gdx = gw.x - b.x, gdz = gw.z - b.z, gd = Math.hypot(gdx, gdz);
+      if (gd < gw.R && gd > 0.2) { var ga = gw.g * (1 - gd / gw.R); b.vx += gdx / gd * ga * dt; b.vz += gdz / gd * ga * dt; }
+    }
     if (slope) b.vz += GRAV * (w.grav || 1) * slope * dt;   // a ramp rolls the ball back toward the tee unless it has the speed to climb
   } else if (fly) {
     // off a ledge or a ramp lip: fall under gravity until the floor comes up
@@ -1132,7 +1134,7 @@ var COURSES = [
   {
     /* set two, Planet Nine: a cheap 1950s space picture shot overnight on the Back Lot. The rule for the whole set is that gravity pulls.
        The Launch Pad is scene one. Its idea is rolling ground: mounds and hollows ('m', 'u' in a piece) lean the ball, and the corners are cut */
-    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.66], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'summit',
+    id: 'pad', isle: 2, end: 'LIFT OFF', name: 'The Launch Pad', slug: 'EXT. PLANET NINE, THE LAUNCH PAD - NIGHT', indoor: false, dry: true, ease: 2, d: [0.08, 0.66], counts: [1, 1, 1, 1, 2, 2, 2, 2, 2], need: 'summit',
     blurb: 'A plywood rocket on a pad that will not lie flat. The ground leans. Lean with it.',
     open: 'They built the rocket in a week. It looked like it knew.',
     lines: ['The countdown was on a loop and nobody had the heart to stop it.', 'The ground rolled like something under it was breathing.', 'Every hollow kept what fell into it.', 'The gantry was scaffolding with ambitions.',
@@ -1142,7 +1144,7 @@ var COURSES = [
   {
     /* scene two of Planet Nine: inside the ship. Nothing weighs anything: the ground leans the ball only half as hard (`grav`), and a ball that reaches
        an open hatch at speed floats across it (`float`, the speed it takes). Too slow and it drops in */
-    id: 'cap', isle: 2, end: 'WEIGHTLESS', name: 'The Capsule', slug: 'INT. PLANET NINE, THE CAPSULE - NIGHT', indoor: true, dry: true, ease: 2, grav: 0.55, float: 2.4, d: [0.1, 0.66], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'pad',
+    id: 'cap', isle: 2, end: 'WEIGHTLESS', name: 'The Capsule', slug: 'INT. PLANET NINE, THE CAPSULE - NIGHT', indoor: true, dry: true, ease: 2, grav: 0.55, float: 2.4, d: [0.1, 0.66], counts: [1, 1, 1, 1, 2, 2, 2, 2, 2], need: 'pad',
     blurb: 'Inside the ship, nothing weighs a thing. Hit it hard enough and the ball floats over an open hatch.',
     open: 'The cabin was three walls and a promise. The fourth wall was a camera.',
     lines: ['Every dial on the board read the same. Somebody had painted them that way.', 'A hatch stood open on a great deal of nothing.', 'Out here a thing in motion stayed that way, until it met something that disagreed.', 'The planet filled the window and did not get any closer.',
@@ -1596,7 +1598,8 @@ var GFX = (function () {
     var fy = function (px, pz) { return floorAt(w, px, pz); };
     (w.hills || []).forEach(function (h) { if (h.h > 0) st.prism(ox + h.x, oz + h.z, h.r * 0.85, 0.003, h.h * 0.85, 10, mixc(pal.turf[0], COL.white, 0.1), 0, null, h.r * 0.2); else st.ring(ox + h.x, oz + h.z, h.r * 0.5, h.r * 0.56, 0.004, 12, mixc(pal.turf[0], COL.dark, 0.5), 0); });
     (w.fillets || []).forEach(function (f) { filletArc(st, null, f, ox, oz, pal, null, function () { return 0; }); });
-    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); if (b.rock && w.theme === 'cap') { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.46, 10, [0.5, 0.52, 0.49], 0, [0.62, 0.64, 0.6]); st.prism(ox + b.x, oz + b.z, b.r + 0.012, y + 0.1, y + 0.16, 10, COL.dark, 0); st.prism(ox + b.x, oz + b.z, b.r + 0.012, y + 0.32, y + 0.38, 10, COL.dark, 0); return; }
+    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); if (b.moon) { var mc = (w.theme === 'cap' ? [0.85, 0.66, 0.3] : [0.86, 0.84, 0.76]), mR = b.r, mx = ox + b.x, mz = oz + b.z; st.prism(mx, mz, mR * 0.55, y, y + mR * 0.5, 9, mixc(mc, COL.dark, 0.45), 0, null, mR); st.prism(mx, mz, mR, y + mR * 0.5, y + mR * 1.3, 9, mc, 0, null, mR); st.prism(mx, mz, mR, y + mR * 1.3, y + mR * 1.85, 9, mixc(mc, COL.white, 0.25), 0, mixc(mc, COL.white, 0.45), mR * 0.5); [0.34, 0.67, 1].forEach(function (rk, ri) { for (var da = 0; da < 24; da += 2) { var a0 = da / 24 * 6.2832, a1 = (da + 1.1) / 24 * 6.2832, rr0 = 3.1 * rk - 0.03, rr1 = 3.1 * rk + 0.03, yy = y + 0.006, cc = mixc(pal.turf[0], COL.white, 0.5 - ri * 0.12); st.quad([mx + Math.cos(a0) * rr0, yy, mz + Math.sin(a0) * rr0], [mx + Math.cos(a0) * rr1, yy, mz + Math.sin(a0) * rr1], [mx + Math.cos(a1) * rr1, yy, mz + Math.sin(a1) * rr1], [mx + Math.cos(a1) * rr0, yy, mz + Math.sin(a1) * rr0], cc, 0); st.quad([mx + Math.cos(a0) * rr0, yy, mz + Math.sin(a0) * rr0], [mx + Math.cos(a1) * rr0, yy, mz + Math.sin(a1) * rr0], [mx + Math.cos(a1) * rr1, yy, mz + Math.sin(a1) * rr1], [mx + Math.cos(a0) * rr1, yy, mz + Math.sin(a0) * rr1], cc, 0); } }); return; }
+    if (b.rock && w.theme === 'cap') { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.46, 10, [0.5, 0.52, 0.49], 0, [0.62, 0.64, 0.6]); st.prism(ox + b.x, oz + b.z, b.r + 0.012, y + 0.1, y + 0.16, 10, COL.dark, 0); st.prism(ox + b.x, oz + b.z, b.r + 0.012, y + 0.32, y + 0.38, 10, COL.dark, 0); return; }
     if (b.rock) { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.4, 6, pal.block, 0, mixc(pal.block, COL.white, 0.25), b.r * 0.6); return; } st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
     (w.bars || []).forEach(function (b) { var y = fy(b.x, b.z), an = b.kind === 'spin' ? b.phase : (b.a0 || 0), ca = Math.cos(an), sa = Math.sin(an), n = 6; st.prism(ox + b.x, oz + b.z, 0.12, y, y + 0.3, 8, COL.dark, 0);
       for (var q = 0; q < n; q++) { var u0 = b.lo + (b.hi - b.lo) * q / n, u1 = b.lo + (b.hi - b.lo) * (q + 1) / n, um = (u0 + u1) / 2, hl = (u1 - u0) / 2; st.box(ox + b.x + ca * um - Math.max(Math.abs(ca) * hl, b.hw), y + 0.08, oz + b.z + sa * um - Math.max(Math.abs(sa) * hl, b.hw), ox + b.x + ca * um + Math.max(Math.abs(ca) * hl, b.hw), y + 0.24, oz + b.z + sa * um + Math.max(Math.abs(sa) * hl, b.hw), q & 1 ? COL.dark : COL.bone, 0.1); } });
@@ -1851,6 +1854,7 @@ var GFX = (function () {
     var tee = world.tee, cup = world.cup, bcap = new GB();
     st.flat(tee.x - 0.3, tee.z - 0.18, tee.x + 0.3, tee.z + 0.18, 0.005, COL.dark, 0);
     world.bumpers.forEach(function (b) {
+      if (b.moon) { var mc = (theme === 'cap' ? [0.85, 0.66, 0.3] : [0.86, 0.84, 0.76]), mR = b.r, mx = b.x, mz = b.z; st.prism(mx, mz, mR * 0.55, 0, 0 + mR * 0.5, 9, mixc(mc, COL.dark, 0.45), 0, null, mR); st.prism(mx, mz, mR, 0 + mR * 0.5, 0 + mR * 1.3, 9, mc, 0, null, mR); st.prism(mx, mz, mR, 0 + mR * 1.3, 0 + mR * 1.85, 9, mixc(mc, COL.white, 0.25), 0, mixc(mc, COL.white, 0.45), mR * 0.5); [0.34, 0.67, 1].forEach(function (rk, ri) { for (var da = 0; da < 24; da += 2) { var a0 = da / 24 * 6.2832, a1 = (da + 1.1) / 24 * 6.2832, rr0 = 3.1 * rk - 0.03, rr1 = 3.1 * rk + 0.03, yy = 0 + 0.006, cc = mixc(pal.turf[0], COL.white, 0.5 - ri * 0.12); st.quad([mx + Math.cos(a0) * rr0, yy, mz + Math.sin(a0) * rr0], [mx + Math.cos(a0) * rr1, yy, mz + Math.sin(a0) * rr1], [mx + Math.cos(a1) * rr1, yy, mz + Math.sin(a1) * rr1], [mx + Math.cos(a1) * rr0, yy, mz + Math.sin(a1) * rr0], cc, 0); st.quad([mx + Math.cos(a0) * rr0, yy, mz + Math.sin(a0) * rr0], [mx + Math.cos(a1) * rr0, yy, mz + Math.sin(a1) * rr0], [mx + Math.cos(a1) * rr1, yy, mz + Math.sin(a1) * rr1], [mx + Math.cos(a0) * rr1, yy, mz + Math.sin(a0) * rr1], cc, 0); } }); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.8); return; }
       if (b.rock && theme === 'cap') { var cnc = mixc([0.62, 0.64, 0.6], pal.block, 0.35 * cl + 0.1); st.prism(b.x, b.z, b.r, -0.05, 0.46, 10, cnc, 0, mixc(cnc, COL.white, 0.3)); st.prism(b.x, b.z, b.r + 0.012, 0.1, 0.16, 10, COL.dark, 0); st.prism(b.x, b.z, b.r + 0.012, 0.32, 0.38, 10, COL.dark, 0); st.prism(b.x, b.z, b.r * 0.4, 0.46, 0.52, 8, COL.dark, 0); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.46); return; }
       if (b.rock) { var by0 = 0, rk = mixc(pal.block, COL.dark, 0.15); st.prism(b.x, b.z, b.r, by0 - 0.05, by0 + 0.2, 7, rk, 0, null, b.r * 0.92); st.prism(b.x, b.z, b.r * 0.92, by0 + 0.2, by0 + 0.44, 7, mixc(pal.block, COL.white, 0.12), 0, mixc(pal.block, COL.white, 0.3), b.r * 0.5); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.44); return; }
       st.prism(b.x, b.z, b.r, 0, 0.26, 8, COL.bone, 0.1, COL.dark); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.26);
@@ -4057,6 +4061,7 @@ var SND = (function () {
   var HAZ = [
     ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND', summit: 'SKY', cap: 'HATCH' }, 'Swallows the ball. You replay the stroke from where you stood.'],
     ['float', function (w) { return !!w.float && has(w, T.WATER); }, { road: 'FLOAT' }, 'Nothing weighs anything in here. A fast ball floats across an open hatch. A slow one drops in.'],
+    ['well', function (w) { return !!w.wells; }, { road: 'MOON', cap: 'GYRO' }, 'Pulls a moving ball toward it. Pass close and the shot bends round. The aim line shows the curve.'],
     ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT', glass: 'BARK', summit: 'SNOW' }, 'Slows the ball hard.'],
     ['flow', function (w) { return any(w.flow); }, { road: 'CURRENT' }, 'A shallow channel carries the ball the way the ripples run, even from a standstill.'],
     ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back. Feeling queasy? Pull the cord to steady the view.'],
