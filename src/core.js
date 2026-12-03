@@ -143,7 +143,7 @@ function tryGen(cfg, seed, attempt) {
   var W = CW + 2, H = 2; stack.forEach(function (n) { H += HL.CHUNKS[n].rows.length; });
   var cells = new Uint8Array(W * H), push = new Uint8Array(W * H), jump = new Uint8Array(W * H), flow = new Uint8Array(W * H);
   var lifted = stack.some(function (n) { return !!HL.CHUNKS[n].lift || /[muU]/.test(HL.CHUNKS[n].rows.join('')); }), diag = new Uint8Array(W * H), lo = lifted ? new Float32Array(W * H) : null, hi = lifted ? new Float32Array(W * H) : null;
-  var world = { diag: diag, hills: null, lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, back: !!cfg.back, pieces: stack };
+  var world = { diag: diag, hills: null, lo: lo, hi: hi, w: W, h: H, cells: cells, push: push, jump: jump, flow: flow, bumpers: [], bars: [], pins: [], pipes: [], racks: 0, tee: null, cup: null, tickets: [], hole: cfg.hole, roll: cfg.roll || 0, big: !!cfg.big, seed: seed, theme: cfg.under ? (theme === 'road' ? 'under' : 'u_' + theme) : theme, base: theme, slip: cfg.slip || 1, pinW: cfg.pinW || 1.1, kick: cfg.kick || 1, wind: cfg.wind || 0, rush: cfg.rush || 1, grav: cfg.grav || 1, float: cfg.float || 0, back: !!cfg.back, pieces: stack };
   var zTop = H - 1, SW = { '<': '>', '>': '<', 'L': 'R', 'R': 'L', 'e': 'w', 'w': 'e', '5': '6', '6': '5', '8': '9', '9': '8' }, PU = { '^': 1, 'v': 2, '<': 3, '>': 4 }, FU = { 'n': 1, 's': 2, 'w': 3, 'e': 4 };
   for (var q = 0; q < stack.length; q++) {
     var ch = HL.CHUNKS[stack[q]], rows = ch.rows, mir = !cfg.plain && !cfg.nomirror && rng() < 0.5, off = rng() * 2.6, rack = -1, mouths = {};
@@ -275,7 +275,7 @@ function bfs(w) {
     for (n = 0; n < 4; n++) {
       var a = i + nb[n][0], b = j + nb[n][1];
       if (a < 0 || b < 0 || a >= W || b >= H) continue;
-      if (passable(w.cells[b * W + a]) && dist[b * W + a] > 1e8 && rolls(b * W + a, k, -nb[n][0], -nb[n][1])) { dist[b * W + a] = dist[k] + 1; q.push(b * W + a); }
+      if ((passable(w.cells[b * W + a]) || (w.float && w.cells[b * W + a] === T.WATER)) && dist[b * W + a] > 1e8 && rolls(b * W + a, k, -nb[n][0], -nb[n][1])) { dist[b * W + a] = dist[k] + 1; q.push(b * W + a); }
     }
     if (rev[k] && passable(w.cells[k])) for (n = 0; n < rev[k].length; n++) if (dist[rev[k][n]] > 1e8 && passable(w.cells[rev[k][n]])) { dist[rev[k][n]] = dist[k] + 1; q.push(rev[k][n]); }
   }
@@ -364,7 +364,7 @@ function stepBall(ctx, b, dt) {
   if (w.lo) { var sk = Math.floor(b.z) * w.w + Math.floor(b.x); if (b.y === undefined) b.y = floorAt(w, b.x, b.z); if (sk >= 0 && sk < w.lo.length) slope = w.hi[sk] - w.lo[sk]; }
   var dx = cup.x - b.x, dz = cup.z - b.z, dc = Math.hypot(dx, dz) || 1e-6, pulled = false, pu = 0, i, j, lean = 0;
   if (!air) {
-    var fr = FRICTION * ((ct === T.SAND && !m.sandProof) ? 4.5 : ct === T.SLICK ? 0.35 : 1) * (ct === T.WATER ? 1.5 : 1) * (w.slip || 1);   // slip: the wet streets of the Underside
+    var fr = FRICTION * ((ct === T.SAND && !m.sandProof) ? 4.5 : ct === T.SLICK ? 0.35 : 1) * (ct === T.WATER ? (b.flt ? 0.12 : 1.5) : 1) * (w.slip || 1);   // slip: the wet streets of the Underside
     if (sp > 0) { var ns = Math.max(0, sp - fr * dt); b.vx *= ns / sp; b.vz *= ns / sp; sp = ns; }
     if (m.tilt > 0 && sp > 0.05) { b.vx += dx / dc * m.tilt * dt; b.vz += dz / dc * m.tilt * dt; }
     if (m.magnetR > 0 && dc < m.magnetR) {
@@ -481,7 +481,13 @@ function stepBall(ctx, b, dt) {
     }
   }
   ct = cellAt(w, b.x, b.z);
-  if (!air && ct === T.WATER) {
+  // the Capsule: nothing weighs anything, so a ball that reaches an open hatch fast enough floats across it. Too slow at the edge and it drops in
+  if (w.float && !air) {
+    if (ct !== T.WATER) b.flt = false;
+    else if (!b.flt && Math.hypot(b.vx, b.vz) >= w.float) { b.flt = true; if (!ctx.ghost) ctx.events.push({ type: 'float', x: b.x, z: b.z }); }
+    else if (b.flt && Math.hypot(b.vx, b.vz) < 0.5) b.flt = false;
+  }
+  if (!air && ct === T.WATER && !b.flt) {
     if (m.skipper) { if (!b.inWater) { b.inWater = true; if (!ctx.ghost) ctx.events.push({ type: 'skip', x: b.x, z: b.z }); } }
     else { b.alive = false; if (!ctx.ghost) ctx.events.push({ type: 'splash', x: b.x, z: b.z }); return; }
   } else b.inWater = false;

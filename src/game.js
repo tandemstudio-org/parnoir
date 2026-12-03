@@ -81,7 +81,8 @@
 
   /* what is on this hole and what it does, in one line each. Shown the first time you meet each thing, and whenever the map is open */
   var HAZ = [
-    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND', summit: 'SKY' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['water', function (w) { return has(w, T.WATER); }, { road: 'WATER', bowl: 'GUTTER', arcade: 'DRAIN', roof: 'POOL', deck: 'POOL', glass: 'POND', summit: 'SKY', cap: 'HATCH' }, 'Swallows the ball. You replay the stroke from where you stood.'],
+    ['float', function (w) { return !!w.float && has(w, T.WATER); }, { road: 'FLOAT' }, 'Nothing weighs anything in here. A fast ball floats across an open hatch. A slow one drops in.'],
     ['sand', function (w) { return has(w, T.SAND); }, { road: 'SAND', bowl: 'CARPET', arcade: 'CARPET', roof: 'GRAVEL', deck: 'ROPE MAT', glass: 'BARK', summit: 'SNOW' }, 'Slows the ball hard.'],
     ['flow', function (w) { return any(w.flow); }, { road: 'CURRENT' }, 'A shallow channel carries the ball the way the ripples run, even from a standstill.'],
     ['roll', function (w) { return !!w.roll; }, { road: 'SWELL' }, 'The deck rolls with the sea. A moving ball drifts downhill, then back. Feeling queasy? Pull the cord to steady the view.'],
@@ -192,6 +193,7 @@
       else if (e.type === 'jump') { SND.play('hop'); GFX.burst(e.x, 0.1, e.z, C.amber, 5, 1.5, 2); }
       else if (e.type === 'prize') { var pu = grant(h.pick); GFX.burst(e.x, 0.5, e.z, C.amber, 24, 2.4, 4); if (pu) { toast(pu.name); hud(); } }
       else if (e.type === 'fly') SND.air(true);
+      else if (e.type === 'float') { SND.air(true); later(function () { SND.air(false); }, 500); }
       else if (e.type === 'flow') SND.flow(e.dir === 1 || e.dir === 4 ? 1 : -1);   // a current: the plucked run follows the water
       else if (e.type === 'land') { SND.air(false); SND.play('land'); GFX.burst(e.x, 0.05, e.z, C.bone, 4, 1, 1); }
       else if (e.type === 'sink') {

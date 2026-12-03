@@ -41,6 +41,17 @@ var CHUNKS = {
   slalom: { d: 0.58, rows: ['  ...  ', '.......', '..kk...', '.....t.', '...kk..', '.u.....', '.......', '  ...  '] },
   pond: { d: 0.62, rows: ['  ...  ', '.......', '..~~~..', '..~~~..', '.....m.', '.......', '  ...  '] },
   craters: { d: 0.68, rows: ['  ...  ', '.......', '..u.k..', '.......', '..k.u..', '.......', '  ...  '] },
+  /* ---- Planet Nine, the Capsule: round decks with open hatches ('~'). A fast ball floats across a hatch, a slow one drops in ---- */
+  cupHatch: { kind: 'cup', d: 0.3, rows: ['.......', '...O...', '.......', '.~~~~~.', '.......', '.......', '  ...  '] },
+  hatch: { d: 0.1, rows: ['  ...  ', '.......', '...k...', '.~~~~~.', '.......', '.......', '  ...  '] },
+  airlock: { d: 0.18, rows: ['  ...  ', '.......', '..k.k..', '~~~~~~~', '.......', '..t....', '  ...  '] },
+  shortcut: { d: 0.3, rows: ['  ...  ', '.......', '...k...', 'kk~~~kk', '.......', '.......', '  ...  '] },
+  ledge: { d: 0.36, rows: ['  ...  ', '.......', '...k~~~', '..t.~~~', '...k~~~', '.......', '  ...  '] },
+  pods: { d: 0.42, rows: ['  ...  ', '.......', '..b.b..', '..~~~..', '..~~~..', '.......', '  ...  '] },
+  bunk: { d: 0.46, rows: ['  ...  ', '.......', '~~~~...', '..k.k..', '...~~~~', '.......', '  ...  '] },
+  reactor: { d: 0.52, rows: ['  ...  ', '.......', '..~~~..', '..~k~..', '..~~~..', '.......', '  ...  '] },
+  vent: { d: 0.56, rows: ['  ...  ', '.......', '.~.~.~.', '..k.k..', '..~.~..', '.......', '  ...  '] },
+  gauntlet: { d: 0.64, rows: ['  ...  ', '.......', '~~~~~~~', '...k...', '~~~~~~~', '.......', '  ...  '] },
   /* ---- tee and cup pieces ---- */
   tee: { kind: 'tee', d: 0, rows: ['  ...  ', '  .T.  ', '  ...  '] },
   teeSide: { kind: 'tee', d: 0.2, rows: [' ..... ', ' .T... ', ' ..... '] },
@@ -140,6 +151,7 @@ var CHUNKS = {
 };
 /* which pieces each place deals from */
 var DECKS = {
+  cap: { round: true, tees: ['teeRound'], mids: ['hatch', 'airlock', 'crater', 'shortcut', 'ledge', 'pods', 'bunk', 'dunes', 'reactor', 'vent', 'orbit', 'gauntlet'], cups: ['cupRound', 'cupBowl', 'cupHatch', 'cupGuard', 'cupMoat'] },
   pad: { round: true, tees: ['teeRound'], mids: ['swell', 'bank', 'saddle', 'crater', 'dunes', 'gate', 'tanks', 'orbit', 'ridge', 'slalom', 'pond', 'craters'], cups: ['cupRound', 'cupBowl', 'cupGuard', 'cupRise', 'cupMoat'] },
   west: { mids: ['flat', 'funnel', 'corral', 'ricochet', 'saloon', 'sandtrap', 'sbend', 'twoflats', 'mesa', 'split', 'trough', 'needle', 'kicker', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },
   road: { mids: ['funnel', 'ricochet', 'needle', 'sweeper', 'hill', 'sandtrap', 'sbend', 'pipe', 'mesa', 'pond', 'split', 'bumpers', 'kicker', 'island', 'sideslope'], cups: ['cupOpen', 'cupFunnel', 'cupCorner', 'cupBehind', 'cupIsland', 'cupMound'] },

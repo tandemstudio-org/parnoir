@@ -36,6 +36,10 @@ var SND = (function () {
        once a bar and never reaches one, and a wavering theremin on the lead */
     pad: { kind: 'lofi', flavor: 'radio', bpm: 76, swing: 0.28, drunk: 0.8, scale: [0, 2, 4, 6, 7, 9, 11], pent: [0, 2, 4, 7, 9], roots: [48, 53, 50], progs: [[0, 1, 0, 4], [0, 4, 1, 3], [3, 1, 0, 0], [0, 5, 1, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 800, chords: 2300, bass: 420, drums: 4800, arp: 2200, lead: 2400 } },
+    /* The Capsule, scene two of Planet Nine: slower and hollow. A low engine hum that beats against itself, a soft ping that answers late like a tape echo,
+       and the set's theremin on the lead */
+    cap: { kind: 'lofi', flavor: 'hum', bpm: 72, swing: 0.3, drunk: 0.9, scale: [0, 2, 3, 5, 7, 9, 10], pent: [0, 3, 5, 7, 10], roots: [46, 49, 51], progs: [[0, 3, 0, 4], [0, 6, 3, 4], [3, 4, 0, 0], [0, 5, 3, 6]], toneLo: 1000, toneHi: 5000, pump: 0,
+      filt: { drone: 800, chords: 2300, bass: 420, drums: 4800, arp: 2200, lead: 2400 } },
     west: { kind: 'lofi', flavor: 'twang', bpm: 74, swing: 0.34, drunk: 1, scale: [0, 2, 3, 5, 7, 8, 10], pent: [0, 3, 5, 7, 10], roots: [45, 47, 50], progs: [[0, 5, 6, 0], [0, 3, 6, 4], [5, 6, 0, 0], [0, 6, 5, 4]], toneLo: 1000, toneHi: 5000, pump: 0,
       filt: { drone: 800, chords: 2300, bass: 420, drums: 4800, arp: 2200, lead: 2400 } },
     arcade: { kind: 'lofi', flavor: 'tape', bpm: 86, swing: 0.26, drunk: 0.85, roots: [48, 53, 46, 51], progs: [[0, 3, 5, 4], [0, 5, 6, 0], [0, 6, 5, 4], [3, 5, 0, 6]], toneLo: 1100, toneHi: 6400, pump: 0,
@@ -188,6 +192,13 @@ var SND = (function () {
     if (L.drums.on && fl === 'radio' && (s === 2 || s === 3 || s === 10)) {
       osc('sine', { f: 740 }, t, 0.055, L.drums.g, 0.035, 0.004, 0.03);
     }
+    if (L.chords.on && fl === 'hum' && s === 0) {
+      osc('sine', deg(d, -1), t, sd * 15, L.chords.g, 0.035, 0.5, 0.8, 4);
+      osc('sine', deg(d, -1), t, sd * 15, L.chords.g, 0.03, 0.5, 0.8, -5);
+    }
+    if (L.drums.on && fl === 'hum' && b % 2 === 0 && (s === 4 || s === 7 || s === 10)) {
+      osc('sine', { f: 587 }, t, 0.09, L.drums.g, s === 4 ? 0.04 : s === 7 ? 0.022 : 0.012, 0.004, 0.08);
+    }
     if (L.drums.on && fl === 'twang' && (s === 4 || s === 7 || s === 12 || s === 15)) {
       osc('sine', { f: s === 7 || s === 15 ? 330 : 420 }, t, 0.06, L.drums.g, 0.05, 0.001, 0.05, 0, 180);
     }
@@ -202,7 +213,7 @@ var SND = (function () {
       if (p % 4 !== 3 || k !== 'lofi') for (i = 0; i < ph.length; i++) if (ph[i].s === at) {
         var m = pent(ph[i].i % 7, 1) - (k === 'lofi' ? 0 : 12), du = sd * ph[i].len * 1.1;
         if (k === 'lofi') { osc('sine', H(hz(m) * 0.985), t, du, L.lead.g, 0.1, 0.02, 0.25, 0, hz(m)); osc('triangle', m, t, du, L.lead.g, 0.04, 0.02, 0.2); if (fl === 'tape') osc('square', m, t, du, L.lead.g, 0.018, 0.01, 0.15); if (fl === 'vibes') osc('sine', m, t, du * 0.5, L.lead.g, 0.03, 0.006, 0.25); if (fl === 'kalimba') osc('sine', m + 12, t, du * 0.3, L.lead.g, 0.035, 0.002, 0.2);
-          if (fl === 'radio') {
+          if (fl === 'radio' || fl === 'hum') {
             osc('sine', m, t, du * 1.3, L.lead.g, 0.05, 0.09, 0.4, 14);
             osc('sine', m, t, du * 1.3, L.lead.g, 0.04, 0.09, 0.4, -14);
           }

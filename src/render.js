@@ -69,6 +69,7 @@ var GFX = (function () {
   };
   /* per-place surface colours. turf has two tones; "sand" is whatever slows the ball here; "water" is whatever swallows it */
   var PAL = {
+    cap: { indoor: true, ground: [0.1, 0.105, 0.1], turf: [[0.52, 0.53, 0.5], [0.46, 0.47, 0.44]], sand: [0.3, 0.3, 0.3], water: [0.012, 0.015, 0.04], slick: [0.7, 0.72, 0.7], rail: [0.9, 0.9, 0.86], block: [0.5, 0.5, 0.48] },
     pad: { ground: [0.13, 0.14, 0.17], turf: [[0.5, 0.52, 0.55], [0.43, 0.45, 0.49]], sand: [0.7, 0.7, 0.72], water: [0.05, 0.09, 0.2], slick: [0.5, 0.54, 0.6], rail: [0.92, 0.92, 0.9], block: [0.42, 0.44, 0.5] },
     west: { ground: [0.2, 0.19, 0.18], turf: [[0.5, 0.48, 0.45], [0.43, 0.41, 0.39]], sand: [0.64, 0.62, 0.57], water: [0.07, 0.1, 0.16], slick: [0.5, 0.52, 0.56], rail: [0.9, 0.87, 0.8], block: [0.45, 0.42, 0.4] },
     road: { ground: [0.15, 0.15, 0.17], turf: [[0.5, 0.51, 0.48], [0.44, 0.45, 0.42]], sand: [0.8, 0.77, 0.69], water: [0.1, 0.19, 0.3], slick: [0.3, 0.31, 0.34], rail: COL.bone, block: [0.6, 0.6, 0.58] },
@@ -90,6 +91,7 @@ var GFX = (function () {
 
   /* the same places in full colour. Each hole blends from the grey palette toward this one as the night goes on */
   var PALC = {
+    cap: { ground: [0.1, 0.14, 0.12], turf: [[0.6, 0.7, 0.54], [0.54, 0.64, 0.5]], sand: [0.4, 0.36, 0.3], slick: [0.74, 0.82, 0.76], block: [0.9, 0.62, 0.26], lampA: [1.3, 1.0, 0.55], lampB: [0.5, 1.25, 0.8] },
     pad: { ground: [0.1, 0.13, 0.22], turf: [[0.4, 0.62, 0.68], [0.34, 0.55, 0.62]], sand: [0.82, 0.8, 0.9], slick: [0.5, 0.66, 0.8], block: [0.9, 0.5, 0.24], lampA: [0.7, 1.15, 1.3], lampB: [1.3, 1.0, 0.6] },
     west: { ground: [0.3, 0.2, 0.14], turf: [[0.66, 0.45, 0.27], [0.57, 0.38, 0.23]], sand: [0.9, 0.72, 0.44], slick: [0.5, 0.6, 0.7], block: [0.62, 0.3, 0.2], lampA: [1.35, 1.0, 0.6], lampB: [1.2, 1.1, 0.9] },
     road: { ground: [0.08, 0.1, 0.17], turf: [[0.2, 0.52, 0.32], [0.17, 0.45, 0.27]], sand: [0.88, 0.74, 0.46], slick: [0.3, 0.4, 0.5], block: [0.72, 0.46, 0.34], lampA: [1.25, 0.9, 0.5], lampB: [0.7, 0.9, 1.25] },
@@ -350,7 +352,8 @@ var GFX = (function () {
     var fy = function (px, pz) { return floorAt(w, px, pz); };
     (w.hills || []).forEach(function (h) { if (h.h > 0) st.prism(ox + h.x, oz + h.z, h.r * 0.85, 0.003, h.h * 0.85, 10, mixc(pal.turf[0], COL.white, 0.1), 0, null, h.r * 0.2); else st.ring(ox + h.x, oz + h.z, h.r * 0.5, h.r * 0.56, 0.004, 12, mixc(pal.turf[0], COL.dark, 0.5), 0); });
     (w.fillets || []).forEach(function (f) { filletArc(st, null, f, ox, oz, pal, null, function () { return 0; }); });
-    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); if (b.rock) { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.4, 6, pal.block, 0, mixc(pal.block, COL.white, 0.25), b.r * 0.6); return; } st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
+    (w.bumpers || []).forEach(function (b) { var y = fy(b.x, b.z); if (b.rock && w.theme === 'cap') { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.46, 10, [0.5, 0.52, 0.49], 0, [0.62, 0.64, 0.6]); st.prism(ox + b.x, oz + b.z, b.r + 0.012, y + 0.1, y + 0.16, 10, COL.dark, 0); st.prism(ox + b.x, oz + b.z, b.r + 0.012, y + 0.32, y + 0.38, 10, COL.dark, 0); return; }
+    if (b.rock) { st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.4, 6, pal.block, 0, mixc(pal.block, COL.white, 0.25), b.r * 0.6); return; } st.prism(ox + b.x, oz + b.z, b.r, y, y + 0.26, 8, COL.bone, 0.1, COL.dark); st.prism(ox + b.x, oz + b.z, b.r * 0.55, y + 0.262, y + 0.264, 8, amb, 1); });
     (w.bars || []).forEach(function (b) { var y = fy(b.x, b.z), an = b.kind === 'spin' ? b.phase : (b.a0 || 0), ca = Math.cos(an), sa = Math.sin(an), n = 6; st.prism(ox + b.x, oz + b.z, 0.12, y, y + 0.3, 8, COL.dark, 0);
       for (var q = 0; q < n; q++) { var u0 = b.lo + (b.hi - b.lo) * q / n, u1 = b.lo + (b.hi - b.lo) * (q + 1) / n, um = (u0 + u1) / 2, hl = (u1 - u0) / 2; st.box(ox + b.x + ca * um - Math.max(Math.abs(ca) * hl, b.hw), y + 0.08, oz + b.z + sa * um - Math.max(Math.abs(sa) * hl, b.hw), ox + b.x + ca * um + Math.max(Math.abs(ca) * hl, b.hw), y + 0.24, oz + b.z + sa * um + Math.max(Math.abs(sa) * hl, b.hw), q & 1 ? COL.dark : COL.bone, 0.1); } });
     (w.tickets || []).forEach(function (tk) { var y = fy(tk.x, tk.z); st.prism(ox + tk.x, oz + tk.z, 0.1, y + 0.16, y + 0.2, 4, amb, 1); });
@@ -437,7 +440,8 @@ var GFX = (function () {
         var cau = [3.2, 2.1, 0.7], dash = function (x0, z0, x1, z1) { for (var q = 0; q < 5; q += 2) wat.flat(x0 + (x1 - x0 > 0.5 ? q * 0.2 : 0), z0 + (z1 - z0 > 0.5 ? q * 0.2 : 0), x1 - x0 > 0.5 ? x0 + q * 0.2 + 0.2 : x1, z1 - z0 > 0.5 ? z0 + q * 0.2 + 0.2 : z1, 0.004, cau, 1); };
         if (ins(i, j - 1) && !wet(i, j - 1)) dash(i, j, i + 1, j + 0.07); if (ins(i, j + 1) && !wet(i, j + 1)) dash(i, j + 0.93, i + 1, j + 1);
         if (ins(i - 1, j) && !wet(i - 1, j)) dash(i, j, i + 0.07, j + 1); if (ins(i + 1, j) && !wet(i + 1, j)) dash(i + 0.93, j, i + 1, j + 1);
-        if (indoor) for (k = 0; k < 3; k++) wat.flat(i + 0.12, j + 0.2 + k * 0.28, i + 0.88, j + 0.26 + k * 0.28, -0.045, [0.7, 0.7, 0.72], 1);
+        if (theme === 'cap') { for (k = 0; k < 4; k++) { var hsx = i + 0.12 + ((i * 7 + j * 13 + k * 5) % 9) * 0.085, hsz = j + 0.12 + ((i * 11 + j * 3 + k * 7) % 9) * 0.085, hss = k & 1 ? 0.03 : 0.045; wat.flat(hsx, hsz, hsx + hss, hsz + hss, -0.045, k === 2 ? [1.2, 1.5, 2.2] : [1.9, 1.9, 1.8], 1); } }   // an open hatch: stars underneath
+        else if (indoor) for (k = 0; k < 3; k++) wat.flat(i + 0.12, j + 0.2 + k * 0.28, i + 0.88, j + 0.26 + k * 0.28, -0.045, [0.7, 0.7, 0.72], 1);
         else if (!open) { wat.flat(i + 0.12, j + 0.25, i + 0.55, j + 0.29, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.42, j + 0.5, i + 0.9, j + 0.54, -0.045, [1.6, 1.9, 2.3], 1); wat.flat(i + 0.18, j + 0.75, i + 0.6, j + 0.79, -0.045, [1.6, 1.9, 2.3], 1); }
       } else if (t === T.SAND) { st.flat(i, j, i + 1, j + 1, 0, pal.sand, 0);
       } else if (t === T.SLICK) { st.flat(i, j, i + 1, j + 1, 0, pal.slick, 0.12); wat.flat(i + 0.3, j, i + 0.36, j + 1, 0.002, [1, 1, 1], 1); wat.flat(i + 0.7, j, i + 0.73, j + 1, 0.002, [1, 1, 1], 1);
@@ -603,6 +607,7 @@ var GFX = (function () {
     var tee = world.tee, cup = world.cup, bcap = new GB();
     st.flat(tee.x - 0.3, tee.z - 0.18, tee.x + 0.3, tee.z + 0.18, 0.005, COL.dark, 0);
     world.bumpers.forEach(function (b) {
+      if (b.rock && theme === 'cap') { var cnc = mixc([0.62, 0.64, 0.6], pal.block, 0.35 * cl + 0.1); st.prism(b.x, b.z, b.r, -0.05, 0.46, 10, cnc, 0, mixc(cnc, COL.white, 0.3)); st.prism(b.x, b.z, b.r + 0.012, 0.1, 0.16, 10, COL.dark, 0); st.prism(b.x, b.z, b.r + 0.012, 0.32, 0.38, 10, COL.dark, 0); st.prism(b.x, b.z, b.r * 0.4, 0.46, 0.52, 8, COL.dark, 0); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.46); return; }
       if (b.rock) { var by0 = 0, rk = mixc(pal.block, COL.dark, 0.15); st.prism(b.x, b.z, b.r, by0 - 0.05, by0 + 0.2, 7, rk, 0, null, b.r * 0.92); st.prism(b.x, b.z, b.r * 0.92, by0 + 0.2, by0 + 0.44, 7, mixc(pal.block, COL.white, 0.12), 0, mixc(pal.block, COL.white, 0.3), b.r * 0.5); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.44); return; }
       st.prism(b.x, b.z, b.r, 0, 0.26, 8, COL.bone, 0.1, COL.dark); sh(b.x - b.r * 0.8, b.z - b.r * 0.8, b.x + b.r * 0.8, b.z + b.r * 0.8, 0, 0.26);
       bcap.prism(b.x, b.z, b.r * 0.55, 0.265, 0.265, 8, COL.amber, 1);
@@ -1218,6 +1223,54 @@ var GFX = (function () {
         for (var gp5 = 0; gp5 < 10; gp5++) { var g0a = gp5 / 10 * 6.2832, g1a = (gp5 + 1) / 10 * 6.2832; pool.tri([gcx, G0 + 0.006, gcz], [gcx + Math.cos(g1a) * 1.3, G0 + 0.006, gcz + Math.sin(g1a) * 1.3], [gcx + Math.cos(g0a) * 1.3, G0 + 0.006, gcz + Math.sin(g0a) * 1.3], [0.19, 0.125, 0.11], 1); pool.tri([gcx, G0 + 0.007, gcz], [gcx + Math.cos(g1a) * 0.55, G0 + 0.007, gcz + Math.sin(g1a) * 0.55], [gcx + Math.cos(g0a) * 0.55, G0 + 0.007, gcz + Math.sin(g0a) * 0.55], [0.33, 0.2, 0.11], 1); } }
       fl3 = keep2; glow(fcl, 0, 0.85, 1.25, 2); glow(pool, 0, 0.7, 1.1, 2);
       s = spot(tRow - 3, tSide, 1.4, 0.5); if (s) for (k = 0; k < 4; k++) { var sbx = s[0] + (k === 3 ? 0 : (k - 1) * 0.3), sby = k === 3 ? G0 + 0.26 : G0, sbz = s[1] + (k === 3 ? 0 : (k & 1 ? 0.12 : -0.1)); st.prism(sbx, sbz, 0.08, sby, sby + 0.07, 8, STL, 0, null, 0.15); st.prism(sbx, sbz, 0.15, sby + 0.07, sby + 0.2, 8, STL, 0); st.prism(sbx, sbz, 0.15, sby + 0.2, sby + 0.28, 8, STL, 0, null, 0.07); }
+    } else if (theme === 'cap') {
+      /* The Capsule, scene two of Planet Nine: the cabin of the ship, built as a set. A nose bulkhead behind the cup with one big round window on the planet,
+         a control board under it that wakes row by row, two seats, ribbed hull walls with portholes far out on both sides, pipes, lockers and air bottles.
+         It is still a film set: studio lamps on stands, and the camera on its dolly with the red lamp lit */
+      var KR = mulberry32((world.seed ^ 0x51c9) >>> 0), kq = function (a, b) { return a + (b - a) * KR(); }, kw = new GB(), kb = new GB(), KMX = W / 2;
+      var HULL = [0.3, 0.35, 0.32], HULL2 = [0.38, 0.44, 0.4], RIB = [0.55, 0.6, 0.55], DKK = [0.06, 0.07, 0.07], BRASS = [0.5, 0.4, 0.2], AMB = [1.5, 1.1, 0.5], GRN = [0.5, 1.4, 0.8];
+      lot(-40, -70, W + 40, H + 80, G0 - 0.01, pal.ground);
+      var zLo = -7, zHi = H + 6; busy.forEach(function (b8) { zLo = Math.min(zLo, b8[1] - 3); zHi = Math.max(zHi, b8[3] + 5); });
+      var XL = -13.5, XR = W + 13.5, BZK = zLo, HH = 10; busy.forEach(function (b9) { XL = Math.min(XL, b9[0] - 1); XR = Math.max(XR, b9[2] + 1); }); gridMesh.visible = false;
+      // deck plates: long seams and rows of rivets
+      for (var sx5 = XL + 1.5; sx5 < XR; sx5 += 3) { if (sx5 > -1.2 && sx5 < W + 1.2) continue; st.flat(sx5, BZK, sx5 + 0.05, zHi, G0 + 0.002, mixc(pal.ground, COL.white, 0.16), 0); }
+      for (var sz5 = BZK + 2; sz5 < zHi; sz5 += 4.4) { st.flat(XL, sz5, -1.2, sz5 + 0.05, G0 + 0.002, mixc(pal.ground, COL.white, 0.16), 0); st.flat(W + 1.2, sz5, XR, sz5 + 0.05, G0 + 0.002, mixc(pal.ground, COL.white, 0.16), 0); }
+      // the nose bulkhead: panels, a ring frame, the big window with the planet and stars in it
+      st.box(XL, G0, BZK - 0.6, XR, G0 + HH, BZK, HULL, 0, HULL2);
+      for (var bp = XL; bp < XR; bp += 4.2) st.box(bp - 0.12, G0, BZK, bp + 0.12, G0 + HH, BZK + 0.14, RIB, 0);
+      var WY = G0 + 5.2, WR2 = 3.3, WZ = BZK + 0.05;
+      for (k = 0; k < 28; k++) { var wa0 = k / 28 * 6.2832, wa1 = (k + 1) / 28 * 6.2832; kb.tri([KMX, WY, WZ], [KMX + Math.cos(wa0) * WR2, WY + Math.sin(wa0) * WR2, WZ], [KMX + Math.cos(wa1) * WR2, WY + Math.sin(wa1) * WR2, WZ], [0.015, 0.02, 0.07], 1);
+        st.quad([KMX + Math.cos(wa0) * WR2, WY + Math.sin(wa0) * WR2, WZ + 0.1], [KMX + Math.cos(wa1) * WR2, WY + Math.sin(wa1) * WR2, WZ + 0.1], [KMX + Math.cos(wa1) * (WR2 + 0.34), WY + Math.sin(wa1) * (WR2 + 0.34), WZ + 0.1], [KMX + Math.cos(wa0) * (WR2 + 0.34), WY + Math.sin(wa0) * (WR2 + 0.34), WZ + 0.1], k % 7 === 0 ? BRASS : RIB, 0); }
+      for (k = 0; k < 46; k++) { var sa5 = kq(0, 6.2832), sr5 = Math.sqrt(KR()) * (WR2 - 0.2), ssz = kq(0.03, 0.07), stx = KMX + Math.cos(sa5) * sr5, sty = WY + Math.sin(sa5) * sr5; kb.quad([stx, sty, WZ + 0.02], [stx + ssz, sty, WZ + 0.02], [stx + ssz, sty + ssz, WZ + 0.02], [stx, sty + ssz, WZ + 0.02], [1.5, 1.5, 1.7], 1); }
+      var PX = KMX + 0.9, PY = WY - 0.5, PRr = 1.5; for (k = 0; k < 22; k++) { var qa0 = k / 22 * 6.2832, qa1 = (k + 1) / 22 * 6.2832; kb.tri([PX, PY, WZ + 0.04], [PX + Math.cos(qa0) * PRr, PY + Math.sin(qa0) * PRr, WZ + 0.04], [PX + Math.cos(qa1) * PRr, PY + Math.sin(qa1) * PRr, WZ + 0.04], [1.0, 0.86, 0.7], 1); }
+      [[-0.45, 0.2], [0.05, 0.22], [0.5, 0.14]].forEach(function (bd) { var hw5 = Math.sqrt(Math.max(0, 1 - bd[0] * bd[0])) * PRr * 0.97, hw6 = Math.sqrt(Math.max(0, 1 - (bd[0] + bd[1]) * (bd[0] + bd[1]))) * PRr * 0.97; kb.quad([PX - hw5, PY + bd[0] * PRr, WZ + 0.06], [PX + hw5, PY + bd[0] * PRr, WZ + 0.06], [PX + hw6, PY + (bd[0] + bd[1]) * PRr, WZ + 0.06], [PX - hw6, PY + (bd[0] + bd[1]) * PRr, WZ + 0.06], [0.56, 0.42, 0.5], 1); });
+      kb.quad([PX - 2.6, PY - 0.5, WZ + 0.08], [PX + 2.5, PY + 0.52, WZ + 0.08], [PX + 2.48, PY + 0.64, WZ + 0.08], [PX - 2.62, PY - 0.38, WZ + 0.08], [1.2, 1.05, 0.8], 1);
+      st.box(KMX - 0.06, WY - WR2, WZ + 0.1, KMX + 0.06, WY + WR2, WZ + 0.16, RIB, 0); st.box(KMX - WR2, WY - 0.06, WZ + 0.1, KMX + WR2, WY + 0.06, WZ + 0.16, RIB, 0);
+      var wm = glow(kb, 0.25, 0.45, 1.1, 0); wm.uniforms.uFogNear = { value: 1e5 }; wm.uniforms.uFogFar = { value: 2e5 };
+      // the control board under the window: a sloped desk with rows of lamps and dials that wake one row at a time, and two seats
+      var CB0 = KMX - 5.2, CB1 = KMX + 5.2, CZ = BZK + 0.14;
+      st.box(CB0, G0, CZ, CB1, G0 + 1.1, CZ + 1.5, HULL2, 0, [0.26, 0.3, 0.27]); st.quad([CB0, G0 + 1.1, CZ + 1.5], [CB1, G0 + 1.1, CZ + 1.5], [CB1, G0 + 1.75, CZ + 0.5], [CB0, G0 + 1.75, CZ + 0.5], [0.12, 0.14, 0.13], 0); st.box(CB0, G0 + 1.1, CZ, CB1, G0 + 1.75, CZ + 0.5, HULL2, 0);
+      for (var row5 = 0; row5 < 3; row5++) { var rg = new GB(); for (var cxk = CB0 + 0.35; cxk < CB1 - 0.3; cxk += 0.42) { if (KR() < 0.2) continue; var ry5 = G0 + 1.2 + row5 * 0.19, rz5 = CZ + 1.36 - row5 * 0.29, lc = KR() < 0.5 ? AMB : KR() < 0.6 ? GRN : [1.3, 1.3, 1.2], big = KR() < 0.18; rg.quad([cxk, ry5, rz5], [cxk + (big ? 0.26 : 0.12), ry5, rz5], [cxk + (big ? 0.26 : 0.12), ry5 + 0.1, rz5 - 0.15], [cxk, ry5 + 0.1, rz5 - 0.15], lc, 1); } glow(rg, 0.25 + row5 * 0.25, 0.1, 1.2, 1); }
+      [-1.5, 1.5].forEach(function (sx6) { var sxx = KMX + sx6, szz = CZ + 2.6; st.box(sxx - 0.5, G0, szz - 0.1, sxx + 0.5, G0 + 0.16, szz + 0.9, DKK, 0); st.box(sxx - 0.45, G0 + 0.5, szz, sxx + 0.45, G0 + 0.68, szz + 0.85, [0.34, 0.2, 0.16], 0, [0.42, 0.26, 0.2]); st.box(sxx - 0.45, G0 + 0.68, szz + 0.7, sxx + 0.45, G0 + 1.9, szz + 0.86, [0.34, 0.2, 0.16], 0, [0.42, 0.26, 0.2]); st.box(sxx - 0.06, G0 + 0.16, szz + 0.35, sxx + 0.06, G0 + 0.5, szz + 0.47, DKK, 0); sh(sxx - 0.5, szz, sxx + 0.5, szz + 0.9, 0, 1.9); });
+      // the hull walls, far out on both sides: ribs, a long pipe, and portholes with stars in them
+      var port = new GB();
+      [XL, XR].forEach(function (wx, wsd) { var inx = wsd ? -1 : 1; st.box(Math.min(wx, wx - inx * 0.6), G0, BZK, Math.max(wx, wx - inx * 0.6), G0 + HH, zHi, HULL, 0, HULL2);
+        for (var rz6 = BZK + 2; rz6 < zHi; rz6 += 4.4) { st.box(Math.min(wx, wx + inx * 0.2), G0, rz6 - 0.12, Math.max(wx, wx + inx * 0.2), G0 + HH, rz6 + 0.12, RIB, 0);
+          var pzc = rz6 + 2.2, pyc = G0 + 3.4, pxf = wx + inx * 0.03; for (var pk2 = 0; pk2 < 12; pk2++) { var a5 = pk2 / 12 * 6.2832, a6 = (pk2 + 1) / 12 * 6.2832, P0 = [pxf, pyc, pzc], P1 = [pxf, pyc + Math.sin(a5) * 0.8, pzc + Math.cos(a5) * 0.8], P2 = [pxf, pyc + Math.sin(a6) * 0.8, pzc + Math.cos(a6) * 0.8]; if (inx > 0) port.tri(P0, P1, P2, [0.05, 0.08, 0.2], 1); else port.tri(P0, P2, P1, [0.05, 0.08, 0.2], 1); }
+          st.box(Math.min(wx, wx + inx * 0.08), pyc - 0.95, pzc - 0.95, Math.max(wx, wx + inx * 0.08), pyc - 0.82, pzc + 0.95, BRASS, 0); st.box(Math.min(wx, wx + inx * 0.08), pyc + 0.82, pzc - 0.95, Math.max(wx, wx + inx * 0.08), pyc + 0.95, pzc + 0.95, BRASS, 0); }
+        st.box(Math.min(wx + inx * 0.2, wx + inx * 0.42), G0 + 1.5, BZK, Math.max(wx + inx * 0.2, wx + inx * 0.42), G0 + 1.72, zHi, BRASS, 0); });
+      var pm2 = glow(port, 0.25, 0.5, 1.3, 0); pm2.uniforms.uFogNear = { value: 1e5 }; pm2.uniforms.uFogFar = { value: 2e5 };
+      // beside the green: studio lamps on stands, the camera on its dolly with the red lamp lit, lockers, air bottles, a stool
+      for (k = 0; k < 4; k++) { s = spot(Math.floor(H * (0.15 + 0.23 * k)), k & 1 ? 1 : -1, 2.4, 0.7); if (!s) continue; for (var lg = 0; lg < 3; lg++) { var la = lg / 3 * 6.2832; st.quad([s[0], G0 + 1.1, s[1]], [s[0] + Math.cos(la) * 0.5, G0, s[1] + Math.sin(la) * 0.5], [s[0] + Math.cos(la) * 0.5 + 0.04, G0, s[1] + Math.sin(la) * 0.5 + 0.04], [s[0] + 0.04, G0 + 1.1, s[1] + 0.04], DKK, 0); }
+        st.box(s[0] - 0.03, G0 + 1.0, s[1] - 0.03, s[0] + 0.03, G0 + 3.1, s[1] + 0.03, DKK, 0); st.box(s[0] - 0.32, G0 + 3.0, s[1] - 0.3, s[0] + 0.32, G0 + 3.6, s[1] + 0.22, [0.14, 0.15, 0.15], 0); var lh = new GB(); lh.box(s[0] - 0.26, G0 + 3.06, s[1] + 0.22, s[0] + 0.26, G0 + 3.54, s[1] + 0.24, [1.5, 1.3, 1.0], 1); glow(lh, k < 2 ? 0 : 0.25, 0.15, 1.3, 1); hole.lamps.push({ x: s[0], z: s[1] + 0.8, px: -99, y: 3.0, at: k < 2 ? 0 : 0.25, col: [1.0, 0.94, 0.78], rad: 6.5, sign: true, on: 0 }); sh(s[0] - 0.4, s[1] - 0.4, s[0] + 0.4, s[1] + 0.4, 0, 0.8); }
+      hole.lamps.push({ x: KMX, z: BZK + 3.5, px: -99, y: 3.2, at: 0, col: [0.6, 1.0, 0.8], rad: 8, sign: true, on: 0 });
+      s = spot(H - 2, 1, 2.2, 1.2); if (s) { st.box(s[0] - 0.95, G0 + 0.1, s[1] - 0.7, s[0] + 0.95, G0 + 0.24, s[1] + 0.7, [0.16, 0.16, 0.17], 0); st.box(s[0] - 0.06, G0 + 0.24, s[1] - 0.06, s[0] + 0.06, G0 + 1.3, s[1] + 0.06, DKK, 0); st.box(s[0] - 0.24, G0 + 1.3, s[1] - 0.42, s[0] + 0.24, G0 + 1.75, s[1] + 0.34, [0.13, 0.13, 0.14], 0, [0.2, 0.2, 0.22]); st.prism(s[0], s[1] - 0.56, 0.13, G0 + 1.42, G0 + 1.64, 8, DKK, 0); st.prism(s[0] - 0.02, s[1] - 0.05, 0.24, G0 + 1.75, G0 + 1.85, 8, DKK, 0); st.prism(s[0] - 0.02, s[1] + 0.3, 0.24, G0 + 1.75, G0 + 1.85, 8, DKK, 0); sh(s[0] - 0.95, s[1] - 0.7, s[0] + 0.95, s[1] + 0.7, 0, 1.2);
+        var rl = new GB(); rl.box(s[0] - 0.07, G0 + 1.86, s[1] - 0.4, s[0] + 0.07, G0 + 2.0, s[1] - 0.26, [2.4, 0.16, 0.12], 1); glow(rl, 1, 0.14, 1.4, 2); hole.lamps.push({ x: s[0] - 0.6, z: s[1] - 0.3, px: -99, y: 1.9, at: 1, col: [1.0, 0.1, 0.08], rad: 4.5, sign: true, on: 0 }); }
+      for (k = 0; k < 10; k++) { s = spot(Math.floor(kq(1, H - 1)), k & 1 ? 1 : -1, kq(1.5, 3.2), 0.6); if (!s) continue;
+        if (k % 3 === 0) { st.box(s[0] - 0.35, G0, s[1] - 0.3, s[0] + 0.35, G0 + 1.7, s[1] + 0.3, HULL2, 0, [0.3, 0.34, 0.31]); st.box(s[0] - 0.02, G0 + 0.1, s[1] + 0.3, s[0] + 0.02, G0 + 1.6, s[1] + 0.31, DKK, 0); st.box(s[0] + 0.08, G0 + 0.8, s[1] + 0.3, s[0] + 0.14, G0 + 1.0, s[1] + 0.33, BRASS, 0); sh(s[0] - 0.35, s[1] - 0.3, s[0] + 0.35, s[1] + 0.3, 0, 1.7); }
+        else if (k % 3 === 1) { for (var ab = -1; ab <= 1; ab += 2) { st.prism(s[0] + ab * 0.2, s[1], 0.17, G0, G0 + 1.05, 8, [0.6, 0.62, 0.58], 0, null, 0.17); st.prism(s[0] + ab * 0.2, s[1], 0.17, G0 + 1.05, G0 + 1.2, 8, [0.6, 0.62, 0.58], 0, null, 0.06); st.prism(s[0] + ab * 0.2, s[1], 0.05, G0 + 1.2, G0 + 1.3, 6, BRASS, 0); } sh(s[0] - 0.37, s[1] - 0.17, s[0] + 0.37, s[1] + 0.17, 0, 1.2); }
+        else { st.prism(s[0], s[1], 0.24, G0 + 0.5, G0 + 0.58, 8, [0.34, 0.2, 0.16], 0, [0.42, 0.26, 0.2]); st.prism(s[0], s[1], 0.04, G0, G0 + 0.5, 6, DKK, 0); st.prism(s[0], s[1], 0.2, G0, G0 + 0.04, 8, DKK, 0); } }
+      glow(kw, 0.25, 0.35, 1.2, 1);
     } else if (theme === 'pad') {
       /* The Launch Pad, scene one of Planet Nine: a 1950s space picture's rocket set, at night after the crew has gone. A plywood rocket on its table
          with a scaffold gantry, a painted sky with the ringed planet on a wall of canvas, floodlights, fuel drums, prop moon rocks, the studio water
@@ -1978,7 +2031,7 @@ var GFX = (function () {
       var b = balls[i], bm = ballPool[i], sm = shadowPool[i];
       if (b && b.alive && !b.sunk && !(b.delay > 0)) {
         var y = b.air > 0 && b.airT > 0 ? 2.6 * (1 - b.air / b.airT) * (b.air / b.airT) : 0;
-        bm.visible = sm.visible = true; var gy = floorAt(w, b.x, b.z), by = b.y === undefined ? gy : b.y; bm.scale.setScalar(bigBall ? 2.3 : 1.3); bm.position.set(b.x, BALL_R * (bigBall ? 2.3 : 1.3) + y + by, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
+        bm.visible = sm.visible = true; var gy = floorAt(w, b.x, b.z), by = b.y === undefined ? gy : b.y; bm.scale.setScalar(bigBall ? 2.3 : 1.3); b.hov = (b.hov || 0) + ((b.flt ? 0.2 : 0) - (b.hov || 0)) * Math.min(1, dt * 9); bm.position.set(b.x, BALL_R * (bigBall ? 2.3 : 1.3) + y + by + b.hov, b.z); b.spin = (b.spin || 0) + Math.hypot(b.vx, b.vz) * dt / BALL_R;
         bm.rotation.set(b.spin * 0.7, 0, b.spin); sm.position.set(b.x + 0.07 + (y + by - gy) * 0.62, 0.007 + gy, b.z - 0.05 - (y + by - gy) * 0.46);
         if (p >= 0.75 && Math.hypot(b.vx, b.vz) > 2.5 && Math.random() < 0.5) burst(b.x, 0.1 + y, b.z, i & 1 ? COL.amber : COL.bone, 1, 0.3, 0.3);
       } else { bm.visible = sm.visible = false; }
@@ -2051,7 +2104,7 @@ var GFX = (function () {
      A place that is not open yet is a dark shape. An open one is lit, and its lamps flick on the first time it is seen open. Round the foot of
      each is a row of nine pips, one a hole, brighter for each star; a pale beacon stands on a place whose hidden cup has been found. ---------- */
   var town = null, TX = -3000;
-  var TOWN_AT = { pad: [-17.5, -15.5], road: [-2.8, 9.6], bowl: [3.2, 6.2], arcade: [-3.3, 2.7], roof: [3.0, -1.3], deck: [-5.6, -5.6], glass: [3.3, -9.4], summit: [-0.4, -15.5], west: [-17.5, -15.5] };
+  var TOWN_AT = { pad: [-17.5, -15.5], cap: [-20.7, -13.4], road: [-2.8, 9.6], bowl: [3.2, 6.2], arcade: [-3.3, 2.7], roof: [3.0, -1.3], deck: [-5.6, -5.6], glass: [3.3, -9.4], summit: [-0.4, -15.5], west: [-17.5, -15.5] };
   function buildTown(list) {
     if (town) { scene.remove(town.grp); town.grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== worldMat) o.material.dispose(); }); }
     var grp = new THREE.Group(); grp.position.set(TX, 0, 0); scene.add(grp);
@@ -2087,7 +2140,7 @@ var GFX = (function () {
       st.quad([wa, 0, bz], [wb, 0, bz1], [eb, 0, bz1], [ea, 0, bz], LAND, 0); st.quad([ea, 0, bz], [eb, 0, bz1], [wb, 0, bz1], [wa, 0, bz], LAND, 0);
       [[wa, wb], [ea, eb]].forEach(function (cq) { st.quad([cq[0], 0, bz], [cq[1], 0, bz1], [cq[1], -0.3, bz1], [cq[0], -0.3, bz], CLIFF, 0.25); st.quad([cq[0], -0.3, bz], [cq[1], -0.3, bz1], [cq[1], 0, bz1], [cq[0], 0, bz], CLIFF, 0.25); line(st, cq[0], bz, cq[1], bz1, 0.004, 0.075, LIP, 0.85); }); }
     for (var wv = 0; wv < 420; wv++) { var wx = rr(-34, 34), wz = rr(-40, 26); if (!inSea(wx - 1.2, wz) || !inSea(wx + 2.2, wz) || (wz > LZ0 && wz < LZ1 && wx > coastW(wz) - 1 && wx < coastE(wz) + 1)) continue; always.flat(wx, wz, wx + rr(0.5, 1.4), wz + 0.07, -0.29, [0.2, 0.32, 0.5], 1); }
-    var order = ['road', 'bowl', 'arcade', 'roof', 'deck', 'glass', 'summit', 'pad'], path = [[-2.8, 14]].concat(order.map(function (k) { return k === 'pad' ? [TOWN_AT[k][0] + 1.6, TOWN_AT[k][1] + 1.9] : [TOWN_AT[k][0] * 0.25, TOWN_AT[k][1] + 1.2]; }));
+    var order = ['road', 'bowl', 'arcade', 'roof', 'deck', 'glass', 'summit', 'pad', 'cap'], path = [[-2.8, 14]].concat(order.map(function (k) { return k === 'cap' ? [TOWN_AT[k][0] + 0.9, TOWN_AT[k][1] + 1.1] : k === 'pad' ? [TOWN_AT[k][0] + 1.6, TOWN_AT[k][1] + 1.9] : [TOWN_AT[k][0] * 0.25, TOWN_AT[k][1] + 1.2]; }));
     // island two, the Back Lot: a small island off the north-west shore, reached by a lane across the water from the foot of the mountain
     var I2 = TOWN_AT.pad, i2r = function (a) { return 5.4 + 0.8 * Math.sin(a * 3 + 1) + 0.45 * Math.sin(a * 5 + 2); };
     for (var ia = 0; ia < 44; ia++) { var a0i = ia / 44 * 6.2832, a1i = (ia + 1) / 44 * 6.2832, pA = [I2[0] + Math.cos(a0i) * i2r(a0i), I2[1] + Math.sin(a0i) * i2r(a0i) * 0.85], pB = [I2[0] + Math.cos(a1i) * i2r(a1i), I2[1] + Math.sin(a1i) * i2r(a1i) * 0.85];
@@ -2196,6 +2249,13 @@ var GFX = (function () {
         [-1.8, 1.8].forEach(function (o) { for (var q = 0; q < GN; q++) { var b0 = Math.PI * q / GN, b1 = Math.PI * (q + 1) / GN, pA = [x + o, Y0, z], pB = [x + o, Y0 + Math.sin(b0) * VH, z + Math.cos(b0) * 0.9], pC = [x + o, Y0 + Math.sin(b1) * VH, z + Math.cos(b1) * 0.9]; if (o > 0) st.tri(pA, pB, pC, pane, on ? 0.7 : 0); else st.tri(pA, pC, pB, pane, on ? 0.7 : 0); } });
         st.box(x - 1.0, Y0 + VH - 0.02, z - 0.1, x + 1.0, Y0 + VH + 0.1, z + 0.1, C([0.4, 0.56, 0.5]), e); wins(g, x - 1.8, x + 1.8, 0.1, 0.44, z + 0.951, 18, 1, [1.5, 1.25, 0.8], 0.9); g.box(x - 0.95, Y0 + VH + 0.02, z - 0.07, x + 0.95, Y0 + VH + 0.08, z + 0.07, [1.5, 1.3, 0.9], 1);
         pool(g, x, z + 0.6, 2.8, [0.42, 0.6, 0.46]); top = 1.9;
+      } else if (it.id === 'cap') {   // the Capsule in small: the cabin of the ship cut open like a set, a nose cone, the round window lit, a hatch ring on the floor
+        var KH = C([0.22, 0.27, 0.24]), kxm = x, kzm = z;
+        st.prism(kxm, kzm, 0.62, 0, 0.1, 10, C([0.2, 0.22, 0.2]), e, EDGE);
+        for (var kc = 0; kc < 7; kc++) { var ka = 3.1416 + kc / 6 * 3.1416, kb2 = 3.1416 + (kc + 1) / 6 * 3.1416; if (kc < 6) { st.quad([kxm + Math.cos(ka) * 0.6, 0.1, kzm + Math.sin(ka) * 0.6], [kxm + Math.cos(kb2) * 0.6, 0.1, kzm + Math.sin(kb2) * 0.6], [kxm + Math.cos(kb2) * 0.6, 1.0, kzm + Math.sin(kb2) * 0.6], [kxm + Math.cos(ka) * 0.6, 1.0, kzm + Math.sin(ka) * 0.6], KH, e); st.quad([kxm + Math.cos(ka) * 0.6, 1.0, kzm + Math.sin(ka) * 0.6], [kxm + Math.cos(kb2) * 0.6, 1.0, kzm + Math.sin(kb2) * 0.6], [kxm + Math.cos(kb2) * 0.6, 0.1, kzm + Math.sin(kb2) * 0.6], [kxm + Math.cos(ka) * 0.6, 0.1, kzm + Math.sin(ka) * 0.6], KH, e);
+            st.tri([kxm, 1.75, kzm], [kxm + Math.cos(ka) * 0.6, 1.0, kzm + Math.sin(ka) * 0.6], [kxm + Math.cos(kb2) * 0.6, 1.0, kzm + Math.sin(kb2) * 0.6], C([0.3, 0.36, 0.32]), e); st.tri([kxm, 1.75, kzm], [kxm + Math.cos(kb2) * 0.6, 1.0, kzm + Math.sin(kb2) * 0.6], [kxm + Math.cos(ka) * 0.6, 1.0, kzm + Math.sin(ka) * 0.6], C([0.3, 0.36, 0.32]), e); } }
+        if (on) { g.box(kxm - 0.16, 0.5, kzm - 0.57, kxm + 0.16, 0.82, kzm - 0.55, [0.6, 1.0, 1.5], 1); g.box(kxm - 0.3, 0.2, kzm - 0.5, kxm + 0.3, 0.26, kzm - 0.48, [1.5, 1.1, 0.5], 1); }
+        lamp(x + 0.9, z + 0.5, 0.7); top = 2.0;
       } else if (it.id === 'pad') {   // the Launch Pad in small: the rocket on its table, the gantry, the painted sky with its ringed planet on a frame, the water tower
         var RSV = C([0.62, 0.66, 0.74]), rxm = x + 0.5, rzm = z - 0.6;
         st.prism(rxm, rzm, 0.55, 0, 0.12, 8, C([0.2, 0.21, 0.26]), e, EDGE);

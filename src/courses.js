@@ -67,6 +67,16 @@ var COURSES = [
     lines: ['The countdown was on a loop and nobody had the heart to stop it.', 'The ground rolled like something under it was breathing.', 'Every hollow kept what fell into it.', 'The gantry was scaffolding with ambitions.',
       'Somebody had painted the rivets on, one at a time.', 'The stars were holes in a black cloth with a lamp behind.', 'Nothing here was square. Somebody had planed the corners off the night.', 'Ten, nine, eight. It never got to one.'],
     stages: ['A work light came on at the foot of the gantry.', 'The floodlights found the rocket.', 'Steam rolled out from under the pad.', 'The red lamp on the camera came on. Rolling.']
+  },
+  {
+    /* scene two of Planet Nine: inside the ship. Nothing weighs anything: the ground leans the ball only half as hard (`grav`), and a ball that reaches
+       an open hatch at speed floats across it (`float`, the speed it takes). Too slow and it drops in */
+    id: 'cap', isle: 2, end: 'WEIGHTLESS', name: 'The Capsule', slug: 'INT. PLANET NINE, THE CAPSULE - NIGHT', indoor: true, dry: true, ease: 2, grav: 0.55, float: 2.4, d: [0.1, 0.66], counts: [1, 1, 2, 2, 2, 2, 3, 3, 3], need: 'pad',
+    blurb: 'Inside the ship, nothing weighs a thing. Hit it hard enough and the ball floats over an open hatch.',
+    open: 'The cabin was three walls and a promise. The fourth wall was a camera.',
+    lines: ['Every dial on the board read the same. Somebody had painted them that way.', 'A hatch stood open on a great deal of nothing.', 'Out here a thing in motion stayed that way, until it met something that disagreed.', 'The planet filled the window and did not get any closer.',
+      'The seats were bolted down. Nothing else had the sense to be.', 'A slow ball found out what the hatches were for.', 'The stars under the floor were the same ones as on the wall. I checked.', 'Somewhere a tape of an engine went round and round.'],
+    stages: ['A lamp on the board came on, then its neighbour.', 'The window lit and the planet came up in it.', 'The whole board woke, row by row.', 'The red lamp on the camera came on. Rolling.']
   }
 ];
 /* parked: built, not on the map. Dry Gulch is waiting for a western set of its own (Tanner, 2026-12-03). The ?test door still lists it */
@@ -106,7 +116,7 @@ var UNDER = [{ base: 'road', deep: 1, name: 'Roadside, the Underside', slug: 'EX
 // the playtest door (parnoir.club/?test): a hidden cup on every hole from 3 to 8, each under a beam of light. Tanner will close this before release
 var TESTDOOR = typeof location !== 'undefined' && /[?&#]test\b/.test(location.search + location.hash);
 function holeCfg(c, h, deck) {
-  return { theme: c.base || c.id, under: !!c.under, back: !!c.back, slip: c.slip || 1, pinW: c.pinW || 0, kick: c.kick || 1, wind: c.wind || 0, rush: c.rush || 1, grav: c.grav || 1, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
+  return { theme: c.base || c.id, under: !!c.under, back: !!c.back, slip: c.slip || 1, pinW: c.pinW || 0, kick: c.kick || 1, wind: c.wind || 0, rush: c.rush || 1, grav: c.grav || 1, float: c.float || 0, hole: h, d: c.d[0] + (c.d[1] - c.d[0]) * h / (HOLES - 1), big: h === HOLES - 1, tight: false, plain: !!c.plainFirst && h === 0, deck: deck, counts: c.counts, ease: c.ease || 1, cup2: h % 2 === 1 && h < HOLES - 1, cup3: (TESTDOOR && h >= 2 && h <= 7) || (typeof deck === 'number' && h === 2 + Math.abs(deck | 0) % 6), pick: h === 2 || h === 6, roll: c.roll || 0 };   // prizes: two cups on holes 2, 4, 6 and 8; one on the green on holes 3 and 7
 }
 function holeSeed(seed, h) { return (seed + h * 100003) | 0; }
 

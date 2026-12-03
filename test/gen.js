@@ -41,7 +41,8 @@ if (mode === 'pieces') {
       const strokes = [];
       for (const theme of ['road']) for (const nomirror of [true, false]) {
         const pieces = ch.kind === 'cup' ? ['tee', 'open', name] : ['tee', name, 'cupOpen'];
-        const w = C.tryGen({ theme, hole: 4, d: 0.5, pieces, nomirror }, 77 + (nomirror ? 0 : 5), 0);
+        const fl = C.HL.DECKS.cap.mids.concat(C.HL.DECKS.cap.cups).indexOf(name) >= 0 && ch.rows.join('').indexOf('~') >= 0 ? 2.4 : 0;   // the Capsule's hatches are crossed by floating
+        const w = C.tryGen({ theme, hole: 4, d: 0.5, pieces, nomirror, float: fl }, 77 + (nomirror ? 0 : 5), 0);
         if (!w) errs.push('cannot be finished in 7 by the bot, or the cup is cut off (' + (nomirror ? 'as drawn' : 'mirrored') + ')'); else strokes.push(w.bot);
       }
       line += '  bot ' + strokes.join('/');
